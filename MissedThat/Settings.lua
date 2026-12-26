@@ -8,7 +8,7 @@ ns.Settings = O
 local function themes()
     if O.themes == nil then
         local lib = ns.LTTProvider(20, "NewThemes")
-        O.themes = lib and lib.NewThemes({ get = function() return S.account.theme or "black" end, set = function(id) S.account.theme = id; return true end,
+        O.themes = lib and lib.NewThemes({ get = function() return S.account.theme or "black" end, set = function(id) S.account.theme = id; ns.Report("theme", id); return true end,
             themes = { { id = "black", title = L["Black"], style = { ["surface.panel.fill"] = { 0, 0, 0 }, ["toast.panel.fill"] = { 0, 0, 0 } } } },
             strings = { title = L["Theme"], help = L["Changes the colors of every MissedThat window."], classic = L["Classic"], applying = L["Applying theme"] } }) or false
     end
@@ -123,6 +123,7 @@ function O.Open(page)
     end
     page = strlower(strtrim(page or ""))
     O.window.Open(O.window.HasPage(page) and page or "home")
+    ns.Report("settings", O.window.id)
 end
 
 -- The entry in the game's own settings. It cannot be added in combat.

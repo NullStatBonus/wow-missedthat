@@ -1,5 +1,5 @@
 CT ?= ct
-.PHONY: test test-ct stage check screens
+.PHONY: test test-ct stage check plan screens
 test: test-ct
 stage:
 	@sh tests/stage.sh
@@ -10,6 +10,10 @@ check:
 	@grep -qx '## Interface: 11509' MissedThat/MissedThat_Vanilla.toc && grep -qx '## Interface: 16001' MissedThat/MissedThat_Camelot.toc
 	@diff build/Vanilla.toc build/Camelot.toc && echo "ok  both TOCs match"
 	@v=MissedThat/Libs/LibThatThat-1.0; s=$$( (sha256sum $$v/LibThatThat-1.0.lua || shasum -a 256 $$v/LibThatThat-1.0.lua) 2>/dev/null | cut -d' ' -f1); test -n "$$s" && grep -q "$$s" $$v/Versions.lua && echo "ok  LibThatThat is the released file"
+# Checks the in-game test plan and writes the import text to build/missedthat.ct.
+plan: stage
+	@set -e; p=plans/missedthat.yaml; "$(CT)" validate $$p --strict --addon-src MissedThat; "$(CT)" compile $$p -o build/missedthat.ct; \
+		"$(CT)" replay-flow $$p; "$(CT)" lines $$p --addon-src MissedThat --strict; "$(CT)" offline $$p --addons build/stage --client both
 # Draws the window with invented notices, for a visual check.
 screens: stage
 	@"$(CT)" test build/stage/MissedThat --tests tests/render --client forever --render build/screens

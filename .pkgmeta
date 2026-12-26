@@ -12,6 +12,7 @@ ignore:
   - README.md
   - build
   - docs
+  - plans
   - prototypes
   - research
   - tests

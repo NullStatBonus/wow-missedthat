@@ -168,6 +168,7 @@ function Store.Load()
     table.sort(list, function(a, b) return a.seq < b.seq end)
     while #list > Store.cap do table.remove(list, 1) end
     for _, e in ipairs(list) do index[keyOf(e)] = e end
+    Store.loaded = #list -- how many came back from the last session
     db.seq = math.max(number(db.seq) and db.seq or 0, last)
     db.seen = math.min(number(db.seen) and db.seen or 0, db.seq)
     if not number(db.lookedAt) then db.lookedAt = nil end

@@ -6,14 +6,12 @@ Promise: see what you missed, and what to do about it, with less guesswork.
 
 ## Status
 
-In progress. Step A (issue #7: `MissedThat/Store.lua` and `MissedThat/Main.lua`), Step B (issue #9: `MissedThat/Sender.lua`, `MissedThat/Capture.lua`, and `MissedThat/Sources/`), Step C (issue #4: `MissedThat/Sources/LibThatThat.lua`), Step D (issue #11: `MissedThat/Window.lua`, `MissedThat/Minimap.lua`, and `MissedThat/Settings.lua`), and `MissedThat/Interest.lua` exist. Step A, Step B, `Window.lua`, `Minimap.lua`, and `Interest.lua` are **tested in the simulator** on both clients (Step B with the real libraries) and ran in the game on 2026-12-26 on WoW Forever 1.60.1 (71619) and Classic Era 1.15.9 (71313). `Settings.lua` is **tested in the simulator** on both clients and **not tested in the game**. Step C is **tested in the simulator** on both clients with a stand-in, and once with the development copy of LibThatThat (branch `feat/shared-notices`, commit `5feb0f9`). It is **not tested in the game**.
+In progress, not released. Tested in the simulator on both clients.
 
-- Seen in the game: capture, sender names (for example SellThat, KeepThat, Zygor), saving across a reload, and the window opening and keeping its place.
-- Not yet proven in the game: the window during a fight, search, filters, rules and undo, the minimap button, the settings window, whispers staying out, the filter for the game's own errors, what is shown first, and Step C.
-- Step B records from chat, error text, raid warnings, pop-ups, AceConsole, LibSink (at `Pour`, and also as an output named `MissedThat`), and LibToast.
-- Step C adds the LibThatThat shared-notice listener (`MissedThat/Sources/LibThatThat.lua`), with its own switch. It does nothing until the loaded LibThatThat has shared notices. No released LibThatThat has them yet, and the embedded v1.0.20 does not.
-- Step D adds the history window, minimap button, and a separate settings window using the embedded LibThatThat v1.0.20. Open the history with the minimap button or `/missedthat`. Open settings with the gear in the history window, a right-click on the minimap button, `/missedthat settings` or `/missedthat settings <page>`, or from the game's own AddOns settings.
-- An earlier capture prototype (not the Step B code) ran for about 2 minutes in the open world on WoW Forever 1.60.1 build 71619. Dungeons, long busy chat, and protected text through LibSink and pop-ups are still **not tested in the game** (see [docs/RESEARCH.md](docs/RESEARCH.md)).
+- Seen in the game: capture, sender names, history kept after a reload, and the history window opening and keeping its place.
+- Not yet proven in the game: the window in a fight, search, filters, rules and undo, the minimap button, settings, themes, whispers staying out, what is shown first, the game-error filter, and LibThatThat shared notices.
+- `plans/missedthat.yaml` (12 short steps for both clients, passed in the simulator only, not yet run in the game) covers most of those checks.
+- Dungeons, long busy chat, and protected text through LibSink and pop-ups are not tested in the game (see [docs/RESEARCH.md](docs/RESEARCH.md)).
 
 ## What it does
 
