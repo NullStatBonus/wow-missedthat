@@ -1,0 +1,38 @@
+-- Notices that addons send through LibThatThat. They name their sender, so nothing has to be found out.
+-- Does nothing while the loaded LibThatThat has no shared notices.
+local _, ns = ...
+local Capture, S = ns.Capture, ns.Store
+local LIB, METHOD = "LibThatThat-1.0", "libthatthat"
+
+-- What happened to a notice on screen. Only a shown notice expires. Later events do not undo that it was shown.
+local RESULT = { shown = "shown", expired = "shown", waited = "waited", skipped = "skipped", muted = "muted", cancelled = "cancelled" }
+local entries, listener = {}, nil -- [notice ID] = its entry, or false when it may not be kept. IDs start again after a reload.
+
+local function heard(event, r)
+    if type(r) ~= "table" then return end
+    for _, v in pairs(r) do if ns.Protected(v) then return end end
+    if ns.Protected(event) or r.id == nil then return end
+    local e = entries[r.id]
+    if e == false then return end
+    -- What came while this was switched off stays out, also when its end comes later.
+    if S.off[METHOD] then entries[r.id] = e or false; return end
+    local result = e and e.result == "shown" and "shown" or RESULT[event] or e and e.result
+    if e and event ~= "updated" then
+        if e.result ~= result then e.result = result; ns.Changed() end
+        return
+    end
+    if Capture.IsPrivate(r.title, r.detail) then entries[r.id] = e or false; return end
+    -- News about a notice takes the place of the old. Each notice has its own entry; the list puts alike ones together.
+    if e then S.Remove(e) end
+    e = S.Add({ method = METHOD, id = S.account.session .. "." .. tostring(r.id), addon = r.origin or r.source, name = r.originTitle or r.sourceTitle,
+        type = r.type, title = r.title, detail = r.detail, image = r.image, urgency = r.urgency or r.requested, category = r.category, result = result })
+    if e and type(r.count) == "number" and r.count >= 1 and r.count % 1 == 0 then e.count = r.count end
+    entries[r.id] = e or false
+end
+
+Capture.Source(METHOD, function()
+    if listener or not S.account then return end -- stored notices come during the call, so the store must be ready
+    local lib = Capture.Library(LIB)
+    if not lib or not lib.ObserveNotices then return end
+    listener = lib.ObserveNotices("MissedThat", function(...) Capture.Guarded(heard, ...) end)
+end)

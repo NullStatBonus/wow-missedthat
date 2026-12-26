@@ -1,6 +1,6 @@
 # MissedThat specification
 
-Status: in progress. Step A (issue #7: `Store.lua` and `Main.lua`), Step B (issue #9: `Sender.lua`, `Capture.lua`, and `Sources/`), Step D (issue #11: `Window.lua` and `Minimap.lua`, using embedded LibThatThat v1.0.20), and `Interest.lua` exist in `MissedThat/`. They are **tested in the simulator** on both clients (Step B with the real libraries) and ran in the game on 2026-12-26 on WoW Forever 1.60.1 (71619) and Classic Era 1.15.9 (71313). Seen in the game: capture, sender names (for example SellThat, KeepThat, Zygor), saving across a reload, and the window opening and keeping its place. Not yet proven in the game: the window during a fight, search, filters, rules and undo, the minimap button, whispers staying out, the filter for the game's own errors, and what is shown first. The earlier capture prototype (`prototypes/capture-probe`, not the Step B code) ran briefly in the game on WoW Forever (see [docs/RESEARCH.md](RESEARCH.md)). Statements below are marked **decided**, **proposed**, **tested in the simulator**, **seen in the game**, or **not tested in the game**.
+Status: in progress. Step A (issue #7: `Store.lua` and `Main.lua`), Step B (issue #9: `Sender.lua`, `Capture.lua`, and `Sources/`), Step C (issue #4: `Sources/LibThatThat.lua`), Step D (issue #11: `Window.lua` and `Minimap.lua`, using embedded LibThatThat v1.0.20), and `Interest.lua` exist in `MissedThat/`. Step A, Step B, Step D, and `Interest.lua` are **tested in the simulator** on both clients (Step B with the real libraries) and ran in the game on 2026-12-26 on WoW Forever 1.60.1 (71619) and Classic Era 1.15.9 (71313). Step C is **tested in the simulator** on both clients with a stand-in, and once with the development copy of LibThatThat (branch `feat/shared-notices`, commit `5feb0f9`). It is **not tested in the game** and does nothing until the loaded LibThatThat has shared notices; no released LibThatThat has them yet, and the embedded v1.0.20 does not. Seen in the game: capture, sender names (for example SellThat, KeepThat, Zygor), saving across a reload, and the window opening and keeping its place. Not yet proven in the game: the window during a fight, search, filters, rules and undo, the minimap button, whispers staying out, the filter for the game's own errors, what is shown first, and Step C. The earlier capture prototype (`prototypes/capture-probe`, not the Step B code) ran briefly in the game on WoW Forever (see [docs/RESEARCH.md](RESEARCH.md)). Statements below are marked **decided**, **proposed**, **tested in the simulator**, **seen in the game**, or **not tested in the game**.
 
 ## Goals
 
@@ -80,31 +80,27 @@ Step B (issue #9) now implements recording from chat, error text, raid warnings,
 
 Earlier prototype check (not the Step B code): `prototypes/capture-probe` (issue #1) ran in the game on WoW Forever 1.60.1 build 71619 for about 2 minutes in the open world: 11 of 11 self-test kinds right, 5 hooked functions still secure, 0 errors, 0 blocked actions, 21 of 23 real addon notices named from 11 addons, about 22 microseconds to read the stack and find the sender, and 0.1 microseconds to skip player chat. The owner used action bars, bags, and the map during a fight and everything opened normally. Classic Era, dungeons, long busy chat, and protected text through LibSink and pop-ups are still **not tested in the game**.
 
-### LibThatThat shared notices (decided for version 1, 2026-12-26; bus unreleased)
+### LibThatThat shared notices (Step C, issue #4; tested in the simulator, not tested in the game; bus unreleased)
 
-Record notices sent through the LibThatThat shared bus (`NullStatBonus/wow-libthatthat#110`). The owner moved this into the first version on 2026-12-26 so MissedThat is ready to integrate when the bus ships (**decided**).
+Step C exists in `MissedThat/Sources/LibThatThat.lua`. It listens to the LibThatThat shared-notice bus (`NullStatBonus/wow-libthatthat#110`). It does nothing until the loaded LibThatThat has shared notices. No released LibThatThat has them yet, and the embedded v1.0.20 does not.
 
-The bus is not in a LibThatThat release yet. Until it ships, this can only be tested against a development copy (**not tested in the game**).
+It is **tested in the simulator** on both clients with a stand-in, and once with the development copy of LibThatThat (branch `feat/shared-notices`, commit `5feb0f9`). It is **not tested in the game**.
 
-Scope (**decided**):
+Behavior (**tested in the simulator**, **not tested in the game**):
 
-- Register one history listener. Do nothing when the loaded LibThatThat has no bus.
-- Take the addon, title, detail, image, type, category (when present), urgency, and repeat count from the record. No sender detection is needed.
-- Keep one entry per notice ID in a session. Later events update that entry.
-- Keep what happened on screen: `shown`, `waited`, `skipped`, `muted`, `cancelled`, or `expired`.
-- Do not record the same notice twice after a reload or when an event is replayed.
-- The source can be turned off alone, like every other source.
+- Registers one listener (`ObserveNotices`) once the store is ready. Does nothing when the loaded LibThatThat has no shared notices.
+- Takes the addon (`origin` or `source`), display name (`originTitle` or `sourceTitle`), title, detail, image, type (unknown types fall back to `event`), category (when present), urgency (`urgency` or `requested`), and count from the record. No sender detection is needed.
+- Keeps one entry for each notice (`id` is `<session>.<notice id>`). News about a notice (`updated`) replaces the old text and keeps its count. The list puts alike ones on one row.
+- Records whether the notice was shown (`shown`; `expired` also records `shown`, and later events do not undo `shown`), waited (`waited`), was skipped (`skipped`), muted (`muted`), or withdrawn (`cancelled`).
+- Muted notices are saved but hidden by default.
+- Normal or higher urgency is shown first, also at a login. The player's urgency limit from LibThatThat applies.
+- Privacy: skips protected values, text with player links, and anything that arrives in the same frame as player chat or the frame after. Known limit: notices that LibThatThat stored before MissedThat started are only checked for player links, because the bus does not say in which frame they were sent.
+- Has its own switch (`MissedThatDB.off.libthatthat`), like every other source. Notices that arrive while switched off stay out, also when their end comes later.
 
-Development-branch record details (unreleased, **not tested in the game**):
+Pending bus release (**not tested in the game**):
 
-- Listener signature: `callback(result, record)`.
-- Record fields: `id`, `sequence`, `source`, `sourceTitle`, `type`, `key`, `title`, `detail`, `image`, `urgency`, `requested`, `at`, `count`, `result`; `category` is planned (using the same category IDs as MissedThat).
-- Extra or missing fields must be treated as normal.
-- A new listener receives up to 100 stored events during the `ObserveNotices` call, so MissedThat's store must be ready before registering the listener.
-
-Open (**proposed / unresolved**):
-
-- `category` is planned on the LTT record but not yet in a release. Each addon still chooses its own `type` names, so they do not match the MissedThat types.
+- The bus (`NullStatBonus/wow-libthatthat#110`) is not in a LibThatThat release yet.
+- `category` is planned on the LTT record (using the same category IDs as MissedThat) but not yet in a release. Each addon still chooses its own `type` names; unrecognized names fall back to `event`.
 
 ## Entry format and rules (tested in the simulator; notices stay after a reload in the game, rules not yet proven)
 
@@ -122,7 +118,8 @@ Each stored entry uses these saved field names (**tested in the simulator**, **n
 | `at` | Latest timestamp |
 | `addon` | Addon identifier when known |
 | `name` | Display name from the addon list; an addon object's own name is used only when the folder is unknown |
-| `method` | Capture method (`chat`, `popup`, `aceconsole`, `error`, `raid`, `libsink`, `ltt`, `libtoast`) |
+| `method` | Capture method (`chat`, `popup`, `aceconsole`, `error`, `raid`, `libsink`, `libthatthat`, `libtoast`) |
+| `id` | Notice ID from a source that gives one (for LibThatThat, `<session>.<notice id>`), so each notice keeps its own entry and count |
 | `sure` | Sender confidence (`known`, `likely`, `unknown`) |
 | `type` | `event`, `question`, `error`, `status`, `update`, `reply` (**decided**, list can still change; separate from `category`; defaults to `event`) |
 | `category` | `combat`, `group`, `loot`, `money` (sales and money), `quests`, `world` (rares and world events), `skills` (skills and reputation), `supplies` (supplies and cooldowns), `addons` (addon messages: updates, status, addon errors); missing is `other`; unknown from LibThatThat is kept as sent (**decided**, set only by source or player rule) |
@@ -130,8 +127,8 @@ Each stored entry uses these saved field names (**tested in the simulator**, **n
 | `detail` | Body text |
 | `image` | Icon or texture reference |
 | `urgency` | `very_low`, `low`, `normal`, `high`, `emergency` (source level when given, otherwise `high` for `raid` and `normal` otherwise; rules can change it; **decided**) |
-| `result` | `shown`, `waited`, `skipped`, `muted`, `cancelled`, `expired`, `recorded` |
-| `count` | Number of grouped repeats |
+| `result` | `shown`, `waited`, `skipped`, `muted`, `cancelled` (for LibThatThat, `expired` is stored as `shown`) |
+| `count` | Number of grouped repeats, or the sender's count for a notice with an `id` |
 | `times` | Up to the last 20 timestamps for identical repeats |
 | `fresh` | How many repeats arrived since the last look |
 | `session`, `known`, `often`, `login`, `first` | Session number, earlier sessions seen, total times seen, whether it arrived at login, and whether it was new at login for a known addon |
@@ -156,7 +153,7 @@ History view (**tested in the simulator**, **not tested in the game**):
 - Search, and filters by addon, type, urgency, and category.
 - Details drawer for any notice.
 - Rules ("Show this": Automatic, Always, or Never; group repeats; urgency; category) for the whole addon or only lines like it, with one undo.
-- "Show hidden" toggle at the bottom for hidden command replies and notices hidden by rules.
+- "Show hidden" toggle at the bottom for hidden command replies, muted notices, and notices hidden by rules.
 
 Settings in the same window (**tested in the simulator**, **not tested in the game**):
 
@@ -174,10 +171,11 @@ Settings in the same window (**tested in the simulator**, **not tested in the ga
   1. The player's rule (`Always` puts it in front; `Never` hides it).
   2. Questions, LibToast messages, and high or emergency urgency stay in front.
   3. Short error text (`error`) is routine.
-  4. Lines within 20 seconds after a login or reload go into the fold "At login". One exception: a line that the addon has not said at a login before stays in front, once the addon is known from two or more earlier logins.
-  5. Item and money lines from one addon within a minute share one row that is shown in the stream and does not count as new. A single item line without money stays in front and does count as new.
-  6. A line seen in 3 or more earlier sessions and 10 or more times in all is routine.
-  7. Everything else stays in front.
+  4. LibThatThat notices with `normal` urgency stay in front (so normal or higher urgency from LibThatThat is shown first, also at a login).
+  5. Lines within 20 seconds after a login or reload go into the fold "At login". One exception: a line that the addon has not said at a login before stays in front, once the addon is known from two or more earlier logins.
+  6. Item and money lines from one addon within a minute share one row that is shown in the stream and does not count as new. A single item line without money stays in front and does count as new.
+  7. A line seen in 3 or more earlier sessions and 10 or more times in all is routine.
+  8. Everything else stays in front.
 - An unread line in front stays there until the player looks, even when it repeats at a login. Its higher urgency stays too.
 - Lines that differ only in numbers, linked names, or the words after a last colon are one kind. They share one row, which opens to show each line with its own details and rules. New and read lines never share a row. "Only lines like this" covers the same kind.
 - The minimap badge, the window title, and the new marks count only what is in front.
@@ -231,7 +229,8 @@ SellThat already tracks sales from seller mail. In a later version, SellThat sho
 - Never saved: player chat and whispers, protected values ("secret values"), lines with a chat type id, addon lines in the same frame as player chat, the game's own errors and pop-ups, the combat log window, and LibDataBroker status text (**decided**).
 - Protected values are never compared, searched, or saved (**decided**).
 - No text of a notice is compared or searched until the next frame, when it is known that no player chat came in the same frame (**tested in the simulator**, **not tested in the game**).
-- Known privacy gap: an addon that repeats a whisper later in its own words cannot be recognized.
+- LibThatThat notices skip protected values, text with player links, and anything that arrives in the same frame as player chat or the frame after (**tested in the simulator**, **not tested in the game**).
+- Known privacy limits: an addon that repeats a whisper later in its own words cannot be recognized; notices that LibThatThat stored before MissedThat started are only checked for player links, because the bus does not say in which frame they were sent.
 
 ## Build steps (proposed)
 
@@ -239,7 +238,7 @@ Each step should be usable on its own (**proposed**):
 
 - **Step A** (issue #7, **tested in the simulator** on both clients; ran in the game on 2026-12-26 on WoW Forever 1.60.1 (71619) and Classic Era 1.15.9 (71313) — notices stay after a reload; rules and undo not yet proven in the game): `MissedThat/Store.lua` and `MissedThat/Main.lua` — store, entry format, rules, 7-day expiry, and 5,000-entry cap, with offline simulator tests.
 - **Step B** (issue #9, **tested in the simulator** on both clients with the real libraries; ran in the game on 2026-12-26 on WoW Forever 1.60.1 (71619) and Classic Era 1.15.9 (71313) — senders are named, for example SellThat, KeepThat, Zygor; whispers staying out and the same-frame game-error filter not yet proven in the game): `MissedThat/Sender.lua`, `MissedThat/Capture.lua`, and `MissedThat/Sources/` — recording from chat, error text, raid warnings, pop-ups, AceConsole, LibSink (at `Pour`, and as an output named `MissedThat`), and LibToast (last in priority), with sender detection, per-source switches (`MissedThatDB.off[method]`), same-frame chat-window deduplication, next-frame player-chat filtering, and synchronous command-reply detection.
-- **Step C**: LibThatThat shared-notice listener (`wow-libthatthat#110`), ready to integrate when the bus ships (tested against a development copy until released).
+- **Step C** (issue #4, **tested in the simulator** on both clients with a stand-in, and once with the development copy of LibThatThat on branch `feat/shared-notices`, commit `5feb0f9`; **not tested in the game**): `MissedThat/Sources/LibThatThat.lua` — LibThatThat shared-notice listener (`wow-libthatthat#110`) with its own switch (`MissedThatDB.off.libthatthat`), one entry per notice with update and result tracking, hidden muted notices, normal-or-higher urgency shown first, and privacy checks. Does nothing until the loaded LibThatThat has shared notices; no released LibThatThat has them yet, and the embedded v1.0.20 does not.
 - **Step D** (issue #11, **tested in the simulator** on both clients; ran in the game on 2026-12-26 on WoW Forever 1.60.1 (71619) and Classic Era 1.15.9 (71313) — window opens and keeps its place; the window during a fight, search, filters, rules and undo, the minimap button, and what is shown first not yet proven in the game): `MissedThat/Window.lua`, `MissedThat/Minimap.lua`, and `MissedThat/Interest.lua` (using embedded LibThatThat v1.0.20) — history window, minimap button, unread count for what is in front, folding login and routine lines, "since you last looked", list by time or addon, search, filters, details, rules with one undo, "Show hidden", and settings in the same window.
 - **Step E**: Display settings for organizing LibThatThat notices on screen (issue #6, `wow-libthatthat#135`; after mockup approval and the LibThatThat bus release).
 - **Later versions** (**decided** not version 1): game events, showing captured notices from other addons on screen, DBM and BigWigs details, addons' own toasts, SellThat summary, daily counts, sound and taskbar flash.

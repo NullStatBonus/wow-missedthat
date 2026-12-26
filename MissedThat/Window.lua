@@ -18,7 +18,10 @@ local SOURCES = {
     { "raid", L["Raid warnings"], L["Large text in the middle of the screen."] },
     { "libsink", L["LibSink messages"], L["Messages from addons that let you choose where text appears."] },
     { "libtoast", L["LibToast messages"], L["Small windows that some addons show in a corner."] },
+    { "libthatthat", L["LibThatThat notices"], L["Notices that addons send through a shared library, also those that were not shown."] },
 }
+local RESULT = { shown = L["It was shown on screen."], waited = L["It waited to be shown."], skipped = L["It was not shown: there was no room."],
+    muted = L["It was not shown: you muted it."], cancelled = L["It was withdrawn before it was shown."] }
 local METHOD = {}
 for _, source in ipairs(SOURCES) do METHOD[source[1]] = source[2] end
 
@@ -142,7 +145,7 @@ local function drawRow(b, row, width)
     place(m.title, x + inset, 7, room - inset, 14); m.title:Show()
     local detail = e.detail and ns.Plain(e.detail) or ""
     if r.hidden then
-        local why = S.Rule(e, "hide") and L["Hidden by your rule"] or L["Command reply"]
+        local why = S.Rule(e, "hide") and L["Hidden by your rule"] or e.type == "reply" and L["Command reply"] or L["Muted"]
         detail = detail ~= "" and why .. " · " .. detail or why
     end
     if receipt then detail = L["%d lines together"]:format(r.count) end
@@ -387,7 +390,7 @@ local function drawDrawer(body, width)
         e.addon and L["From %s."]:format(nameOf(e)) or L["The sender could not be found."],
         L["%s, %s urgency, %s."]:format(TYPE[e.type], strlower(URGENCY[S.Urgency(e)]), categoryOf(e)),
         L["Recorded from: %s."]:format(METHOD[e.method] or e.method),
-        S.Hidden(e) and L["Now: hidden."] or PLACE[W.place or I.Front(e) and "focus" or I.Place(e)],
+        (e.result and RESULT[e.result] and RESULT[e.result] .. "\n" or "") .. (S.Hidden(e) and L["Now: hidden."] or PLACE[W.place or I.Front(e) and "focus" or I.Place(e)]),
         e.count > 1 and L["Seen %d times: %s."]:format(e.count, table.concat(seen, ", ")) or L["Seen %s."]:format(when(e.at)),
     }, "\n"))
     text.from:SetSpacing(3); line(text.from, 18)
@@ -566,7 +569,7 @@ local function drawMain(width, height, sum)
     end
     button(foot.hidden, W.hidden and L["Hide them"] or L["Show hidden"], hidden > 0 or W.hidden)
     button(foot.undo, L["Undo"], W.undo ~= nil)
-    foot.text:SetText(W.undo and W.undo.said or hidden > 0 and L["%d hidden: command replies and your rules"]:format(hidden) or L["Nothing is hidden"])
+    foot.text:SetText(W.undo and W.undo.said or hidden > 0 and L["%d hidden: command replies, muted notices and your rules"]:format(hidden) or L["Nothing is hidden"])
     place(foot.text, 2, low + 8, right - 6); foot.text:SetMaxLines(1)
     return height
 end

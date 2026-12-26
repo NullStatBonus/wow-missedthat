@@ -18,6 +18,7 @@ Sources/Areas.lua
 Sources/AceConsole.lua
 Sources/LibSink.lua
 Sources/LibToast.lua
+Sources/LibThatThat.lua
 Window.lua
 Minimap.lua
 Main.lua

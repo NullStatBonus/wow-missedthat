@@ -19,6 +19,8 @@ local function guarded(fn, ...)
     Capture.lastError = not ns.Protected(err) and type(err) == "string" and err:match("([%a/\\]+%.lua:%d+): ") or "unknown place"
 end
 
+Capture.Guarded = guarded
+
 function Capture.AnyProtected(...)
     for i = 1, select("#", ...) do if ns.Protected((select(i, ...))) then return true end end
     return false
@@ -60,6 +62,12 @@ end
 local PLAYER = { "|Hplayer:", "|HBNplayer:", "|Hchannel:", "|HplayerCommunity:", "|HplayerGM:", "|K" }
 local function isPlayerChat(text)
     for _, link in ipairs(PLAYER) do if text:find(link, 1, true) then return true end end
+end
+
+-- For text that arrives up to a frame after its addon sent it: whether it is, or came together with, player chat.
+local recent = 0 -- player chat that came in this frame or the one before
+function Capture.IsPrivate(title, detail)
+    return recent > 0 or type(title) == "string" and isPlayerChat(title) or type(detail) == "string" and isPlayerChat(detail)
 end
 
 -- Libraries only add something in front of a message and a closing color code.
@@ -239,5 +247,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
     end
     if not event:find("^CHAT_MSG_") then return Capture.Scan() end
     if #pending == 0 then chats = {} end
+    recent = recent + 1
+    C_Timer.After(0, function() C_Timer.After(0, function() recent = recent - 1 end) end)
     chats[GetTime()] = true -- the chat message itself is never read
 end)

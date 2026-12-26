@@ -74,6 +74,8 @@ function I.Place(e)
     local urgency = S.Urgency(e)
     if e.type == "question" or e.method == "libtoast" or urgency == "high" or urgency == "emergency" then return "focus" end
     if e.method == "error" then return "routine" end
+    -- An addon that sends a notice, and does not call it minor, means it for the player.
+    if e.method == "libthatthat" and urgency == "normal" then return "focus" end
     if e.login then return e.first and "focus" or "login" end
     if money(e) or e.title:find("|Hitem:", 1, true) then return "activity" end
     return (e.known or 0) >= 3 and (e.often or 0) >= 10 and "routine" or "focus"

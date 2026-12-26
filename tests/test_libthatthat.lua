@@ -1,0 +1,68 @@
+local ct = ...
+
+-- A bus as the design describes it: stored events come during the call, later ones when they happen.
+local function start(ctx, stored)
+    local ns, bus, clock = ctx.ns, { ids = {} }, { at = 1000000000 }
+    ns.Store.now = function() return clock.at end
+    ns.Interest.login = nil
+    ns.Store.Load(); ns.Store.Clear()
+    LibStub("LibThatThat-1.0").ObserveNotices = function(id, callback)
+        bus.ids[#bus.ids + 1] = id; bus.tell = callback
+        for _, s in ipairs(stored or {}) do callback(s[1], s[2]) end
+        return { Release = function() end }
+    end
+    ctx.advance(1); ns.Capture.Scan()
+    return ns.Store, bus, clock
+end
+local function record(id, title, more)
+    local r = { id = id, source = "KeepThat", sourceTitle = "KeepThat", type = "stock", title = title, urgency = "normal", requested = "normal", category = "supplies", count = 1 }
+    for k, v in pairs(more or {}) do r[k] = v end
+    return r
+end
+local function all(S) return (S.View({ hidden = true })) end
+
+ct.test("libthatthat: nothing happens without shared notices, and one listener with them", function(ctx)
+    ctx.ns.Capture.Scan(); ctx.eq(ctx.ns.Capture.errors, 0, "no bus")
+    local S, bus = start(ctx); ctx.ns.Capture.Scan()
+    ctx.eq(#bus.ids, 1, "once"); ctx.eq(bus.ids[1], "MissedThat", "name")
+end)
+
+ct.test("libthatthat: stored notices and new ones are kept once", function(ctx)
+    local S, bus = start(ctx, { { "waited", record(1, "Low on arrows") }, { "shown", record(1, "Low on arrows") } })
+    bus.tell("expired", record(1, "Low on arrows"))
+    local rows = all(S); local e = rows[1].entry
+    ctx.eq(#rows, 1, "one"); ctx.eq(e.count, 1, "once"); ctx.eq(e.result, "shown", "shown, then over"); ctx.eq(e.addon, "KeepThat", "sender")
+    ctx.eq(S.Category(e), "supplies", "category"); ctx.eq(e.type, "event", "its own kind name is no type"); ctx.eq(S.Summary().new, 1, "counts")
+end)
+
+ct.test("libthatthat: news about a notice takes its place, and repeats count", function(ctx)
+    local S, bus = start(ctx)
+    bus.tell("shown", record(1, "3 sold")); bus.tell("updated", record(1, "5 sold", { count = 2 }))
+    ctx.eq(#all(S), 1, "one"); ctx.eq(all(S)[1].entry.title, "5 sold", "the newest"); ctx.eq(all(S)[1].entry.result, "shown", "still shown")
+    ctx.eq(all(S)[1].count, 2, "count from the sender")
+    bus.tell("waited", record(2, "5 sold")); bus.tell("expired", record(1, "5 sold")); ctx.eq(#all(S), 2, "another with the same words")
+    ctx.eq(all(S)[1].entry.result, "waited", "its own result"); ctx.eq(#ctx.ns.Interest.Fold(all(S)).stream, 1, "one row in the list")
+    bus.tell("shown", record(2, "5 sold")); bus.tell("waited", record(2, "5 sold")); bus.tell("cancelled", record(2, "5 sold")); ctx.eq(all(S)[1].entry.result, "shown", "it was seen")
+    S.Load(); ctx.eq(all(S)[2].count, 2, "the count stays after a reload")
+end)
+
+ct.test("libthatthat: another addon's notice, an unknown category, and results", function(ctx)
+    local S, bus = start(ctx)
+    bus.tell("muted", record(1, "a", { origin = "SellThat", originTitle = "Sell That", category = "pets" }))
+    local e = all(S)[1].entry
+    ctx.eq(e.addon, "SellThat", "sent for"); ctx.eq(S.Category(e), "pets", "as sent"); ctx.ok(S.Hidden(e), "muted by the player"); S.SetRule(e, "addon", "hide", false); ctx.ok(not S.Hidden(e), "unless always shown"); S.Look()
+    bus.tell("skipped", record(2, "b")); ctx.eq(all(S)[1].entry.result, "skipped", "never shown"); ctx.eq(S.Summary().new, 1, "missed, so it counts")
+    ctx.ns.Interest.login = true; bus.tell("shown", record(3, "c")); ctx.eq(S.Summary().new, 2, "meant for the player, also at a login")
+end)
+
+ct.test("libthatthat: player chat, protected values, odd records and the switch", function(ctx)
+    local S, bus = start(ctx)
+    bus.tell("shown", record(1, "|Hplayer:X|h[X]|h says hi")); ctx.eq(#all(S), 0, "a player link")
+    ctx.state({ incomingChat = { distribution = "WHISPER", name = "Scout", guid = "Player-1-2", lineID = 400, text = "private" } }); bus.tell("shown", record(2, "hi")); bus.tell("expired", record(2, "hi")); ctx.eq(#all(S), 0, "with a whisper")
+    ctx.advance(1); bus.tell("expired", record(2, "hi")); ctx.eq(#all(S), 0, "also not later")
+    bus.tell("shown", nil); bus.tell("shown", {}); bus.tell("shown", record(3, 5)); ctx.eq(#all(S), 0, "odd records"); ctx.eq(ctx.ns.Capture.errors, 0, "no errors")
+    S.off.libthatthat = true; bus.tell("shown", record(4, "off")); ctx.eq(#all(S), 0, "switched off"); S.off.libthatthat = nil
+    bus.tell("expired", record(4, "off")); ctx.eq(#all(S), 0, "also its end")
+    bus.tell("shown", record(6, "capped", { requested = "emergency", urgency = "low" })); ctx.eq(all(S)[1].entry.urgency, "low", "the player's limit"); S.Clear()
+    ctx.ns.Protected = function(v) return v == "SECRET" end; bus.tell("shown", record(5, "x", { detail = "SECRET" })); ctx.eq(#all(S), 0, "protected")
+end)
