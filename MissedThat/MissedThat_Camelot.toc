@@ -5,5 +5,12 @@
 ## Version: 0.1.0
 ## SavedVariables: MissedThatDB
 ## SavedVariablesPerCharacter: MissedThatHistory
+Locales.lua
 Store.lua
+Sender.lua
+Capture.lua
+Sources/Areas.lua
+Sources/AceConsole.lua
+Sources/LibSink.lua
+Sources/LibToast.lua
 Main.lua

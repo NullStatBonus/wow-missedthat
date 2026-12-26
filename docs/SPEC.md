@@ -1,6 +1,6 @@
 # MissedThat specification
 
-Status: in progress. Step A (issue #7) exists in `MissedThat/` (`Store.lua` and `Main.lua`), **tested in the simulator** on both clients, **not tested in the game**. Statements below are marked **decided**, **proposed**, **tested in the simulator**, or **not tested in the game**.
+Status: in progress. Step A (issue #7: `Store.lua` and `Main.lua`) and Step B (issue #9: `Sender.lua`, `Capture.lua`, and `Sources/`) exist in `MissedThat/`, **tested in the simulator** on both clients (Step B with the real libraries), **not tested in the game**. The earlier capture prototype (`prototypes/capture-probe`, not the Step B code) ran briefly in the game on WoW Forever (see [docs/RESEARCH.md](RESEARCH.md)). Statements below are marked **decided**, **proposed**, **tested in the simulator**, or **not tested in the game**.
 
 ## Goals
 
@@ -60,7 +60,7 @@ Version 1 records these sources:
 3. AceConsole messages.
 4. Addon error text.
 5. Raid warnings (higher starting urgency).
-6. LibSink (record without changing what it shows, and register MissedThat as an output a player can choose).
+6. LibSink (recorded at its `Pour` function, whatever output the player chose, without changing what it shows, and registered as an output named `MissedThat` that a player can choose).
 7. LibThatThat shared notices (moved into version 1 on 2026-12-26; see below).
 8. LibToast (last in priority; record without changing what it shows).
 
@@ -68,7 +68,16 @@ LibNotify-1.0 is added only when an addon in use needs it (**decided**). LibData
 
 Each source fails alone and can be turned off alone (**decided**).
 
-Capture probing, sender detection by call stack (skipping library files), and rescanning when late libraries load have been **tested in the simulator** (`prototypes/capture-probe`, issue #1), **not tested in the game**.
+Step B (issue #9) now implements recording from chat, error text, raid warnings, pop-ups, AceConsole, LibSink (also as an output named `MissedThat`), and LibToast in `MissedThat/Sender.lua`, `MissedThat/Capture.lua`, and `MissedThat/Sources/` (**tested in the simulator** on both clients with the real libraries, **not tested in the game**):
+
+- Each source has its own switch, saved as `MissedThatDB.off[method]` for all characters (**tested in the simulator**, **not tested in the game**). There is no settings page for it yet.
+- Command replies: text from chat, AceConsole, or LibSink that a typed command prints while it runs is saved as type `reply`. Text that comes later, such as after a server answer, is not recognized as a reply. Pop-ups stay `question` (**tested in the simulator**, **not tested in the game**).
+- One line shown in two chat windows in the same frame is saved as one notice (**tested in the simulator**, **not tested in the game**).
+- No text of a notice is compared or searched until the next frame, when it is known that no player chat came in the same frame (**tested in the simulator**, **not tested in the game**).
+- The display name comes from the addon list; an addon object's own name is used only when the folder is unknown (**tested in the simulator**, **not tested in the game**).
+- LibSink is recorded at its `Pour` function, whatever output the player chose (**tested in the simulator**, **not tested in the game**).
+
+Earlier prototype check (not the Step B code): `prototypes/capture-probe` (issue #1) ran in the game on WoW Forever 1.60.1 build 71619 for about 2 minutes in the open world: 11 of 11 self-test kinds right, 5 hooked functions still secure, 0 errors, 0 blocked actions, 21 of 23 real addon notices named from 11 addons, about 22 microseconds to read the stack and find the sender, and 0.1 microseconds to skip player chat. The owner used action bars, bags, and the map during a fight and everything opened normally. Classic Era, dungeons, long busy chat, and protected text through LibSink and pop-ups are still **not tested in the game**.
 
 ### LibThatThat shared notices (decided for version 1, 2026-12-26; bus unreleased)
 
@@ -98,7 +107,7 @@ Open (**proposed / unresolved**):
 
 ## Entry format and rules (tested in the simulator, not tested in the game)
 
-History is saved per character in `SavedVariablesPerCharacter` (`MissedThatHistory`), and player rules are saved for all characters in `SavedVariables` (`MissedThatDB`) (**tested in the simulator**, **not tested in the game**). No character name is stored. Damaged entries are dropped on load, and data from a newer version is left alone (the session uses an empty table that is not saved).
+History is saved per character in `SavedVariablesPerCharacter` (`MissedThatHistory`), and player rules and per-source switches (`MissedThatDB.off[method]`, with no settings page yet) are saved for all characters in `SavedVariables` (`MissedThatDB`) (**tested in the simulator**, **not tested in the game**). No character name is stored. Damaged entries are dropped on load, and data from a newer version is left alone (the session uses an empty table that is not saved).
 
 Identical repeats share one entry, with a `count` and the last 20 timestamps in `times` (**tested in the simulator**, **not tested in the game**). There is no read flag on each entry and no `needs action` field: a notice is new when its `seq` number is higher than the last one read.
 
@@ -111,7 +120,7 @@ Each stored entry uses these saved field names (**tested in the simulator**, **n
 | `seq` | Sequence number; a notice is new when `seq` is higher than the last one read |
 | `at` | Latest timestamp |
 | `addon` | Addon identifier when known |
-| `name` | Display name of the addon or source |
+| `name` | Display name from the addon list; an addon object's own name is used only when the folder is unknown |
 | `method` | Capture method (`chat`, `popup`, `aceconsole`, `error`, `raid`, `libsink`, `ltt`, `libtoast`) |
 | `sure` | Sender confidence (`known`, `likely`, `unknown`) |
 | `type` | `event`, `question`, `error`, `status`, `update`, `reply` (**decided**, list can still change; separate from `category`; defaults to `event`) |
@@ -182,6 +191,7 @@ SellThat already tracks sales from seller mail. In a later version, SellThat sho
 - Nothing leaves the player's computer (**decided**).
 - Never saved: player chat and whispers, protected values ("secret values"), lines with a chat type id, addon lines in the same frame as player chat, the game's own errors and pop-ups, the combat log window, and LibDataBroker status text (**decided**).
 - Protected values are never compared, searched, or saved (**decided**).
+- No text of a notice is compared or searched until the next frame, when it is known that no player chat came in the same frame (**tested in the simulator**, **not tested in the game**).
 - Known privacy gap: an addon that repeats a whisper later in its own words cannot be recognized.
 
 ## Build steps (proposed)
@@ -189,7 +199,7 @@ SellThat already tracks sales from seller mail. In a later version, SellThat sho
 Each step should be usable on its own (**proposed**):
 
 - **Step A** (issue #7, **tested in the simulator** on both clients, **not tested in the game**): `MissedThat/Store.lua` and `MissedThat/Main.lua` — store, entry format, rules, 7-day expiry, and 5,000-entry cap, with offline simulator tests.
-- **Step B**: Shared message areas with sender detection, AceConsole, LibSink, and LibToast (last in priority).
+- **Step B** (issue #9, **tested in the simulator** on both clients with the real libraries, **not tested in the game**): `MissedThat/Sender.lua`, `MissedThat/Capture.lua`, and `MissedThat/Sources/` — recording from chat, error text, raid warnings, pop-ups, AceConsole, LibSink (at `Pour`, and as an output named `MissedThat`), and LibToast (last in priority), with sender detection, per-source switches (`MissedThatDB.off[method]`), same-frame chat-window deduplication, next-frame player-chat filtering, and synchronous command-reply detection.
 - **Step C**: LibThatThat shared-notice listener (`wow-libthatthat#110`), ready to integrate when the bus ships (tested against a development copy until released).
 - **Step D**: History window, search, filters, and rule editor (mockup approved in issue #5).
 - **Step E**: Display settings for organizing LibThatThat notices on screen (issue #6, `wow-libthatthat#135`; after mockup approval and the LibThatThat bus release).

@@ -1,39 +1,46 @@
 # Open questions
 
-Status: in progress. Step A (issue #7) exists in `MissedThat/` (`Store.lua` and `Main.lua`), **tested in the simulator** on both clients, **not tested in the game**. Each section marks what is **decided**, **proposed**, **tested in the simulator**, or **not tested in the game**.
+Status: in progress. Step A (issue #7: `Store.lua` and `Main.lua`) and Step B (issue #9: `Sender.lua`, `Capture.lua`, and `Sources/`) exist in `MissedThat/`, **tested in the simulator** on both clients (Step B with the real libraries), **not tested in the game**. The earlier capture prototype (`prototypes/capture-probe`, not the Step B code) ran briefly in the game on WoW Forever. Each section marks what is **decided**, **proposed**, **tested in the simulator**, or **not tested in the game**.
 
 ## Sender detection accuracy and real stack format
 
-- **Status**: **tested in the simulator** (`prototypes/capture-probe`, issue #1, 29 tests across both clients); **not tested in the game**.
-- **What we know**: In the simulator, sender detection reads the call stack, skips library files (because a shared library lives in the folder of whichever addon loaded it), and returns `unknown` when unsure.
-- **Why it still matters**: Shared message areas reach 230 of 268 surveyed addons (issue #3). The real in-game stack format, stack length limits, and accuracy with live addons are not yet confirmed.
-- **How to answer**: Run the capture probe in the game on WoW Forever (16001) and Classic Era (11509) with common addons and compare detected senders against actual sources.
+- **Status**: Step B code (`MissedThat/Sender.lua`, `MissedThat/Capture.lua`, issue #9) is **tested in the simulator** on both clients with the real libraries, **not tested in the game**. The earlier prototype (`prototypes/capture-probe`, issue #1, not the Step B code) ran in the game for about 2 minutes in the open world on WoW Forever 1.60.1 build 71619; Classic Era, dungeons, and long busy chat are **not tested in the game**.
+- **What we know**: In the simulator, sender detection reads the call stack, skips library files (because a shared library lives in the folder of whichever addon loaded it), and returns `unknown` when unsure. In the 2-minute open-world prototype run on WoW Forever 1.60.1 build 71619, 11 of 11 self-test kinds were right and 21 of 23 real addon notices were named from 11 addons.
+- **Why it still matters**: Shared message areas reach 230 of 268 surveyed addons (issue #3). The Step B addon code itself, Classic Era (11509), dungeons, and longer play with more addons are not yet confirmed in the game.
+- **How to answer**: Run the Step B addon code in the game on WoW Forever (16001) and Classic Era (11509), including dungeons and longer sessions with common addons, and compare detected senders against actual sources.
 
 ## What WoW Forever protects and how it behaves through LibSink and pop-ups
 
-- **Status**: **not tested in the game**.
-- **Why it matters**: WoW Forever inherits Retail's protected values ("secret values"). Sources describe chat protection in instances, encounters, and PvP matches, but open-world limits and protected text passing through LibSink and pop-ups are not confirmed. MissedThat must skip protected values without errors (**decided**).
+- **Status**: **not tested in the game** (Step B's checks are **tested in the simulator** on both clients with the real libraries).
+- **Why it matters**: WoW Forever inherits Retail's protected values ("secret values"). Sources describe chat protection in instances, encounters, and PvP matches, but open-world limits and protected text passing through LibSink and pop-ups are not confirmed. MissedThat must skip protected values without errors (**decided**), and Step B avoids comparing or searching notice text until the next frame, when it is known that no player chat came in the same frame.
 - **How to answer**: Test protected-value checks in the open world, instances, encounters, and PvP—including text sent through LibSink and pop-ups—on WoW Forever (interface 16001).
 
 ## Hook cost and rule speed in the game
 
-- **Status**: **tested in the simulator** (Lua 5.1 without the game's `debugstack`); **not tested in the game**.
-- **What we know**: In the Lua 5.1 load test (`prototypes/capture-probe`, issue #1), naming the sender took 11 microseconds with a 5-line stack and 77 microseconds with a 45-line stack, and an entry used about 450 bytes of memory and 160 bytes saved (about 0.8 MB saved for 5,000 entries). In Lua 5.1 on a test machine (not in the game) with 5,000 entries in `MissedThat/Store.lua` (issue #7), adding a notice took up to 0.04 ms, listing took 4 ms, first search took 17 ms, later searches took 2 ms, and loading took 18 ms. Applying player rules when shown is **decided** (approved with the issue #5 mockup).
-- **Why it still matters**: The test-machine timing did not include the game's own `debugstack` call, live frame traffic, or in-game UI rendering. High CPU cost in busy chat, combat, instances, or filtering and sorting 5,000 entries could still cause frame drops.
-- **How to answer**: Measure real hook and `debugstack` cost during busy chat, combat, and instances, and measure view-time rule speed against 5,000 stored entries in the game on both clients.
+- **Status**: Step A (`MissedThat/Store.lua`, issue #7) and Step B (`MissedThat/Capture.lua`, `MissedThat/Sender.lua`, `MissedThat/Sources/`, issue #9) are **tested in the simulator**, **not tested in the game**. The earlier prototype (`prototypes/capture-probe`, not the Step B code) was timed briefly in the open world on WoW Forever 1.60.1 build 71619; Classic Era, dungeons, long busy chat, and view-time rule speed are **not tested in the game**.
+- **What we know**: In the 2-minute open-world prototype run on WoW Forever 1.60.1 build 71619, reading the stack and finding the sender took about 22 microseconds, and skipping player chat took 0.1 microseconds. In the Lua 5.1 load test (`prototypes/capture-probe`, issue #1, without the game's `debugstack`), naming the sender took 11 microseconds with a 5-line stack and 77 microseconds with a 45-line stack, and an entry used about 450 bytes of memory and 160 bytes saved (about 0.8 MB saved for 5,000 entries). In Lua 5.1 on a test machine (not in the game) with 5,000 entries in `MissedThat/Store.lua` (issue #7), adding a notice took up to 0.04 ms, listing took 4 ms, first search took 17 ms, later searches took 2 ms, and loading took 18 ms. Applying player rules when shown is **decided** (approved with the issue #5 mockup).
+- **Why it still matters**: Long busy chat, combat, dungeons, Classic Era, Step B's own code, and filtering and sorting 5,000 entries with view-time rules have not been measured in the game yet.
+- **How to answer**: Measure Step B's hook and `debugstack` cost during long busy chat, combat, and dungeons, and measure view-time rule speed against 5,000 stored entries in the game on both clients.
 
 ## Whether hooks spread taint to protected actions
 
-- **Status**: **not tested in the game**.
-- **Why it matters**: Hooking shared frames or global functions can taint protected game actions (such as combat or secure frames). Taint breaks gameplay and must be ruled out before release.
-- **How to answer**: Test all hooks in combat, with secure UI panels open, and with taint logging enabled on both clients before any release.
+- **Status**: Step B code (issue #9) is **not tested in the game**. The earlier prototype (`prototypes/capture-probe`, not the Step B code) had a 2-minute open-world check on WoW Forever 1.60.1 build 71619: 5 hooked functions stayed secure, 0 errors, 0 blocked actions, and the owner used action bars, bags, and the map during a fight with everything opening normally. Classic Era, dungeons, and longer play are **not tested in the game**.
+- **Why it still matters**: Hooking shared frames or global functions can taint protected game actions (such as combat or secure frames). A short open-world prototype run does not rule out taint in the Step B code, in dungeons, on Classic Era, or during longer sessions.
+- **How to answer**: Test all Step B hooks in combat, in dungeons, with secure UI panels open, and with taint logging enabled on both clients before any release.
 
 ## Late-loading libraries in the game
 
-- **Status**: **tested in the simulator** (`prototypes/capture-probe`, issue #1); **not tested in the game**.
+- **Status**: **tested in the simulator** (`prototypes/capture-probe`, issue #1, and Step B, issue #9, with the real libraries on both clients); **not tested in the game**.
 - **What we know**: In the simulator, libraries that load late are handled by scanning again when an addon loads.
 - **Why it still matters**: Load-on-demand addons and late embeds need confirmation under real client load order on both clients.
 - **How to answer**: Test load-on-demand addons that embed AceConsole, LibSink, or LibToast in the game on both clients.
+
+## Command reply detection in the game
+
+- **Status**: **tested in the simulator** (Step B, issue #9, on both clients with the real libraries); **not tested in the game**.
+- **What we know**: In Step B, text from chat, AceConsole, or LibSink that a typed command prints while it runs is saved as type `reply`. Text that comes later, such as after a server answer, is not recognized as a reply. Pop-ups stay `question`.
+- **Why it still matters**: Detection depends on the real call stack when a player runs a slash command in each client.
+- **How to answer**: Run slash commands from several addons in the game on WoW Forever (16001) and Classic Era (11509) and verify that synchronous replies are saved as `reply` while pop-ups stay `question`.
 
 ## LibThatThat shared-notice bus release and type mapping
 

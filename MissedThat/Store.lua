@@ -2,7 +2,7 @@
 local _, ns = ...
 
 local VERSION = 1
-local Store = { cap = 5000, keep = 7 * 86400, maxTimes = 20, now = time }
+local Store = { cap = 5000, keep = 7 * 86400, maxTimes = 20, now = time, off = {} }
 ns.Store = Store
 
 ns.URGENCY = { "very_low", "low", "normal", "high", "emergency" }
@@ -125,6 +125,8 @@ function Store.Load()
     Store.readOnly = not save
     if type(account.rules) ~= "table" then account.rules = {} end
     rules = account.rules
+    if type(account.off) ~= "table" then account.off = {} end
+    Store.off = account.off -- [capture method] = true: the player turned it off
     for _, scope in ipairs({ "addon", "like" }) do
         if type(rules[scope]) ~= "table" then rules[scope] = {} end
         for key, rule in pairs(rules[scope]) do
