@@ -44,7 +44,7 @@ ct.test("window: new notices come first, and closing marks them as read", strict
     W.Show(); ctx.eq(shown(ctx), "old", "all new, so no line"); W.view.Close()
     S.Add(note("DBM", "new"))
     W.Show(); ctx.eq(shown(ctx), "new / You last looked here / old", "with a line")
-    ctx.ok(W.Parts().text.sum:GetText():find("1 new notice from 1 addon", 1, true), W.Parts().text.sum:GetText())
+    ctx.ok(W.Parts().text.sum:GetText():find("1 new notice from 1 addon.", 1, true), W.Parts().text.sum:GetText())
     W.view.Close(); W.Show()
     ctx.eq(shown(ctx), "Nothing new since you last looked / new / old", "after closing")
 end)
@@ -66,6 +66,10 @@ ct.test("window: folded lines are one click away, and search finds them", strict
     W.Parts().foot.undo.buttons[1]:Click(); ctx.eq(shown(ctx), "low / At login (2) / ready / loaded", "undo")
     click(ctx, "At login"); W.filter.search = "ready"; W.Refresh(); ctx.eq(shown(ctx), "ready", "search")
     W.Parts().tools.by.buttons[2]:Click(); ctx.eq(shown(ctx), "Bags (1) / ready", "search counts as the badge does")
+    S.Clear(); S.Add(note("Bags", "Got |Hitem:1::|h[A]|h")); S.Add(note("Bags", "Got |Hitem:2::|h[B]|h")); W.filter.search = "got"; W.Refresh(); shown(ctx)
+    ctx.eq(S.Summary().new, 0, "a receipt"); ctx.eq(W.Parts().list.buttons[1].boundRow.text, "Bags (2)", "no marks for it")
+    S.Clear(); S.Add(note("Guide", "Step 1")); S.Add(note("Guide", "Step 2")); W.filter.search = "step"; W.Refresh(); shown(ctx)
+    ctx.eq(W.Parts().list.buttons[1].boundRow.text, "Guide (2, 1 new)", "one mark, as the badge counts")
 end)
 
 ct.test("window: a row that stands for several opens, and each has its own details", strict, function(ctx)
@@ -169,18 +173,6 @@ ct.test("window: an unknown sender gets rules for lines like it only", strict, f
     p.rule.hide.buttons[3]:Click(); ctx.eq(shown(ctx), "other", "only that kind")
 end)
 
-ct.test("window: settings turn a source off, and delete the history after a question", strict, function(ctx)
-    local S, W = start(ctx)
-    S.Add(note("DBM", "one"))
-    W.Show("settings"); ctx.advance(0.1)
-    local p = W.Parts()
-    p.form.rows[2].control:Click(); ctx.eq(S.off.chat, true, "chat is off")
-    p.form.rows[2].control:Click(); ctx.eq(S.off.chat, nil, "and on")
-    p.form.rows[#p.form.rows].buttons[1]:Click(); ctx.advance(0.1)
-    ctx.eq(#(S.View()), 1, "still there"); W.Parts().ask.confirm:Click(); ctx.advance(0.1)
-    ctx.eq(#(S.View()), 0, "deleted"); ctx.eq(W.page, "list", "back at the list")
-end)
-
 ct.test("window: its place is kept, and logging out counts as closing", strict, function(ctx)
     local S, W = start(ctx)
     S.Add(note("DBM", "one"))
@@ -197,9 +189,9 @@ ct.test("minimap: the number of new notices, clicks, and turning it off", strict
     ctx.eq(tostring(M.button.count:GetText()), "2", "count")
     M.button:Click("LeftButton"); ctx.ok(W.IsShown(), "opens"); M.button:Click("LeftButton"); ctx.ok(not W.IsShown(), "closes")
     ctx.eq(M.button.count:GetText() or "", "", "read")
-    M.button:Click("RightButton"); ctx.eq(W.page, "settings", "settings")
+    M.button:Click("RightButton"); ctx.eq(ctx.ns.Settings.window.id, "home", "settings")
     S.account.noMinimap = true; M.Refresh(); ctx.ok(not M.button:IsShown(), "off")
-    SlashCmdList.MISSEDTHAT(""); ctx.ok(not W.IsShown(), "the command works too")
+    SlashCmdList.MISSEDTHAT(""); ctx.ok(W.IsShown(), "the command works too")
 end)
 
 ct.test("window: a rule menu does not outlive its notice", strict, function(ctx)
@@ -261,7 +253,7 @@ ct.test("window: a full history opens, and every size and page draws", strict, f
     for i = 1, 5000 do S.Add(note("Addon" .. i % 40, "line " .. i, { detail = ("word "):rep(i % 60), type = i % 9 == 0 and "reply" or nil })) end
     W.Show(); click(ctx, "line 4999")
     for _, size in ipairs({ { 340, 340 }, { 500, 400 }, { 1200, 800 } }) do
-        for _, page in ipairs({ "settings", "list" }) do W.view.frame:SetSize(unpack(size)); W.Show(page); ctx.advance(0.1) end
+        W.view.frame:SetSize(unpack(size)); W.Show(); ctx.advance(0.1)
         local p = W.Parts()
         p.tools.by.buttons[2]:Click(); p.tools.by.buttons[1]:Click()
         ctx.ok(p.list.frame:GetHeight() >= 160, "room for the list at " .. size[1])

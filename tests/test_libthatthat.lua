@@ -7,11 +7,12 @@ local function start(ctx, stored)
     ns.Interest.login = nil
     ns.Store.Load(); ns.Store.Clear()
     LibStub("LibThatThat-1.0").ObserveNotices = function(id, callback)
-        bus.ids[#bus.ids + 1] = id; bus.tell = callback
+        bus.ids[#bus.ids + 1] = id
+        bus.tell = function(event, r) callback(event, r); if not bus.hold then ctx.advance(0.1) end end
         for _, s in ipairs(stored or {}) do callback(s[1], s[2]) end
         return { Release = function() end }
     end
-    ctx.advance(1); ns.Capture.Scan()
+    ctx.advance(1); ns.Capture.Scan(); ctx.advance(0.1)
     return ns.Store, bus, clock
 end
 local function record(id, title, more)
@@ -43,6 +44,7 @@ ct.test("libthatthat: news about a notice takes its place, and repeats count", f
     bus.tell("waited", record(2, "5 sold")); bus.tell("expired", record(1, "5 sold")); ctx.eq(#all(S), 2, "another with the same words")
     ctx.eq(all(S)[1].entry.result, "waited", "its own result"); ctx.eq(#ctx.ns.Interest.Fold(all(S)).stream, 1, "one row in the list")
     bus.tell("shown", record(2, "5 sold")); bus.tell("waited", record(2, "5 sold")); bus.tell("cancelled", record(2, "5 sold")); ctx.eq(all(S)[1].entry.result, "shown", "it was seen")
+    S.SetRule(all(S)[2].entry, "addon", "group", false); ctx.eq(all(S)[2].count, 2, "listed each, with its count"); ctx.eq(#ctx.ns.Interest.Fold(all(S)).stream, 2, "and on its own row"); S.SetRule(all(S)[2].entry, "addon", "group", nil)
     S.Load(); ctx.eq(all(S)[2].count, 2, "the count stays after a reload")
 end)
 
@@ -61,6 +63,12 @@ ct.test("libthatthat: player chat, protected values, odd records and the switch"
     ctx.state({ incomingChat = { distribution = "WHISPER", name = "Scout", guid = "Player-1-2", lineID = 400, text = "private" } }); bus.tell("shown", record(2, "hi")); bus.tell("expired", record(2, "hi")); ctx.eq(#all(S), 0, "with a whisper")
     ctx.advance(1); bus.tell("expired", record(2, "hi")); ctx.eq(#all(S), 0, "also not later")
     bus.tell("shown", nil); bus.tell("shown", {}); bus.tell("shown", record(3, 5)); ctx.eq(#all(S), 0, "odd records"); ctx.eq(ctx.ns.Capture.errors, 0, "no errors")
+    bus.hold = true; bus.tell("shown", record(7, "then a whisper"))
+    ctx.state({ incomingChat = { distribution = "WHISPER", name = "Scout", guid = "Player-1-2", lineID = 401, text = "private" } })
+    ctx.advance(1); bus.hold = nil; ctx.eq(#all(S), 0, "chat after it in the same frame")
+    bus.hold = true; bus.tell("shown", record(8, "then deleted")); S.Clear(); ctx.advance(1); bus.hold = nil; ctx.eq(#all(S), 0, "history deleted in the same frame")
+    bus.tell("updated", record(8, "then deleted")); ctx.eq(#all(S), 0, "and it stays deleted")
+    bus.tell("shown", record(9, "kept")); S.Clear(); bus.tell("updated", record(9, "kept")); ctx.eq(#all(S), 0, "also when it was saved before")
     S.off.libthatthat = true; bus.tell("shown", record(4, "off")); ctx.eq(#all(S), 0, "switched off"); S.off.libthatthat = nil
     bus.tell("expired", record(4, "off")); ctx.eq(#all(S), 0, "also its end")
     bus.tell("shown", record(6, "capped", { requested = "emergency", urgency = "low" })); ctx.eq(all(S)[1].entry.urgency, "low", "the player's limit"); S.Clear()

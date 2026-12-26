@@ -6,16 +6,21 @@ local LIB, METHOD = "LibThatThat-1.0", "libthatthat"
 
 -- What happened to a notice on screen. Only a shown notice expires. Later events do not undo that it was shown.
 local RESULT = { shown = "shown", expired = "shown", waited = "waited", skipped = "skipped", muted = "muted", cancelled = "cancelled" }
-local entries, listener = {}, nil -- [notice ID] = its entry, or false when it may not be kept. IDs start again after a reload.
+local entries, listener, cleared = {}, nil, S.cleared -- [notice ID] = its entry, or false when it may not be kept. IDs start again after a reload.
 
-local function heard(event, r)
+local function heard(event, r, off)
     if type(r) ~= "table" then return end
     for _, v in pairs(r) do if ns.Protected(v) then return end end
     if ns.Protected(event) or r.id == nil then return end
+    -- What the player deleted does not come back with news about it.
+    if cleared ~= S.cleared then
+        for id in pairs(entries) do entries[id] = false end
+        cleared = S.cleared
+    end
     local e = entries[r.id]
     if e == false then return end
-    -- What came while this was switched off stays out, also when its end comes later.
-    if S.off[METHOD] then entries[r.id] = e or false; return end
+    -- What came while this was switched off, or just before the history was deleted, stays out, also when its end comes later.
+    if off then entries[r.id] = e or false; return end
     local result = e and e.result == "shown" and "shown" or RESULT[event] or e and e.result
     if e and event ~= "updated" then
         if e.result ~= result then e.result = result; ns.Changed() end
@@ -34,5 +39,15 @@ Capture.Source(METHOD, function()
     if listener or not S.account then return end -- stored notices come during the call, so the store must be ready
     local lib = Capture.Library(LIB)
     if not lib or not lib.ObserveNotices then return end
-    listener = lib.ObserveNotices("MissedThat", function(...) Capture.Guarded(heard, ...) end)
+    -- Each record is a copy for us. It waits a frame, until all chat of its own frame is known.
+    local waiting = {}
+    listener = lib.ObserveNotices("MissedThat", function(event, r)
+        waiting[#waiting + 1] = { event, r, S.off[METHOD], S.cleared }
+        if #waiting > 1 then return end
+        C_Timer.After(0, function()
+            local all = waiting
+            waiting = {}
+            for _, one in ipairs(all) do Capture.Guarded(heard, one[1], one[2], one[3] or one[4] ~= S.cleared) end
+        end)
+    end)
 end)

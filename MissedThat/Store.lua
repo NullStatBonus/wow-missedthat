@@ -294,7 +294,7 @@ function Store.View(filter)
         local hide = Store.Hidden(e)
         if hide then hidden = hidden + 1 end
         if (filter.hidden or not hide) and matches(e, filter, words) then
-            if Store.Rule(e, "group") == false then
+            if Store.Rule(e, "group") == false and not e.id then
                 local times = e.times or { e.at }
                 apart = apart or #times > 1
                 for n = #times, 1, -1 do
@@ -342,7 +342,9 @@ function Store.Look()
 end
 
 -- Delete the history of this character. Rules stay.
+Store.cleared = 0 -- so that a source can drop what it still holds
 function Store.Clear()
     list, index, cache = {}, {}, {}
     db.entries, db.seen = list, db.seq
+    Store.cleared = Store.cleared + 1
 end
