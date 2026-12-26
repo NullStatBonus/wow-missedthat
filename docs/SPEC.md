@@ -1,6 +1,6 @@
 # MissedThat specification
 
-Status: in progress. Step A (issue #7: `Store.lua` and `Main.lua`), Step B (issue #9: `Sender.lua`, `Capture.lua`, and `Sources/`), and Step D (issue #11: `Window.lua` and `Minimap.lua`, using embedded LibThatThat v1.0.20) exist in `MissedThat/`, **tested in the simulator** on both clients (Step B with the real libraries), **not tested in the game**. The earlier capture prototype (`prototypes/capture-probe`, not the Step B code) ran briefly in the game on WoW Forever (see [docs/RESEARCH.md](RESEARCH.md)). Statements below are marked **decided**, **proposed**, **tested in the simulator**, or **not tested in the game**.
+Status: in progress. Step A (issue #7: `Store.lua` and `Main.lua`), Step B (issue #9: `Sender.lua`, `Capture.lua`, and `Sources/`), and Step D (issue #11: `Window.lua` and `Minimap.lua`, using embedded LibThatThat v1.0.20) exist in `MissedThat/`. They are **tested in the simulator** on both clients (Step B with the real libraries) and ran in the game on 2026-12-26 on WoW Forever 1.60.1 (71619) and Classic Era 1.15.9 (71313). Seen in the game: senders are named (for example SellThat, KeepThat, Zygor), notices stay after a reload, and the window opens and keeps its place. Not yet proven in the game: the window during a fight, search, filters, rules and undo, the minimap button, whispers staying out, and the same-frame game-error filter. The earlier capture prototype (`prototypes/capture-probe`, not the Step B code) ran briefly in the game on WoW Forever (see [docs/RESEARCH.md](RESEARCH.md)). Statements below are marked **decided**, **proposed**, **tested in the simulator**, **seen in the game**, or **not tested in the game**.
 
 ## Goals
 
@@ -47,7 +47,7 @@ MissedThat is a planned World of Warcraft addon for WoW Forever (interface 16001
   - Values the game marks as protected ("secret values"). MissedThat never compares, searches, or saves them.
   - Lines with a chat type id.
   - Addon lines in the same frame as player chat.
-  - The game's own errors and pop-ups.
+  - The game's own errors and pop-ups. MissedThat remembers the text of `UI_ERROR_MESSAGE`, `UI_INFO_MESSAGE`, and `SYSMSG` until the next frame. A notice with the same text in the same frame is not recorded, even when another addon shows it again (**not tested in the game**).
   - The combat log window.
   - LibDataBroker status text.
 
@@ -68,13 +68,14 @@ LibNotify-1.0 is added only when an addon in use needs it (**decided**). LibData
 
 Each source fails alone and can be turned off alone (**decided**).
 
-Step B (issue #9) now implements recording from chat, error text, raid warnings, pop-ups, AceConsole, LibSink (also as an output named `MissedThat`), and LibToast in `MissedThat/Sender.lua`, `MissedThat/Capture.lua`, and `MissedThat/Sources/` (**tested in the simulator** on both clients with the real libraries, **not tested in the game**):
+Step B (issue #9) now implements recording from chat, error text, raid warnings, pop-ups, AceConsole, LibSink (also as an output named `MissedThat`), and LibToast in `MissedThat/Sender.lua`, `MissedThat/Capture.lua`, and `MissedThat/Sources/` (**tested in the simulator** on both clients with the real libraries; ran in the game on 2026-12-26 on WoW Forever 1.60.1 (71619) and Classic Era 1.15.9 (71313), where senders were named — for example SellThat, KeepThat, Zygor — while whispers staying out and the same-frame game-error filter are not yet proven in the game):
 
 - Each source has its own switch, saved as `MissedThatDB.off[method]` for all characters and controlled in the window's settings view (**tested in the simulator**, **not tested in the game**).
 - Command replies: text from chat, AceConsole, or LibSink that a typed command prints while it runs is saved as type `reply`. Text that comes later, such as after a server answer, is not recognized as a reply. Pop-ups stay `question` (**tested in the simulator**, **not tested in the game**).
 - One line shown in two chat windows in the same frame is saved as one notice (**tested in the simulator**, **not tested in the game**).
 - No text of a notice is compared or searched until the next frame, when it is known that no player chat came in the same frame (**tested in the simulator**, **not tested in the game**).
 - The display name comes from the addon list; an addon object's own name is used only when the folder is unknown (**tested in the simulator**, **not tested in the game**).
+- Another addon that only listens to the same function (`hooksecurefunc`) does not hide the sender.
 - LibSink is recorded at its `Pour` function, whatever output the player chose (**tested in the simulator**, **not tested in the game**).
 
 Earlier prototype check (not the Step B code): `prototypes/capture-probe` (issue #1) ran in the game on WoW Forever 1.60.1 build 71619 for about 2 minutes in the open world: 11 of 11 self-test kinds right, 5 hooked functions still secure, 0 errors, 0 blocked actions, 21 of 23 real addon notices named from 11 addons, about 22 microseconds to read the stack and find the sender, and 0.1 microseconds to skip player chat. The owner used action bars, bags, and the map during a fight and everything opened normally. Classic Era, dungeons, long busy chat, and protected text through LibSink and pop-ups are still **not tested in the game**.
@@ -105,9 +106,9 @@ Open (**proposed / unresolved**):
 
 - `category` is planned on the LTT record but not yet in a release. Each addon still chooses its own `type` names, so they do not match the MissedThat types.
 
-## Entry format and rules (tested in the simulator, not tested in the game)
+## Entry format and rules (tested in the simulator; notices stay after a reload in the game, rules not yet proven)
 
-History is saved per character in `SavedVariablesPerCharacter` (`MissedThatHistory`). Player rules, per-source switches (`MissedThatDB.off[method]`), window place and size (`window`), and minimap button settings (`minimapAngle`, `noMinimap`) are saved for all characters in `SavedVariables` (`MissedThatDB`) (**tested in the simulator**, **not tested in the game**). No character name is stored. Damaged entries are dropped on load, and data from a newer version is left alone (the session uses an empty table that is not saved).
+History is saved per character in `SavedVariablesPerCharacter` (`MissedThatHistory`) (**seen in the game**: notices stay after a reload). Player rules, per-source switches (`MissedThatDB.off[method]`), window place and size (`window`), and minimap button settings (`minimapAngle`, `noMinimap`) are saved for all characters in `SavedVariables` (`MissedThatDB`) (**tested in the simulator**; window place **seen in the game**; rules and minimap button **not tested in the game**). No character name is stored. Damaged entries are dropped on load, and data from a newer version is left alone (the session uses an empty table that is not saved).
 
 Identical repeats share one entry, with a `count` and the last 20 timestamps in `times` (**tested in the simulator**, **not tested in the game**). There is no read flag on each entry and no `needs action` field: a notice is new when its `seq` number is higher than the last one read.
 
@@ -134,13 +135,13 @@ Each stored entry uses these saved field names (**tested in the simulator**, **n
 | `times` | Up to the last 20 timestamps for identical repeats |
 | `fresh` | How many repeats arrived since the last look |
 
-## History window (tested in the simulator, not tested in the game)
+## History window (tested in the simulator; window opening and saved place seen in the game)
 
-The owner approved the history window mockup (issue #5, `prototypes/history-window`) on 2026-12-26 (**decided**). Step D (issue #11: `MissedThat/Window.lua` and `MissedThat/Minimap.lua`) implements it using the embedded LibThatThat v1.0.20 (**tested in the simulator** on both clients, **not tested in the game**).
+The owner approved the history window mockup (issue #5, `prototypes/history-window`) on 2026-12-26 (**decided**). Step D (issue #11: `MissedThat/Window.lua` and `MissedThat/Minimap.lua`) implements it using the embedded LibThatThat v1.0.20 (**tested in the simulator** on both clients; ran in the game on 2026-12-26 on WoW Forever 1.60.1 (71619) and Classic Era 1.15.9 (71313), where the window opens and keeps its place; the window during a fight, search, filters, rules and undo, and the minimap button are not yet proven in the game).
 
 Passive sources go to history only (**decided**). Command replies are saved but hidden by default, and muted addons are saved but hidden (**decided**). Closing the window, or logging out while it is open, marks everything as read (**decided**, **tested in the simulator**, **not tested in the game**). Player rules apply when shown so a rule change also covers older notices (**decided**, **tested in the simulator**, **not tested in the game**; rule speed in the game still needs to be measured).
 
-How to open and save (**tested in the simulator**, **not tested in the game**):
+How to open and save (**tested in the simulator**; window opening and saved place **seen in the game**; minimap button **not tested in the game**):
 
 - Open or close the window with the minimap button or `/missedthat`.
 - Open settings with `/missedthat settings`, a right-click on the minimap button, or the settings button in the window header.
@@ -212,10 +213,10 @@ SellThat already tracks sales from seller mail. In a later version, SellThat sho
 
 Each step should be usable on its own (**proposed**):
 
-- **Step A** (issue #7, **tested in the simulator** on both clients, **not tested in the game**): `MissedThat/Store.lua` and `MissedThat/Main.lua` — store, entry format, rules, 7-day expiry, and 5,000-entry cap, with offline simulator tests.
-- **Step B** (issue #9, **tested in the simulator** on both clients with the real libraries, **not tested in the game**): `MissedThat/Sender.lua`, `MissedThat/Capture.lua`, and `MissedThat/Sources/` — recording from chat, error text, raid warnings, pop-ups, AceConsole, LibSink (at `Pour`, and as an output named `MissedThat`), and LibToast (last in priority), with sender detection, per-source switches (`MissedThatDB.off[method]`), same-frame chat-window deduplication, next-frame player-chat filtering, and synchronous command-reply detection.
+- **Step A** (issue #7, **tested in the simulator** on both clients; ran in the game on 2026-12-26 on WoW Forever 1.60.1 (71619) and Classic Era 1.15.9 (71313) — notices stay after a reload; rules and undo not yet proven in the game): `MissedThat/Store.lua` and `MissedThat/Main.lua` — store, entry format, rules, 7-day expiry, and 5,000-entry cap, with offline simulator tests.
+- **Step B** (issue #9, **tested in the simulator** on both clients with the real libraries; ran in the game on 2026-12-26 on WoW Forever 1.60.1 (71619) and Classic Era 1.15.9 (71313) — senders are named, for example SellThat, KeepThat, Zygor; whispers staying out and the same-frame game-error filter not yet proven in the game): `MissedThat/Sender.lua`, `MissedThat/Capture.lua`, and `MissedThat/Sources/` — recording from chat, error text, raid warnings, pop-ups, AceConsole, LibSink (at `Pour`, and as an output named `MissedThat`), and LibToast (last in priority), with sender detection, per-source switches (`MissedThatDB.off[method]`), same-frame chat-window deduplication, next-frame player-chat filtering, and synchronous command-reply detection.
 - **Step C**: LibThatThat shared-notice listener (`wow-libthatthat#110`), ready to integrate when the bus ships (tested against a development copy until released).
-- **Step D** (issue #11, **tested in the simulator** on both clients, **not tested in the game**): `MissedThat/Window.lua` and `MissedThat/Minimap.lua` (using embedded LibThatThat v1.0.20) — history window, minimap button, unread count, "since you last looked", list by time or addon, search, filters, details, rules with one undo, "Show hidden", and settings in the same window.
+- **Step D** (issue #11, **tested in the simulator** on both clients; ran in the game on 2026-12-26 on WoW Forever 1.60.1 (71619) and Classic Era 1.15.9 (71313) — window opens and keeps its place; the window during a fight, search, filters, rules and undo, and the minimap button not yet proven in the game): `MissedThat/Window.lua` and `MissedThat/Minimap.lua` (using embedded LibThatThat v1.0.20) — history window, minimap button, unread count, "since you last looked", list by time or addon, search, filters, details, rules with one undo, "Show hidden", and settings in the same window.
 - **Step E**: Display settings for organizing LibThatThat notices on screen (issue #6, `wow-libthatthat#135`; after mockup approval and the LibThatThat bus release).
 - **Later versions** (**decided** not version 1): game events, showing captured notices from other addons on screen, DBM and BigWigs details, addons' own toasts, SellThat summary, daily counts, sound and taskbar flash.
 

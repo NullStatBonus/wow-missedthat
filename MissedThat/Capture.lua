@@ -8,6 +8,7 @@ local slots = setmetatable({}, { __mode = "k" }) -- [table] = { [method] = token
 local ours = setmetatable({}, { __mode = "k" })  -- [function that carries our hook] = its token
 local pending = {}                               -- what the hooks saw since the last flush, in order
 local chats = {}                                 -- [GetTime()] = true: player chat came in this frame
+local gameErrors = {}                            -- [GetTime()] = { text, ... }: what the game itself wrote as error text
 local flushing
 
 local function guarded(fn, ...)
@@ -125,6 +126,8 @@ local function sort(kept, e)
         if from.via then from.via[lib] = nil end -- an outer library may still take this one over
     end
     if from.kind == "game" or ns.Store.off[e.method] then return end
+    -- The stack does not always show the game, and some addons show its errors again.
+    for _, text in ipairs(gameErrors[e.at] or {}) do if text == e.title or text == e.detail then return end end
     if e.reply and from.typed then e.type = "reply" end
     if e.window then
         -- The same line in another window is the same notice.
@@ -154,6 +157,7 @@ local function flush()
     if flushing then C_Timer.After(0, flush) end
     for i in ipairs(seen) do refuse(seen, i) end
     for _, e in ipairs(seen) do guarded(sort, kept, e) end
+    gameErrors = { [now] = gameErrors[now] }
     for _, e in ipairs(kept) do
         e.name = e.addon and titleOf(e.addon) or e.name
         guarded(ns.Store.Add, e)
@@ -219,10 +223,20 @@ function Capture.Scan() for _, source in ipairs(Capture.sources) do guarded(sour
 local CHAT = { "SAY", "YELL", "EMOTE", "TEXT_EMOTE", "WHISPER", "WHISPER_INFORM", "BN_WHISPER", "BN_WHISPER_INFORM", "PARTY",
     "PARTY_LEADER", "RAID", "RAID_LEADER", "RAID_WARNING", "GUILD", "OFFICER", "CHANNEL", "INSTANCE_CHAT",
     "INSTANCE_CHAT_LEADER", "COMMUNITIES_CHANNEL" }
+local ERRORS = { UI_ERROR_MESSAGE = 2, UI_INFO_MESSAGE = 2, SYSMSG = 1 } -- which value is the text
 local frame = CreateFrame("Frame")
+for event in pairs(ERRORS) do frame:RegisterEvent(event) end
 for _, kind in ipairs(CHAT) do pcall(frame.RegisterEvent, frame, "CHAT_MSG_" .. kind) end
 for _, event in ipairs({ "ADDON_LOADED", "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD" }) do frame:RegisterEvent(event) end
-frame:SetScript("OnEvent", function(_, event)
+frame:SetScript("OnEvent", function(_, event, ...)
+    if ERRORS[event] then
+        local text, now = select(ERRORS[event], ...), GetTime()
+        if ns.Protected(text) or type(text) ~= "string" then return end
+        if #pending == 0 then gameErrors = { [now] = gameErrors[now] } end
+        gameErrors[now] = gameErrors[now] or {}
+        table.insert(gameErrors[now], text) -- compared on the next frame, like all text
+        return
+    end
     if not event:find("^CHAT_MSG_") then return Capture.Scan() end
     if #pending == 0 then chats = {} end
     chats[GetTime()] = true -- the chat message itself is never read

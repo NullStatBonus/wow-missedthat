@@ -561,3 +561,20 @@ ct.test("the game's own errors and pop-ups are not recorded", function(ctx)
     -- A command whose code sits in a library folder.
     ctx.eq(ctx.ns.FindSender(ours .. "[Interface/AddOns/Other/Libs/Cmd/Cmd.lua]:3: in function <x>\n" .. blizzard).kind, "unknown", "a library's own message")
 end)
+
+ct.test("error text that the game announced is not recorded, whoever shows it", function(ctx)
+    senders(); drain(ctx)
+    UIErrorsFrame:AddMessage("Spell is not ready yet.") -- this file is no addon, so the sender is unknown
+    ctx.eq(#drain(ctx), 1, "without the event it is a notice")
+    for _, event in ipairs({ { "UI_ERROR_MESSAGE", 5, "Spell is not ready yet." }, { "UI_INFO_MESSAGE", 5, "Objective Complete." }, { "SYSMSG", "Objective Complete.", 1, 1, 0 } }) do
+        local text = type(event[2]) == "string" and event[2] or event[3]
+        UIErrorsFrame:AddMessage(text) -- the game's own frame can hear the event first
+        ctx.fire(unpack(event))
+        ProbeSender.error(text); ProbeSender.error("mine")
+        one(ctx, event[1], "error", "mine", "ProbeSender")
+    end
+    ctx.fire("UI_ERROR_MESSAGE", 5, "Out of range."); ProbeSender.sink("Out of range.", "UIErrorsFrame")
+    ctx.eq(#drain(ctx), 0, "passed on through a library")
+    ProbeSender.error("Objective Complete."); one(ctx, "later", "error", "Objective Complete.", "ProbeSender")
+    healthy(ctx)
+end)

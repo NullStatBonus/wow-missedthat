@@ -6,11 +6,13 @@ Promise: see what you missed, and what to do about it, with less guesswork.
 
 ## Status
 
-In progress. Step A (issue #7: `MissedThat/Store.lua` and `MissedThat/Main.lua`), Step B (issue #9: `MissedThat/Sender.lua`, `MissedThat/Capture.lua`, and `MissedThat/Sources/`), and Step D (issue #11: `MissedThat/Window.lua` and `MissedThat/Minimap.lua`) exist and are **tested in the simulator** on both clients (Step B with the real libraries), **not tested in the game**.
+In progress. Step A (issue #7: `MissedThat/Store.lua` and `MissedThat/Main.lua`), Step B (issue #9: `MissedThat/Sender.lua`, `MissedThat/Capture.lua`, and `MissedThat/Sources/`), and Step D (issue #11: `MissedThat/Window.lua` and `MissedThat/Minimap.lua`) exist. They are **tested in the simulator** on both clients (Step B with the real libraries) and ran in the game on 2026-12-26 on WoW Forever 1.60.1 (71619) and Classic Era 1.15.9 (71313).
 
+- Seen in the game: senders are named (for example SellThat, KeepThat, Zygor), notices stay after a reload, and the window opens and keeps its place.
+- Not yet proven in the game: the window during a fight, search, filters, rules and undo, the minimap button, whispers staying out, and the same-frame game-error filter.
 - Step B records from chat, error text, raid warnings, pop-ups, AceConsole, LibSink (at `Pour`, and also as an output named `MissedThat`), and LibToast.
 - Step D adds the history window and minimap button using the embedded LibThatThat v1.0.20. Open it with the minimap button or `/missedthat`. Right-click the minimap button or type `/missedthat settings` to open settings.
-- An earlier capture prototype (not the Step B code) ran for about 2 minutes in the open world on WoW Forever 1.60.1 build 71619. Classic Era, dungeons, long busy chat, protected text through LibSink and pop-ups, and the history window are still **not tested in the game** (see [docs/RESEARCH.md](docs/RESEARCH.md)).
+- An earlier capture prototype (not the Step B code) ran for about 2 minutes in the open world on WoW Forever 1.60.1 build 71619. Dungeons, long busy chat, and protected text through LibSink and pop-ups are still **not tested in the game** (see [docs/RESEARCH.md](docs/RESEARCH.md)).
 
 ## What it does
 
