@@ -70,7 +70,7 @@ Each source fails alone and can be turned off alone (**decided**).
 
 Step B (issue #9) now implements recording from chat, error text, raid warnings, pop-ups, AceConsole, LibSink (also as an output named `MissedThat`), and LibToast in `MissedThat/Sender.lua`, `MissedThat/Capture.lua`, and `MissedThat/Sources/` (**tested in the simulator** on both clients with the real libraries; ran in the game on 2026-12-26 on WoW Forever 1.60.1 (71619) and Classic Era 1.15.9 (71313), where senders were named — for example SellThat, KeepThat, Zygor — while whispers staying out and the same-frame game-error filter are not yet proven in the game):
 
-- Each source has its own switch, saved as `MissedThatDB.off[method]` for all characters and controlled in the settings window under Setup → Sources. The switch for LibThatThat notices is listed only when the loaded library has shared notices (**tested in the simulator**, **not tested in the game**).
+- Each source has its own switch, saved as `MissedThatDB.off[method]` for all characters and controlled in the settings window under Setup → Sources. The switch for LibThatThat notices appears as soon as the loaded library has shared notices, also when another addon brings a newer copy later (**tested in the simulator**, **not tested in the game**).
 - Command replies: text from chat, AceConsole, or LibSink that a typed command prints while it runs is saved as type `reply`. Text that comes later, such as after a server answer, is not recognized as a reply. Pop-ups stay `question` (**tested in the simulator**, **not tested in the game**).
 - One line shown in two chat windows in the same frame is saved as one notice (**tested in the simulator**, **not tested in the game**).
 - No text of a notice is compared or searched until the next frame, when it is known that no player chat came in the same frame (**tested in the simulator**, **not tested in the game**).
@@ -90,7 +90,7 @@ Behavior (**tested in the simulator**, **not tested in the game**):
 
 - Registers one listener (`ObserveNotices`) once the store is ready. Does nothing when the loaded LibThatThat has no shared notices.
 - Takes the addon (`origin` or `source`), display name (`originTitle` or `sourceTitle`), title, detail, image, type (unknown types fall back to `event`), category (when present), urgency (`urgency` or `requested`), and count from the record. No sender detection is needed.
-- Keeps one entry for each notice (`id` is `<session>.<notice id>`). News about a notice (`updated`) replaces the old text and keeps its count. The list puts alike ones on one row.
+- Keeps one entry for each notice (`id` is `<session>.<notice id>`). News about a notice (`updated`) replaces the old text and keeps its count. Later news about a deleted notice does not bring it back. The list puts alike ones on one row.
 - Records whether the notice was shown (`shown`; `expired` also records `shown`, and later events do not undo `shown`), waited (`waited`), was skipped (`skipped`), muted (`muted`), or withdrawn (`cancelled`).
 - Muted notices are saved but hidden by default.
 - Normal or higher urgency is shown first, also at a login. The player's urgency limit from LibThatThat applies.
@@ -148,10 +148,10 @@ How to open and save (**tested in the simulator**; window opening and saved plac
 History view (**tested in the simulator**, **not tested in the game**):
 
 - Unread count in the window title and on the minimap button (only what is shown in front).
-- "Since you last looked" summary at the top and a divider in the time list.
+- "Since you last looked" summary at the top (shown as whole sentences, for example "Last looked: 3 h ago. 5 new notices from 3 addons. Urgent: 1. Questions: 2.") and a divider in the time list.
 - List by time (with "At login" and "Routine" folds) or by addon (with collapsible addon groups).
 - Search, and filters by addon, type, urgency, and category.
-- Details drawer for any notice.
+- Details drawer for any notice (with the summary line "Type: Event. Urgency: Normal. Category: ...").
 - Rules ("Show this": Automatic, Always, or Never; group repeats; urgency; category) for the whole addon or only lines like it, with one undo.
 - "Show hidden" toggle at the bottom for hidden command replies, muted notices, and notices hidden by rules.
 
@@ -161,9 +161,9 @@ Settings live in their own window in `MissedThat/Settings.lua`, built with LibTh
 
 - Opened by the gear in the history window, by a right-click on the minimap button, by `/missedthat settings` or `/missedthat settings <page>` (`home`, `sources`, `appearance`, `advanced`, or `about`), and from the game's own AddOns settings (added outside combat).
 - Groups and pages:
-  - **Setup**: **Home** (unread count, button to open the history, switch to fold login and routine lines, switch for the minimap button) and **Sources** (a switch for each capture source; the switch for LibThatThat notices is listed only when the loaded library has shared notices).
+  - **Setup**: **Home** (unread count, button to open the history, switch to fold login and routine lines, switch for the minimap button) and **Sources** (a switch for each capture source; the switch for LibThatThat notices appears as soon as the loaded library has shared notices, also when another addon brings a newer copy later).
   - **Display**: **Appearance** (theme picker).
-  - **Addon**: **Advanced** (stored notice count, 7-day limit, and deleting this character's history after a confirmation question while rules stay) and **About** (an **About** tab with version, getting started, and embedded vs. active libraries, and a **CLI** tab listing slash commands).
+  - **Addon**: **Advanced** (stored notice count, 7-day limit, and deleting this character's history after a confirmation question while rules stay; deleting also drops notices that were about to be saved, and later news about a deleted shared notice does not bring it back) and **About** (an **About** tab with version, getting started, and embedded vs. active libraries, and a **CLI** tab listing slash commands).
 - Theme: saved for all characters as `MissedThatDB.theme`, black by default, and used by every MissedThat window.
 - There is no Profiles page, because MissedThat has no profiles: settings and rules are for all characters.
 

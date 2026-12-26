@@ -66,6 +66,9 @@ ct.test("libthatthat: player chat, protected values, odd records and the switch"
     bus.hold = true; bus.tell("shown", record(7, "then a whisper"))
     ctx.state({ incomingChat = { distribution = "WHISPER", name = "Scout", guid = "Player-1-2", lineID = 401, text = "private" } })
     ctx.advance(1); bus.hold = nil; ctx.eq(#all(S), 0, "chat after it in the same frame")
+    bus.hold = true; bus.tell("shown", record(8, "then deleted")); S.Clear(); ctx.advance(1); bus.hold = nil; ctx.eq(#all(S), 0, "history deleted in the same frame")
+    bus.tell("updated", record(8, "then deleted")); ctx.eq(#all(S), 0, "and it stays deleted")
+    bus.tell("shown", record(9, "kept")); S.Clear(); bus.tell("updated", record(9, "kept")); ctx.eq(#all(S), 0, "also when it was saved before")
     S.off.libthatthat = true; bus.tell("shown", record(4, "off")); ctx.eq(#all(S), 0, "switched off"); S.off.libthatthat = nil
     bus.tell("expired", record(4, "off")); ctx.eq(#all(S), 0, "also its end")
     bus.tell("shown", record(6, "capped", { requested = "emergency", urgency = "low" })); ctx.eq(all(S)[1].entry.urgency, "low", "the player's limit"); S.Clear()

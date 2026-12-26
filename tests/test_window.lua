@@ -44,7 +44,7 @@ ct.test("window: new notices come first, and closing marks them as read", strict
     W.Show(); ctx.eq(shown(ctx), "old", "all new, so no line"); W.view.Close()
     S.Add(note("DBM", "new"))
     W.Show(); ctx.eq(shown(ctx), "new / You last looked here / old", "with a line")
-    ctx.ok(W.Parts().text.sum:GetText():find("1 new notice from 1 addon", 1, true), W.Parts().text.sum:GetText())
+    ctx.ok(W.Parts().text.sum:GetText():find("1 new notice from 1 addon.", 1, true), W.Parts().text.sum:GetText())
     W.view.Close(); W.Show()
     ctx.eq(shown(ctx), "Nothing new since you last looked / new / old", "after closing")
 end)

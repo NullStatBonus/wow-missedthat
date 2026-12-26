@@ -50,14 +50,14 @@ O.COMMANDS = {
     { "/missedthat settings <page>", L["Open one page: home, sources, appearance, advanced or about."] },
 }
 
-local function sources(lib)
+local function sources()
     local items = { { heading = L["What to record"], rule = true } }
     for _, source in ipairs(ns.Window.SOURCES) do
         local id = source[1]
-        -- Shared notices are listed once the loaded library has them.
-        if id ~= "libthatthat" or lib.ObserveNotices then
-            items[#items + 1] = check(id, source[2], source[3], function() return not S.off[id] end, function(on) S.off[id] = not on or nil end)
-        end
+        local item = check(id, source[2], source[3], function() return not S.off[id] end, function(on) S.off[id] = not on or nil end)
+        -- Shared notices are listed once the loaded library has them. Another addon can bring a newer one at any time.
+        if id == "libthatthat" then item.visible = function() return ns.LTTProvider(20, "ObserveNotices") ~= nil end end
+        items[#items + 1] = item
     end
     items[#items + 1] = { description = L["Player chat, whispers and protected text are never saved."] }
     return items
@@ -80,7 +80,7 @@ local function pages(lib)
             check("minimap", L["Show the minimap button"], L["Click it to open the history, right-click for settings."],
                 function() return not S.account.noMinimap end, function(on) S.account.noMinimap = not on or nil; ns.Minimap.Refresh() end),
         } })),
-        assert(lib.NewFormPage({ id = "sources", title = L["Sources"], group = L["Setup"], items = sources(lib) })),
+        assert(lib.NewFormPage({ id = "sources", title = L["Sources"], group = L["Setup"], items = sources() })),
         assert(lib.NewFormPage({ id = "appearance", title = L["Appearance"], group = L["Display"], items = {
             { heading = L["Theme"], rule = true },
             themes() and themes().Field() or { description = L["Update LibThatThat to choose a theme."] },

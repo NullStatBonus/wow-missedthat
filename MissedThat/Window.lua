@@ -393,7 +393,7 @@ local function drawDrawer(body, width)
     for i = #(e.times or {}), math.max(1, #(e.times or {}) - 4), -1 do seen[#seen + 1] = when(e.times[i]) end
     text.from:SetText(table.concat({
         e.addon and L["From %s."]:format(nameOf(e)) or L["The sender could not be found."],
-        L["%s, %s urgency, %s."]:format(TYPE[e.type], strlower(URGENCY[S.Urgency(e)]), categoryOf(e)),
+        L["Type: %s. Urgency: %s. Category: %s."]:format(TYPE[e.type], URGENCY[S.Urgency(e)], categoryOf(e)),
         L["Recorded from: %s."]:format(METHOD[e.method] or e.method),
         (e.result and RESULT[e.result] and RESULT[e.result] .. "\n" or "") .. (S.Hidden(e) and L["Now: hidden."] or PLACE[W.place or I.Front(e) and "focus" or I.Place(e)]),
         e.count > 1 and L["Seen %d times: %s."]:format(e.count, table.concat(seen, ", ")) or L["Seen %s."]:format(when(e.at)),
@@ -455,14 +455,13 @@ local function buildMain(body)
 end
 
 local function summary(sum)
-    local parts = {}
-    parts[1] = sum.new == 1 and L["1 new notice"] or L["%d new notices"]:format(sum.new)
-    parts[2] = sum.addons == 1 and L["from 1 addon"] or L["from %d addons"]:format(sum.addons)
-    local out = table.concat(parts, " ")
-    if sum.urgent > 0 then out = out .. ", " .. L["%d urgent"]:format(sum.urgent) end
-    if sum.questions > 0 then out = out .. ", " .. (sum.questions == 1 and L["1 question"] or L["%d questions"]:format(sum.questions)) end
-    if not sum.lookedAt then return out end
-    return L["Since you last looked, %s:"]:format(when(sum.lookedAt)) .. " " .. out
+    local out = {}
+    if sum.lookedAt then out[1] = L["Last looked: %s."]:format(when(sum.lookedAt)) end
+    out[#out + 1] = sum.new == 1 and L["1 new notice from 1 addon."] or sum.addons == 1 and L["%d new notices from 1 addon."]:format(sum.new)
+        or L["%d new notices from %d addons."]:format(sum.new, sum.addons)
+    if sum.urgent > 0 then out[#out + 1] = L["Urgent: %d."]:format(sum.urgent) end
+    if sum.questions > 0 then out[#out + 1] = L["Questions: %d."]:format(sum.questions) end
+    return table.concat(out, " ")
 end
 
 local function drawMain(width, height, sum)

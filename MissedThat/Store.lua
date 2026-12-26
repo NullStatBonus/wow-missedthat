@@ -342,7 +342,9 @@ function Store.Look()
 end
 
 -- Delete the history of this character. Rules stay.
+Store.cleared = 0 -- so that a source can drop what it still holds
 function Store.Clear()
     list, index, cache = {}, {}, {}
     db.entries, db.seen = list, db.seq
+    Store.cleared = Store.cleared + 1
 end

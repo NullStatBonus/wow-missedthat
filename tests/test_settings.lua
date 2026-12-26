@@ -17,7 +17,10 @@ ct.test("settings: switches change what is recorded and shown", strict, function
     O.Open("sources"); ctx.advance(0.1)
     row(ctx, 2).control:Click(); ctx.eq(S.off.chat, true, "chat is off")
     row(ctx, 2).control:Click(); ctx.eq(S.off.chat, nil, "and on")
-    ctx.eq(#O.window.form.rows, 9, "not offered without shared notices")
+    local function rows() local n = 0; for _, r in ipairs(O.window.form.rows) do if r.frame:IsShown() then n = n + 1 end end; return n end
+    ctx.eq(rows(), 9, "not offered without shared notices")
+    LibStub("LibThatThat-1.0").ObserveNotices = function() end; O.Open("home"); O.Open("sources"); ctx.advance(0.1)
+    ctx.eq(rows(), 10, "offered once a newer library brings them")
     O.Open("home"); ctx.advance(0.1)
     row(ctx, 5).control:Click(); ctx.eq(S.account.noFold, true, "no folding")
     row(ctx, 7).control:Click(); ctx.eq(ctx.ns.Minimap.button:IsShown(), false, "no button")
