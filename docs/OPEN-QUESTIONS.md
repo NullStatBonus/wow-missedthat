@@ -1,6 +1,6 @@
 # Open questions
 
-Status: planning only. No addon code exists yet; only prototypes exist. Each section marks what is **decided**, **proposed**, **tested in the simulator**, or **not tested in the game**.
+Status: in progress. Step A (issue #7) exists in `MissedThat/` (`Store.lua` and `Main.lua`), **tested in the simulator** on both clients, **not tested in the game**. Each section marks what is **decided**, **proposed**, **tested in the simulator**, or **not tested in the game**.
 
 ## Sender detection accuracy and real stack format
 
@@ -18,8 +18,8 @@ Status: planning only. No addon code exists yet; only prototypes exist. Each sec
 ## Hook cost and rule speed in the game
 
 - **Status**: **tested in the simulator** (Lua 5.1 without the game's `debugstack`); **not tested in the game**.
-- **What we know**: In the Lua 5.1 load test (`prototypes/capture-probe`, issue #1), naming the sender took 11 microseconds with a 5-line stack and 77 microseconds with a 45-line stack. An entry used about 450 bytes of memory and 160 bytes saved. The **decided** 5,000-entry limit used about 0.8 MB saved, loaded in 13 ms, and searched in 9 ms. Applying player rules when shown is **decided** (approved with the issue #5 mockup).
-- **Why it still matters**: The simulator load test did not include the game's own `debugstack` call, live frame traffic, or view-time rule evaluation. High CPU cost in busy chat, combat, instances, or filtering and sorting 5,000 entries could still cause frame drops.
+- **What we know**: In the Lua 5.1 load test (`prototypes/capture-probe`, issue #1), naming the sender took 11 microseconds with a 5-line stack and 77 microseconds with a 45-line stack, and an entry used about 450 bytes of memory and 160 bytes saved (about 0.8 MB saved for 5,000 entries). In Lua 5.1 on a test machine (not in the game) with 5,000 entries in `MissedThat/Store.lua` (issue #7), adding a notice took up to 0.04 ms, listing took 4 ms, first search took 17 ms, later searches took 2 ms, and loading took 18 ms. Applying player rules when shown is **decided** (approved with the issue #5 mockup).
+- **Why it still matters**: The test-machine timing did not include the game's own `debugstack` call, live frame traffic, or in-game UI rendering. High CPU cost in busy chat, combat, instances, or filtering and sorting 5,000 entries could still cause frame drops.
 - **How to answer**: Measure real hook and `debugstack` cost during busy chat, combat, and instances, and measure view-time rule speed against 5,000 stored entries in the game on both clients.
 
 ## Whether hooks spread taint to protected actions
@@ -38,7 +38,7 @@ Status: planning only. No addon code exists yet; only prototypes exist. Each sec
 ## LibThatThat shared-notice bus release and type mapping
 
 - **Status**: integration is **decided** for version 1 (2026-12-26), but the bus (`NullStatBonus/wow-libthatthat#110`) is **not in a LibThatThat release yet** (**not tested in the game**).
-- **Why it matters**: Until the bus ships in a LibThatThat release, MissedThat can only test against a development copy. On the development branch, `category` is planned (using the same IDs as MissedThat), and `ObserveNotices` replays up to 100 stored events immediately when a listener registers, so the store must be ready first. Each addon still chooses its own `type` names, so they do not match MissedThat's **decided** types (`event`, `question`, `error`, `addon status`, `update available`, `command reply`).
+- **Why it matters**: Until the bus ships in a LibThatThat release, MissedThat can only test against a development copy. On the development branch, `category` is planned (using the same IDs as MissedThat), and `ObserveNotices` replays up to 100 stored events immediately when a listener registers, so the store must be ready first. Each addon still chooses its own `type` names, so they do not match MissedThat's **decided** types (`event`, `question`, `error`, `status`, `update`, `reply`).
 - **How to answer**: Decide how unrecognized LTT `type` names map to MissedThat types (or fall back), test against a development copy of LibThatThat, and re-verify once #110 ships in a release.
 
 ## Display settings mockup and LibThatThat configuration call (issue #6, `NullStatBonus/wow-libthatthat#135`)

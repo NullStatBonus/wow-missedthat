@@ -7,3 +7,5 @@ __pycache__/
 .DS_Store
 debug.txt
 screenshots/
+.checkthat/
+.playwright-mcp/

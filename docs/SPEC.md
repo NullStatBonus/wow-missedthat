@@ -1,6 +1,6 @@
 # MissedThat specification
 
-Status: planning only. No addon code exists yet; only prototypes exist. Statements below are marked **decided**, **proposed**, **tested in the simulator**, or **not tested in the game**.
+Status: in progress. Step A (issue #7) exists in `MissedThat/` (`Store.lua` and `Main.lua`), **tested in the simulator** on both clients, **not tested in the game**. Statements below are marked **decided**, **proposed**, **tested in the simulator**, or **not tested in the game**.
 
 ## Goals
 
@@ -37,7 +37,7 @@ MissedThat is a planned World of Warcraft addon for WoW Forever (interface 16001
 - Broad passive support through common libraries and shared game message areas comes before support for single addons (**decided**).
 - Passive sources write to history only, so no notice shows twice (**decided**).
 - Each capture source fails alone and can be turned off alone (**decided**).
-- Types (**decided**; the list can still change): `event`, `question`, `error`, `addon status`, `update available`, `command reply`. Kept as a separate field from category.
+- Types (**decided**; the list can still change): `event`, `question`, `error`, `status`, `update`, `reply`. Kept as a separate field from category.
 - Categories (**decided**): `combat`, `group`, `loot`, `money` (sales and money), `quests`, `world` (rares and world events), `skills` (skills and reputation), `supplies` (supplies and cooldowns), `addons` (addon messages: updates, status, addon errors). A missing category is `other`. An unknown category from LibThatThat is kept as sent. These are the same names LibThatThat will use. Only player rules or the source set a category. Words are not used to guess it.
 - Urgency (**decided**): use the source's own level when it gives one, otherwise a starting level from the capture method. Player rules can change it.
 - Command replies are saved but hidden by default (**decided**).
@@ -96,31 +96,34 @@ Open (**proposed / unresolved**):
 
 - `category` is planned on the LTT record but not yet in a release. Each addon still chooses its own `type` names, so they do not match the MissedThat types.
 
-## Entry format and rules (proposed format, decided rule behavior, not tested in the game)
+## Entry format and rules (tested in the simulator, not tested in the game)
 
-Store the addon, type, urgency, and any category the source gives (**proposed**). Player rules apply when shown, so a rule change also covers older notices (**decided**, part of the approved issue #5 mockup; rule speed still needs to be measured in the game).
+History is saved per character in `SavedVariablesPerCharacter` (`MissedThatHistory`), and player rules are saved for all characters in `SavedVariables` (`MissedThatDB`) (**tested in the simulator**, **not tested in the game**). No character name is stored. Damaged entries are dropped on load, and data from a newer version is left alone (the session uses an empty table that is not saved).
 
-Each stored entry has these fields (**proposed**, **not tested in the game**). Fields a source does not provide stay empty (a missing category is `other`).
+Identical repeats share one entry, with a `count` and the last 20 timestamps in `times` (**tested in the simulator**, **not tested in the game**). There is no read flag on each entry and no `needs action` field: a notice is new when its `seq` number is higher than the last one read.
+
+Player rules apply when shown, so a rule change also covers older notices (**decided**, part of the approved issue #5 mockup; **tested in the simulator**, **not tested in the game**; rule speed still needs to be measured in the game). A rule can change `hide`, `group`, `urgency`, or `category`. Rules cover either an addon, or lines like one notice (same addon, method, type, and title apart from numbers). The closer rule (lines like one notice) wins over an addon rule. An unknown sender can only have the second kind.
+
+Each stored entry uses these saved field names (**tested in the simulator**, **not tested in the game**). Fields a source does not provide stay empty (a missing category is shown as `other`).
 
 | Field | Values or notes |
 | --- | --- |
-| `id` | Entry identifier |
-| `time` | Timestamp |
-| `character key` | Character identifier |
-| `source id` | Stable source identifier when known |
-| `source name` | Display name of the addon or source |
-| `capture method` | `chat`, `popup`, `aceconsole`, `error`, `raid`, `libsink`, `ltt`, `libtoast` |
-| `sender confidence` | `known`, `likely`, `unknown` |
-| `type` | `event`, `question`, `error`, `addon status`, `update available`, `command reply` (**decided**, list can still change; separate from `category`) |
+| `seq` | Sequence number; a notice is new when `seq` is higher than the last one read |
+| `at` | Latest timestamp |
+| `addon` | Addon identifier when known |
+| `name` | Display name of the addon or source |
+| `method` | Capture method (`chat`, `popup`, `aceconsole`, `error`, `raid`, `libsink`, `ltt`, `libtoast`) |
+| `sure` | Sender confidence (`known`, `likely`, `unknown`) |
+| `type` | `event`, `question`, `error`, `status`, `update`, `reply` (**decided**, list can still change; separate from `category`; defaults to `event`) |
 | `category` | `combat`, `group`, `loot`, `money` (sales and money), `quests`, `world` (rares and world events), `skills` (skills and reputation), `supplies` (supplies and cooldowns), `addons` (addon messages: updates, status, addon errors); missing is `other`; unknown from LibThatThat is kept as sent (**decided**, set only by source or player rule) |
 | `title` | Short heading |
 | `detail` | Body text |
 | `image` | Icon or texture reference |
-| `urgency` | Source level when given, otherwise starting level from capture method; rules can change it (**decided**) |
+| `urgency` | `very_low`, `low`, `normal`, `high`, `emergency` (source level when given, otherwise `high` for `raid` and `normal` otherwise; rules can change it; **decided**) |
 | `result` | `shown`, `waited`, `skipped`, `muted`, `cancelled`, `expired`, `recorded` |
-| `repeat count` | Number of grouped repeats |
-| `read state` | Read or unread |
-| `needs action` | Flag for items that still need player action |
+| `count` | Number of grouped repeats |
+| `times` | Up to the last 20 timestamps for identical repeats |
+| `fresh` | How many repeats arrived since the last look |
 
 ## History window (decided design, not tested in the game)
 
@@ -156,9 +159,11 @@ Proposed (**proposed**, **not tested in the game**):
 
 ## History limits (decided, 2026-12-26)
 
-- MissedThat keeps up to **5,000 notices per character** for **7 days** (**decided**).
+- MissedThat keeps at most **5,000 entries per character**; when full, the oldest entry goes first (**decided**, **tested in the simulator**, **not tested in the game**).
+- Entries older than **7 days** are dropped, checked at most once a minute (**decided**, **tested in the simulator**, **not tested in the game**).
+- Identical repeats share one entry, with a count and the last 20 timestamps (**tested in the simulator**, **not tested in the game**).
 - Daily counts are **later, not version 1** (**decided**).
-- Prototype load test on Lua 5.1, without the game's own `debugstack` call (**tested in the simulator**, **not tested in the game**): an entry uses about 450 bytes of memory and 160 bytes saved; 5,000 entries use about 0.8 MB saved, load in 13 ms, and search in 9 ms.
+- Timing in Lua 5.1 on a test machine, not in the game, with 5,000 entries (**tested in the simulator**, **not tested in the game**): adding a notice up to 0.04 ms, listing 4 ms, first search 17 ms, later searches 2 ms, loading 18 ms.
 
 ## Insights (proposed, not tested in the game)
 
@@ -183,7 +188,7 @@ SellThat already tracks sales from seller mail. In a later version, SellThat sho
 
 Each step should be usable on its own (**proposed**):
 
-- **Step A**: Store, entry format, rules, 7-day expiry, and 5,000-entry cap, with offline simulator tests.
+- **Step A** (issue #7, **tested in the simulator** on both clients, **not tested in the game**): `MissedThat/Store.lua` and `MissedThat/Main.lua` — store, entry format, rules, 7-day expiry, and 5,000-entry cap, with offline simulator tests.
 - **Step B**: Shared message areas with sender detection, AceConsole, LibSink, and LibToast (last in priority).
 - **Step C**: LibThatThat shared-notice listener (`wow-libthatthat#110`), ready to integrate when the bus ships (tested against a development copy until released).
 - **Step D**: History window, search, filters, and rule editor (mockup approved in issue #5).

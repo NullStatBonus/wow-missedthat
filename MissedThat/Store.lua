@@ -1,0 +1,306 @@
+-- The notices of one character, and the player's rules for all characters.
+local _, ns = ...
+
+local VERSION = 1
+local Store = { cap = 5000, keep = 7 * 86400, maxTimes = 20, now = time }
+ns.Store = Store
+
+ns.URGENCY = { "very_low", "low", "normal", "high", "emergency" }
+ns.CATEGORIES = { "combat", "group", "loot", "money", "quests", "world", "skills", "supplies", "addons", "other" }
+ns.TYPES = { "event", "question", "error", "status", "update", "reply" }
+
+local rank, isType = {}, {}
+for i, id in ipairs(ns.URGENCY) do rank[id] = i end
+for _, id in ipairs(ns.TYPES) do isType[id] = true end
+
+-- Fields a caller can give, and the longest text that is saved.
+local LONGEST = { addon = 100, name = 100, method = 20, sure = 20, type = 20, category = 40,
+    title = 255, detail = 1000, urgency = 20, result = 20 }
+
+local db, rules, list, index, trimmed
+local cache = {} -- [entry] = { like, text }: worked out when first needed, emptied by Store.Look
+
+-- WoW Forever can mark a value as protected. Nothing may compare, search or save one.
+function ns.Protected(value) return issecretvalue ~= nil and issecretvalue(value) or false end
+
+-- The words of a text, without colors, links and pictures.
+function ns.Plain(text)
+    return (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn.-:", ""):gsub("|r", "")
+        :gsub("|H.-|h(.-)|h", "%1"):gsub("|T.-|t", ""):gsub("|A.-|a", ""):gsub("|n", " "):gsub("||", "|"))
+end
+
+-- A long text loses its links and colors first, because half a link breaks the line that shows it.
+local function short(text, most)
+    if #text <= most then return text end
+    text = ns.Plain(text)
+    if #text <= most then return text end
+    local after, cut = text:byte(most + 1), text:sub(1, most)
+    -- The next byte belongs to the last letter: leave that letter out.
+    if after >= 128 and after < 192 then cut = cut:gsub("[\192-\255][\128-\191]*$", "") end
+    return cut
+end
+
+local function keyOf(e)
+    return table.concat({ e.addon or "", e.method, e.type, e.category or "", e.title, e.detail or "" }, "\1")
+end
+
+local function cached(e)
+    local c = cache[e]
+    if not c then c = {}; cache[e] = c end
+    return c
+end
+
+-- Lines of one kind that differ only in their numbers or details are alike.
+local function likeOf(e)
+    local c = cached(e)
+    c.like = c.like or (e.addon or "") .. "\n" .. e.method .. "\n" .. e.type .. "\n" .. ns.Plain(e.title):gsub("%d+", "#"):gsub("#[.,#]*#", "#")
+    return c.like
+end
+
+local function forget(e)
+    local key = keyOf(e)
+    if index[key] == e then index[key] = nil end
+    cache[e] = nil
+end
+
+-- Drop what is older than 7 days. Checked at most once a minute.
+local function trim()
+    local now = Store.now()
+    if trimmed and now >= trimmed and now < trimmed + 60 then return end
+    trimmed = now
+    local oldest, kept = now - Store.keep, {}
+    for _, e in ipairs(list) do
+        if e.at > oldest then
+            -- Times that are no longer in the list are older than the first one, so they are gone too.
+            while e.times and e.times[1] <= oldest do table.remove(e.times, 1); e.count = #e.times end
+            if e.times and #e.times < 2 then e.times, e.count = nil, 1 end
+            kept[#kept + 1] = e
+        else
+            forget(e)
+        end
+    end
+    list, db.entries = kept, kept
+end
+
+-- A whole number that adding 1 still changes.
+local function number(v) return type(v) == "number" and v >= 0 and v < 2 ^ 52 and v % 1 == 0 end
+local function text(v) return v == nil or type(v) == "string" end
+
+local function allowed(field, value)
+    if ns.Protected(value) then return end
+    if field == "hide" or field == "group" then return type(value) == "boolean" end
+    if field == "urgency" then return rank[value] ~= nil end
+    return field == "category" and type(value) == "string"
+end
+
+-- A saved entry that another program or a crash damaged is dropped.
+local function sound(e)
+    if type(e) ~= "table" or type(e.title) ~= "string" or type(e.method) ~= "string" then return end
+    if not (number(e.at) and number(e.seq) and isType[e.type] and rank[e.urgency]) then return end
+    for field in pairs(LONGEST) do if not text(e[field]) then return end end
+    local times = {}
+    for _, at in pairs(type(e.times) == "table" and e.times or {}) do if number(at) then times[#times + 1] = at end end
+    table.sort(times)
+    local total = #times
+    while #times > Store.maxTimes do table.remove(times, 1) end
+    e.times = #times > 1 and times or nil
+    if e.times then e.at = times[#times] end
+    if not e.times then e.count = 1 elseif not number(e.count) or e.count < total then e.count = total end
+    if not number(e.fresh) then e.fresh = nil end
+    if type(e.image) ~= "string" and not number(e.image) then e.image = nil end
+    return true
+end
+
+-- Data from a newer version stays as it is. This session then uses an empty table that is not saved.
+local function open(saved)
+    if type(saved) ~= "table" then return { version = VERSION }, true end
+    if number(saved.version) and saved.version > VERSION then return { version = VERSION }, false end
+    saved.version = VERSION
+    return saved, true
+end
+
+function Store.Load()
+    local account, save = open(MissedThatDB)
+    if save then MissedThatDB = account end
+    Store.readOnly = not save
+    if type(account.rules) ~= "table" then account.rules = {} end
+    rules = account.rules
+    for _, scope in ipairs({ "addon", "like" }) do
+        if type(rules[scope]) ~= "table" then rules[scope] = {} end
+        for key, rule in pairs(rules[scope]) do
+            for field, value in pairs(type(rule) == "table" and rule or {}) do
+                if not allowed(field, value) then rule[field] = nil end
+            end
+            if type(rule) ~= "table" or next(rule) == nil then rules[scope][key] = nil end
+        end
+    end
+
+    db, save = open(MissedThatHistory)
+    if save then MissedThatHistory = db end
+    Store.readOnly = Store.readOnly or not save
+    list, index, cache, trimmed = {}, {}, {}, nil
+    local now, last = Store.now(), 0
+    for _, e in pairs(type(db.entries) == "table" and db.entries or {}) do
+        if sound(e) then
+            -- A clock that was wrong for a while must not keep an entry forever.
+            if e.at > now + 86400 then e.at, e.times, e.count = now, nil, 1 end
+            list[#list + 1] = e
+            last = math.max(last, e.seq)
+        end
+    end
+    table.sort(list, function(a, b) return a.seq < b.seq end)
+    while #list > Store.cap do table.remove(list, 1) end
+    for _, e in ipairs(list) do index[keyOf(e)] = e end
+    db.seq = math.max(number(db.seq) and db.seq or 0, last)
+    db.seen = math.min(number(db.seen) and db.seen or 0, db.seq)
+    if not number(db.lookedAt) then db.lookedAt = nil end
+    trim()
+end
+
+-- Save one notice. Returns its entry, or nil and a reason.
+function Store.Add(notice)
+    if not db then return nil, "loading" end
+    local new = {}
+    for field, most in pairs(LONGEST) do
+        local v = notice[field]
+        if ns.Protected(v) then return nil, "protected" end
+        if type(v) == "string" and v ~= "" then new[field] = short(v, most) end
+    end
+    local image = notice.image
+    if ns.Protected(image) then return nil, "protected" end
+    if type(image) == "string" or number(image) then new.image = image end
+    if not new.title or not new.title:find("%S") then return nil, "title" end
+    if not new.method then return nil, "method" end
+    if not isType[new.type] then new.type = "event" end
+    if not rank[new.urgency] then new.urgency = new.method == "raid" and "high" or "normal" end
+
+    trim()
+    -- Times never go backwards, also when the clock does.
+    local now, key, last = Store.now(), keyOf(new), list[#list]
+    if last and last.at > now then now = last.at end
+    local e = index[key]
+    if e then
+        for i = #list, 1, -1 do if list[i] == e then table.remove(list, i); break end end
+        e.times = e.times or { e.at }
+        e.times[#e.times + 1] = now
+        if #e.times > Store.maxTimes then table.remove(e.times, 1) end
+        e.fresh = Store.IsNew(e) and (e.fresh or 1) + 1 or 1 -- how many came in since the last look
+        e.count, e.urgency, e.result, e.image = e.count + 1, new.urgency, new.result, new.image
+    else
+        e, new.count = new, 1
+        index[key] = e
+    end
+    db.seq = db.seq + 1
+    e.at, e.seq = now, db.seq
+    list[#list + 1] = e
+    while #list > Store.cap do forget(table.remove(list, 1)) end
+    return e
+end
+
+-- What the player chose. A choice for lines like this one wins over a choice for the addon.
+function Store.Rule(e, field)
+    local own = next(rules.like) and rules.like[likeOf(e)]
+    if own and own[field] ~= nil then return own[field] end
+    local addon = e.addon and rules.addon[e.addon]
+    if addon then return addon[field] end
+end
+
+-- scope is "addon" or "like". field is hide, group, urgency or category. nil removes the choice.
+-- Returns the old choice, so that the player can undo.
+function Store.SetRule(e, scope, field, value)
+    if ns.Protected(value) or value ~= nil and not allowed(field, value) then return end
+    if not e.addon then scope = "like" end
+    local all, key = rules[scope], scope == "addon" and e.addon or likeOf(e)
+    local rule = all[key] or {}
+    local old = rule[field]
+    rule[field] = value
+    all[key] = next(rule) ~= nil and rule or nil
+    return old
+end
+
+function Store.Urgency(e)
+    return Store.Rule(e, "urgency") or e.urgency
+end
+function Store.Category(e) return Store.Rule(e, "category") or e.category or "other" end
+function Store.Hidden(e)
+    local hide = Store.Rule(e, "hide")
+    if hide == nil then return e.type == "reply" end
+    return hide
+end
+function Store.IsNew(e) return e.seq > db.seen end
+
+local function matches(e, filter, words)
+    if filter.type and e.type ~= filter.type then return end
+    if filter.addon and (e.addon or "") ~= filter.addon then return end
+    if filter.urgency and rank[Store.Urgency(e)] < rank[filter.urgency] then return end
+    if filter.category and Store.Category(e) ~= filter.category then return end
+    if words then
+        local c = cached(e)
+        c.text = c.text or strlower(ns.Plain(e.title .. "\n" .. (e.detail or "")) .. "\n" .. (e.name or "") .. "\n" .. (e.addon or ""))
+        if not c.text:find(words, 1, true) then return end
+    end
+    return true
+end
+
+-- The rows to show, newest first, and how many notices are hidden.
+-- filter: search, addon ("" for unknown), type, urgency (this or higher), category, hidden (true shows them too).
+function Store.View(filter)
+    local safe = {}
+    for field, value in pairs(filter or {}) do if not ns.Protected(value) then safe[field] = value end end
+    filter = safe
+    trim()
+    local words = strlower(strtrim(filter.search or ""))
+    words = words ~= "" and words or nil
+    local rows, hidden, apart = {}, 0, false
+    for i = #list, 1, -1 do
+        local e = list[i]
+        local hide = Store.Hidden(e)
+        if hide then hidden = hidden + 1 end
+        if (filter.hidden or not hide) and matches(e, filter, words) then
+            if e.times and Store.Rule(e, "group") == false then
+                apart = true
+                for n = #e.times, 1, -1 do
+                    local at = e.times[n]
+                    rows[#rows + 1] = { entry = e, at = at, count = 1, hidden = hide, order = #rows,
+                        new = Store.IsNew(e) and n > #e.times - (e.fresh or 1) }
+                end
+            else
+                rows[#rows + 1] = { entry = e, at = e.at, count = e.count, hidden = hide, order = #rows, new = Store.IsNew(e) }
+            end
+        end
+    end
+    if apart then
+        table.sort(rows, function(a, b) if a.at ~= b.at then return a.at > b.at end return a.order < b.order end)
+    end
+    return rows, hidden
+end
+
+-- What came in since the player last looked. Hidden notices do not count.
+function Store.Summary()
+    trim()
+    local sum, addons = { new = 0, urgent = 0, questions = 0, addons = 0, lookedAt = db.lookedAt, total = #list }, {}
+    for i = #list, 1, -1 do
+        local e = list[i]
+        if not Store.IsNew(e) then break end
+        if not Store.Hidden(e) then
+            sum.new = sum.new + 1
+            if rank[Store.Urgency(e)] >= rank.high then sum.urgent = sum.urgent + 1 end
+            if e.type == "question" then sum.questions = sum.questions + 1 end
+            local from = e.addon or ""
+            if not addons[from] then addons[from] = true; sum.addons = sum.addons + 1 end
+        end
+    end
+    return sum
+end
+
+-- The player closed the window: everything so far is read.
+function Store.Look()
+    db.seen, db.lookedAt = db.seq, Store.now()
+    cache = {}
+end
+
+-- Delete the history of this character. Rules stay.
+function Store.Clear()
+    list, index, cache = {}, {}, {}
+    db.entries, db.seen = list, db.seq
+end

@@ -1,0 +1,17 @@
+package-as: MissedThat
+move-folders:
+  MissedThat/MissedThat: MissedThat
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+ignore:
+  - .github
+  - AGENTS.md
+  - CLAUDE.md
+  - Makefile
+  - README.md
+  - build
+  - docs
+  - prototypes
+  - research
+  - tests
