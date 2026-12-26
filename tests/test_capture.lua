@@ -490,3 +490,91 @@ ct.test("an output that puts a label in front is still one notice", function(ctx
     LibStub("LibSink-2.0"):RegisterSink("Label", "Label", "Label", function(_, text) DEFAULT_CHAT_FRAME:AddMessage("[Alert] " .. text) end)
     ProbeSender.sink("Ready", "Label"); one(ctx, "label", "libsink", "Ready", "ProbeSender")
 end)
+
+ct.test("sender: another addon that only listens too does not hide the sender", function(ctx)
+    senders(); drain(ctx)
+    -- In the game a function that was only hooked stays secure (measured on Forever, #1). The simulator says otherwise for frames.
+    local listened, hookIt, isSecure = {}, hooksecurefunc, issecurevariable
+    hooksecurefunc = function(t, k, fn) hookIt(t, k, fn); listened[t[k]] = true end
+    issecurevariable = function(t, k) return type(t) == "table" and listened[t[k]] or isSecure(t, k) end
+    for _, hook in ipairs({ { DEFAULT_CHAT_FRAME, "AddMessage" }, { UIErrorsFrame, "AddMessage" }, { _G, "RaidNotice_AddMessage" }, { _G, "StaticPopup_Show" } }) do
+        hooksecurefunc(hook[1], hook[2], function() end)
+    end
+    for _, c in ipairs({ { "chat", "chat" }, { "error", "error" }, { "raid", "raid" }, { "popup", "popup" } }) do
+        ProbeSender[c[1]]("hello " .. c[1]); one(ctx, c[1], c[2], "hello " .. c[1], "ProbeSender")
+    end
+end)
+
+ct.test("sender: an addon that replaces the function is still not taken for the sender", function(ctx)
+    senders(); drain(ctx)
+    local real = DEFAULT_CHAT_FRAME.AddMessage
+    local wrapper = assert(loadstring("local real = ... return function(...) return real(...) end", "@Interface/AddOns/Wrapper/Wrapper.lua"))(real)
+    DEFAULT_CHAT_FRAME.AddMessage = wrapper
+    ProbeSender.chat("wrapped"); local e = drain(ctx)[1]
+    ctx.ok(e.addon ~= "Wrapper", "not the wrapper")
+end)
+
+ct.test("AceConsole: an addon's own Print is one chat line, not two", function(ctx)
+    senders(); drain(ctx)
+    local obj = LibStub("AceConsole-3.0"):Embed({ name = "Own" })
+    function obj:Print(text) DEFAULT_CHAT_FRAME:AddMessage("|cff8ee6c2<Own>|r " .. text) end
+    ctx.fire("PLAYER_ENTERING_WORLD", false, false) -- looks for new places to hook
+    obj:Print("mine")
+    local log = drain(ctx)
+    ctx.eq(#log, 1, "one entry"); ctx.eq(log[1].method, "chat", "from chat")
+    -- Also when the library's own function was hooked first.
+    local late = LibStub("AceConsole-3.0"):Embed({ name = "Late" })
+    ctx.fire("PLAYER_ENTERING_WORLD", false, false)
+    late.Print = obj.Print
+    ctx.fire("PLAYER_ENTERING_WORLD", false, false)
+    late:Print("later"); ctx.eq(#drain(ctx), 1, "one entry after a late change")
+end)
+
+ct.test("a prefix in colored brackets is still the same message", function(ctx)
+    senders(); drain(ctx)
+    LibStub("LibSink-2.0"):RegisterSink("Bracket", "Bracket", "Bracket", function(_, text) DEFAULT_CHAT_FRAME:AddMessage("|cff8ee6c2[Alert]|r " .. text) end)
+    ProbeSender.sink("Ready", "Bracket"); one(ctx, "bracket", "libsink", "Ready", "ProbeSender")
+end)
+
+ct.test("the game's own errors and pop-ups are not recorded", function(ctx)
+    senders(); drain(ctx)
+    local function game(file, code) return assert(loadstring(code, "@Interface/AddOns/" .. file)) end
+    game("Blizzard_UIErrorsFrame/Mainline/UIErrorsFrame.lua", 'UIErrorsFrame:AddMessage("Not enough mana", 1, 0, 0, 1, 5) local done = true')()
+    StaticPopupDialogs.GAME_ASKS = { text = "Learn %s?" }
+    game("Blizzard_StaticPopup/StaticPopup.lua", 'StaticPopup_Show("GAME_ASKS", "Mining") local done = true')()
+    local log = drain(ctx)
+    ctx.eq(#log, 0, "entries, first: " .. tostring(log[1] and log[1].title))
+    healthy(ctx)
+    -- The simulator prints no tail calls. The game does, and one of them is in our own hook.
+    local ours = "[Interface/AddOns/MissedThat/Sources/Areas.lua]:18: in function <x>\n[tail call]: ?\n[C]: in function 'pcall'\n"
+        .. "[Interface/AddOns/MissedThat/Capture.lua]:14: in function <x>\n[Interface/AddOns/MissedThat/Capture.lua]:52: in function <x>\n"
+    local blizzard = "[C]: in function 'AddMessage'\n[Interface/AddOns/Blizzard_UIErrorsFrame/Mainline/UIErrorsFrame.lua]:160: in function 'TryDisplayMessage'\n"
+    ctx.eq(ctx.ns.FindSender(ours .. blizzard).kind, "game", "the game")
+    ctx.eq(ctx.ns.FindSender(ours .. "[tail call]: ?\n" .. blizzard).kind, "unknown", "somebody hidden by a tail call")
+    -- An addon put its own function in front, and we have not hooked that one yet.
+    local wrapper = "[Interface/AddOns/Wrapper/W.lua]:3: in function 'AddMessage'\n"
+    ctx.eq(ctx.ns.FindSender(ours .. wrapper .. blizzard, true).kind, "game", "the game through a wrapper")
+    ctx.eq(ctx.ns.FindSender(ours .. "[tail call]: ?\n" .. blizzard, true).kind, "game", "the game through a wrapper that left a tail call")
+    ctx.eq(ctx.ns.FindSender(ours .. wrapper .. "[Interface/AddOns/Other/O.lua]:3: in function <x>\n" .. blizzard, true).kind, "addon", "an addon through a wrapper")
+    ctx.eq(ctx.ns.FindSender(ours .. "[Interface/AddOns/Other/Libs/AceHook-3.0/AceHook-3.0.lua]:3: in function <x>\n" .. blizzard, true).kind, "game", "the game through a library's wrapper")
+    ctx.eq(ctx.ns.FindSender(ours .. wrapper .. "[Interface/AddOns/Blizzard_ChatFrameBase/Shared/ChatFrameEditBox.lua]:271: in function 'ParseText'\n", true).kind, "unknown", "a command that may be the skipped line")
+    -- A command whose code sits in a library folder.
+    ctx.eq(ctx.ns.FindSender(ours .. "[Interface/AddOns/Other/Libs/Cmd/Cmd.lua]:3: in function <x>\n" .. blizzard).kind, "unknown", "a library's own message")
+end)
+
+ct.test("error text that the game announced is not recorded, whoever shows it", function(ctx)
+    senders(); drain(ctx)
+    UIErrorsFrame:AddMessage("Spell is not ready yet.") -- this file is no addon, so the sender is unknown
+    ctx.eq(#drain(ctx), 1, "without the event it is a notice")
+    for _, event in ipairs({ { "UI_ERROR_MESSAGE", 5, "Spell is not ready yet." }, { "UI_INFO_MESSAGE", 5, "Objective Complete." }, { "SYSMSG", "Objective Complete.", 1, 1, 0 } }) do
+        local text = type(event[2]) == "string" and event[2] or event[3]
+        UIErrorsFrame:AddMessage(text) -- the game's own frame can hear the event first
+        ctx.fire(unpack(event))
+        ProbeSender.error(text); ProbeSender.error("mine")
+        one(ctx, event[1], "error", "mine", "ProbeSender")
+    end
+    ctx.fire("UI_ERROR_MESSAGE", 5, "Out of range."); ProbeSender.sink("Out of range.", "UIErrorsFrame")
+    ctx.eq(#drain(ctx), 0, "passed on through a library")
+    ProbeSender.error("Objective Complete."); one(ctx, "later", "error", "Objective Complete.", "ProbeSender")
+    healthy(ctx)
+end)

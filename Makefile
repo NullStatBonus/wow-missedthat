@@ -1,5 +1,5 @@
 CT ?= ct
-.PHONY: test test-ct stage check
+.PHONY: test test-ct stage check screens
 test: test-ct
 stage:
 	@sh tests/stage.sh
@@ -9,3 +9,7 @@ check:
 	@mkdir -p build; for c in Vanilla Camelot; do grep -v '^## Interface' MissedThat/MissedThat_$$c.toc > build/$$c.toc; done
 	@grep -qx '## Interface: 11509' MissedThat/MissedThat_Vanilla.toc && grep -qx '## Interface: 16001' MissedThat/MissedThat_Camelot.toc
 	@diff build/Vanilla.toc build/Camelot.toc && echo "ok  both TOCs match"
+	@v=MissedThat/Libs/LibThatThat-1.0; s=$$( (sha256sum $$v/LibThatThat-1.0.lua || shasum -a 256 $$v/LibThatThat-1.0.lua) 2>/dev/null | cut -d' ' -f1); test -n "$$s" && grep -q "$$s" $$v/Versions.lua && echo "ok  LibThatThat is the released file"
+# Draws the window with invented notices, for a visual check.
+screens: stage
+	@"$(CT)" test build/stage/MissedThat --tests tests/render --client forever --render build/screens

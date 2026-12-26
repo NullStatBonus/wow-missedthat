@@ -5,6 +5,7 @@ local function open(ctx)
     local S = ctx.ns.Store
     local clock = { at = 1000000000 }
     S.now = function() return clock.at end
+    ctx.ns.Interest.login = nil -- the time after a login is over
     S.Load()
     return S, clock
 end
@@ -216,6 +217,7 @@ end)
 
 ct.test("damaged saved data does not stop the addon", { savedVariables = { MissedThatDB = { version = 1, rules = { addon = { SellThat = 5, KeepThat = { hide = "false", urgency = "odd", group = false } }, like = "x" } } } }, function(ctx)
     local S = ctx.ns.Store
+    ctx.ns.Interest.login = nil
     ctx.eq(MissedThatDB.rules.addon.KeepThat.hide, nil, "bad choice dropped"); ctx.eq(MissedThatDB.rules.addon.KeepThat.group, false, "good choice stays")
     local good = S.Add(note("Good"))
     MissedThatHistory.entries = { [1] = 5, [3] = { title = "huge", method = "chat", type = "event", urgency = "low", at = good.at, seq = 1e20 }, [9] = good, [4] = {}, [5] = { title = "no time" }, [6] = { title = {}, at = 1, seq = 1 },

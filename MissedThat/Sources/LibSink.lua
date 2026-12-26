@@ -10,11 +10,13 @@ local function onPour(replaced, object, text, more)
     Capture.Record("libsink", replaced, { title = text, name = Capture.ObjectName(object), reply = true }, LIB)
 end
 
+local known = setmetatable({}, { __mode = "k" }) -- the library's own function
 Capture.Source("libsink", function()
     local sink = Capture.Library(LIB)
     if not sink then return end
+    if sink.Pour then known[sink.Pour] = true end
     Capture.Attach(sink, "Pour", onPour)
-    for object in pairs(sink.embeds or {}) do Capture.Attach(object, "Pour", onPour) end
+    for object in pairs(sink.embeds or {}) do Capture.Attach(object, "Pour", onPour, known) end
     if sink.handlers and not sink.handlers[OUTPUT] and sink.RegisterSink then
         -- The output itself does nothing: the hook on Pour keeps the message, whatever the output.
         sink:RegisterSink(OUTPUT, "MissedThat", ns.L["Keep it in the MissedThat history and show nothing."], function() end)

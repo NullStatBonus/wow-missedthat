@@ -25,9 +25,11 @@ end
 
 -- Returns { kind, addon, sure, via, typed }.
 -- kind: addon, game, chat or unknown. via: the libraries on the way. typed: a command the player typed is running.
-function ns.FindSender(stack)
+-- wrapped: another addon's function is in front of the hooked one. Its line, or the tail call it left, says nothing.
+function ns.FindSender(stack, wrapped)
     local found = { kind = "unknown", sure = "unknown" }
     local other, game, text, cut
+    local skip = wrapped
     for line in stack:gmatch("[^\n]+") do
         if isChatEvent(line) then return { kind = "chat" } end
         if line:find("ChatFrameEditBox.lua", 1, true) and line:find("ParseText", 1, true) then found.typed = true end
@@ -35,8 +37,13 @@ function ns.FindSender(stack)
         if folder then
             if folder:find("^Blizzard_") then
                 game = true
-            elseif folder ~= name then
+            elseif folder == name then
+                text, skip = nil, wrapped -- a tail call above this line is our own
+            elseif skip then
+                skip = nil
+            else
                 if isLibrary(folder, rest) then
+                    text = true -- a library can speak for an addon that is not on the stack
                     for _, id in ipairs(LIBS) do
                         if rest:find(id, 1, true) then found.via = found.via or {}; found.via[id] = true end
                     end
@@ -46,6 +53,8 @@ function ns.FindSender(stack)
                     other = true
                 end
             end
+        elseif skip and line:find("tail call", 1, true) then
+            skip = nil
         elseif line:find('%[string "') or line:find("^%[?string") or line:find("tail call", 1, true) then
             text = true
         elseif line:find("^%.%.%.") and not found.addon then
@@ -54,7 +63,7 @@ function ns.FindSender(stack)
     end
     if found.addon then
         found.kind, found.sure = "addon", (cut or other) and "likely" or "known"
-    elseif game and not (text or found.via or cut) then
+    elseif game and not (text or found.via or cut or wrapped and found.typed) then -- the skipped line may be a command's own
         found.kind = "game"
     end
     return found

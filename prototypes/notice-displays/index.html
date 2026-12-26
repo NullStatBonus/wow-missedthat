@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Where notices appear</title>
+<meta name="claude:search" content="Interactive mockup of the MissedThat settings page that decides where notices appear on screen in World of Warcraft. The player keeps all notices in one place, or gives combat, loot or any other category its own place, size and limit, and drags the places around. Also called notification layout, toast position or alert display settings prototype.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Marcellus&display=swap">
+<link rel="stylesheet" href="../history-window/mock.css"><link rel="stylesheet" href="displays.css"></head><body>
+<header><h1>Where notices appear</h1><p>A working mockup of a new page in the MissedThat settings window, which has the same frame as your other addons. The other pages are only named here. All notices are invented. Change something in the window, and the game screen shows it at once. Drag a group of notices to move it.</p></header>
+<section class="screen" id="screen" aria-label="Game screen"></section>
+<section class="win page" aria-label="MissedThat settings">
+ <div class="bar"><span class="emblem" aria-hidden="true">M</span><h2>MissedThat</h2><span id="count"></span><button id="close" aria-label="Close" disabled>×</button></div>
+ <div class="frame"><nav aria-label="Settings pages"><b>Setup</b><span>Home</span><span>Sources</span><b>Display</b><span class="here" aria-current="page">On screen</span><span>Appearance</span><b>Addon</b><span>Advanced</span><span>About</span></nav><div id="main" class="set"></div></div>
+ <div class="foot"><span id="said" role="status"></span><button id="undo" hidden>Undo</button></div>
+</section>
+<section class="try"><h2>Try a situation</h2><div id="try"></div></section>
+<section class="ask"><p>This page covers only notices that addons send through LibThatThat. Lines in chat stay where they are.</p></section>
+<script src="displays.js"></script></body></html>
