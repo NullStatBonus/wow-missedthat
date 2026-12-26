@@ -1,0 +1,9 @@
+.release/
+*.zip
+build/
+evidence/
+.claude/
+__pycache__/
+.DS_Store
+debug.txt
+screenshots/
