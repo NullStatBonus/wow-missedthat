@@ -51,13 +51,13 @@ local function build()
     return b
 end
 
-function M.Refresh()
+function M.Refresh(sum)
     if S.account.noMinimap then
         if M.button then M.button:Hide() end
         return
     end
     M.button = M.button or build()
-    local new = S.Summary().new
+    local new = (sum or S.Summary()).new
     M.button.count:SetText(new > 99 and "99+" or new > 0 and new or "")
     position(M.button); M.button:Show()
 end

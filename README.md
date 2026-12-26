@@ -6,10 +6,10 @@ Promise: see what you missed, and what to do about it, with less guesswork.
 
 ## Status
 
-In progress. Step A (issue #7: `MissedThat/Store.lua` and `MissedThat/Main.lua`), Step B (issue #9: `MissedThat/Sender.lua`, `MissedThat/Capture.lua`, and `MissedThat/Sources/`), and Step D (issue #11: `MissedThat/Window.lua` and `MissedThat/Minimap.lua`) exist. They are **tested in the simulator** on both clients (Step B with the real libraries) and ran in the game on 2026-12-26 on WoW Forever 1.60.1 (71619) and Classic Era 1.15.9 (71313).
+In progress. Step A (issue #7: `MissedThat/Store.lua` and `MissedThat/Main.lua`), Step B (issue #9: `MissedThat/Sender.lua`, `MissedThat/Capture.lua`, and `MissedThat/Sources/`), Step D (issue #11: `MissedThat/Window.lua` and `MissedThat/Minimap.lua`), and `MissedThat/Interest.lua` exist. They are **tested in the simulator** on both clients (Step B with the real libraries) and ran in the game on 2026-12-26 on WoW Forever 1.60.1 (71619) and Classic Era 1.15.9 (71313).
 
-- Seen in the game: senders are named (for example SellThat, KeepThat, Zygor), notices stay after a reload, and the window opens and keeps its place.
-- Not yet proven in the game: the window during a fight, search, filters, rules and undo, the minimap button, whispers staying out, and the same-frame game-error filter.
+- Seen in the game: capture, sender names (for example SellThat, KeepThat, Zygor), saving across a reload, and the window opening and keeping its place.
+- Not yet proven in the game: the window during a fight, search, filters, rules and undo, the minimap button, whispers staying out, the filter for the game's own errors, and what is shown first.
 - Step B records from chat, error text, raid warnings, pop-ups, AceConsole, LibSink (at `Pour`, and also as an output named `MissedThat`), and LibToast.
 - Step D adds the history window and minimap button using the embedded LibThatThat v1.0.20. Open it with the minimap button or `/missedthat`. Right-click the minimap button or type `/missedthat settings` to open settings.
 - An earlier capture prototype (not the Step B code) ran for about 2 minutes in the open world on WoW Forever 1.60.1 build 71619. Dungeons, long busy chat, and protected text through LibSink and pop-ups are still **not tested in the game** (see [docs/RESEARCH.md](docs/RESEARCH.md)).
@@ -18,14 +18,14 @@ In progress. Step A (issue #7: `MissedThat/Store.lua` and `MissedThat/Main.lua`)
 
 MissedThat keeps a local history of notices from other addons. In the history window you can:
 
-- See an unread count and a "since you last looked" summary.
-- View notices by time or by addon.
-- Search and filter by addon, type, urgency, and category.
-- Open details for any notice and set rules (hide, group repeats, urgency, category) for the whole addon or only lines like it, with one undo.
+- See an unread count and a "since you last looked" summary for what is shown in front.
+- View notices by time (with login and routine lines folded out of the way) or by addon.
+- Search and filter by addon, type, urgency, and category (search and filters show everything unfolded).
+- Open details for any notice and set rules ("Show this": Automatic, Always, or Never; group repeats; urgency; category) for the whole addon or only lines like it, with one undo.
 - Use "Show hidden" to inspect hidden command replies and notices hidden by your rules.
-- Open settings in the same window to toggle each capture source, toggle the minimap button, or delete this character's history after a confirmation question.
+- Open settings in the same window to toggle each capture source, toggle folding of login and routine lines, toggle the minimap button, or delete this character's history after a confirmation question.
 
-Closing the window, or logging out while it is open, marks everything as read. Window place and size (`window`) and the minimap button (`minimapAngle`, `noMinimap`) are saved for all characters in `MissedThatDB`.
+Closing the window, or logging out while it is open, marks everything as read. Window place and size (`window`), the minimap button (`minimapAngle`, `noMinimap`), the folding switch (`noFold`), and account-wide familiarity numbers (saved as numbers, never as text) are saved for all characters in `MissedThatDB`.
 
 MissedThat includes LibThatThat v1.0.20 for its window, so you do not need to install LibThatThat separately. Receiving shared LibThatThat notices still depends on [wow-libthatthat issue #110](https://github.com/NullStatBonus/wow-libthatthat/issues/110). The first version does not include per-addon code and does not show notices twice.
 

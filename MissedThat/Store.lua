@@ -41,7 +41,7 @@ local function short(text, most)
 end
 
 local function keyOf(e)
-    return table.concat({ e.addon or "", e.method, e.type, e.category or "", e.title, e.detail or "" }, "\1")
+    return table.concat({ e.addon or e.name or "", e.method, e.type, e.category or "", e.title, e.detail or "" }, "\1")
 end
 
 local function cached(e)
@@ -50,12 +50,23 @@ local function cached(e)
     return c
 end
 
--- Lines of one kind that differ only in their numbers or details are alike.
+-- A title without what changes from time to time: numbers, linked names, and the words after a last colon.
+-- Those words count when little stands before them: "Addon: Error: this" and "Addon: Error: that" are two things.
+local function stem(title)
+    local s = ns.Plain((title:gsub("|H(%a+).-|h.-|h", "<%1>"))):gsub("%d+", "#"):gsub("#[.,#]*#", "#")
+    local head = s:match("^(.*): ")
+    if not head then return s end
+    local body = head:match("^%[.-%]%s*(.+)$") or head:match("^[^:]-: (.+)$")
+    return (body and #body >= 14 or not body and #head >= 30) and head .. ": *" or s
+end
+
+-- Lines of one kind are alike.
 local function likeOf(e)
     local c = cached(e)
-    c.like = c.like or (e.addon or "") .. "\n" .. e.method .. "\n" .. e.type .. "\n" .. ns.Plain(e.title):gsub("%d+", "#"):gsub("#[.,#]*#", "#")
+    c.like = c.like or (e.addon or e.name or "") .. "\n" .. e.method .. "\n" .. e.type .. "\n" .. stem(e.title)
     return c.like
 end
+Store.Like = likeOf
 
 local function forget(e)
     local key = keyOf(e)
@@ -108,6 +119,8 @@ local function sound(e)
     if not e.times then e.count = 1 elseif not number(e.count) or e.count < total then e.count = total end
     if not number(e.fresh) then e.fresh = nil end
     if type(e.image) ~= "string" and not number(e.image) then e.image = nil end
+    for _, field in ipairs({ "session", "known", "often" }) do if not number(e[field]) then e[field] = nil end end
+    e.login, e.first = e.login == true or nil, e.first == true or nil
     return true
 end
 
@@ -157,6 +170,7 @@ function Store.Load()
     db.seq = math.max(number(db.seq) and db.seq or 0, last)
     db.seen = math.min(number(db.seen) and db.seen or 0, db.seq)
     if not number(db.lookedAt) then db.lookedAt = nil end
+    ns.Interest.Load()
     trim()
 end
 
@@ -182,19 +196,23 @@ function Store.Add(notice)
     local now, key, last = Store.now(), keyOf(new), list[#list]
     if last and last.at > now then now = last.at end
     local e = index[key]
+    local waits = e and Store.IsNew(e) and ns.Interest.Front(e)
     if e then
         for i = #list, 1, -1 do if list[i] == e then table.remove(list, i); break end end
         e.times = e.times or { e.at }
         e.times[#e.times + 1] = now
         if #e.times > Store.maxTimes then table.remove(e.times, 1) end
         e.fresh = Store.IsNew(e) and (e.fresh or 1) + 1 or 1 -- how many came in since the last look
-        e.count, e.urgency, e.result, e.image = e.count + 1, new.urgency, new.result, new.image
+        -- An urgent one that waits unread stays urgent.
+        if not (waits and rank[e.urgency] > rank[new.urgency]) then e.urgency = new.urgency end
+        e.count, e.result, e.image = e.count + 1, new.result, new.image
     else
         e, new.count = new, 1
         index[key] = e
     end
     db.seq = db.seq + 1
     e.at, e.seq = now, db.seq
+    ns.Interest.Note(e, waits)
     list[#list + 1] = e
     while #list > Store.cap do forget(table.remove(list, 1)) end
     if Store.added then Store.added() end
@@ -256,7 +274,7 @@ local function matches(e, filter, words)
 end
 
 -- The rows to show, newest first, and how many notices are hidden.
--- filter: search, addon ("" for unknown), type, urgency (this or higher), category, hidden (true shows them too).
+-- filter: search, addon ("" for unknown), type, urgency (this or higher), category, hidden (true shows them too), new (true leaves out what is read).
 function Store.View(filter)
     local safe = {}
     for field, value in pairs(filter or {}) do if not ns.Protected(value) then safe[field] = value end end
@@ -267,6 +285,7 @@ function Store.View(filter)
     local rows, hidden, apart = {}, 0, false
     for i = #list, 1, -1 do
         local e = list[i]
+        if filter.new and not Store.IsNew(e) then break end
         local hide = Store.Hidden(e)
         if hide then hidden = hidden + 1 end
         if (filter.hidden or not hide) and matches(e, filter, words) then
@@ -294,14 +313,13 @@ function Store.View(filter)
     return rows, hidden
 end
 
--- What came in since the player last looked. Hidden notices do not count.
+-- What came in since the player last looked. Hidden and folded notices do not count, and notices of one kind count once.
 function Store.Summary()
     trim()
     local sum, addons = { new = 0, urgent = 0, questions = 0, addons = 0, lookedAt = db.lookedAt, total = #list }, {}
-    for i = #list, 1, -1 do
-        local e = list[i]
-        if not Store.IsNew(e) then break end
-        if not Store.Hidden(e) then
+    for _, r in ipairs(ns.Interest.Fold((Store.View({ new = true }))).stream) do
+        local e = r.entry
+        if r.counts then
             sum.new = sum.new + 1
             if rank[Store.Urgency(e)] >= rank.high then sum.urgent = sum.urgent + 1 end
             if e.type == "question" then sum.questions = sum.questions + 1 end

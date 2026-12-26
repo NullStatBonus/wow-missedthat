@@ -1,7 +1,7 @@
 -- The history window. LibThatThat draws it. This file decides what it says.
 local _, ns = ...
-local L, S = ns.L, ns.Store
-local W = { page = "list", by = "time", filter = {}, shut = {}, scope = "addon" }
+local L, S, I = ns.L, ns.Store, ns.Interest
+local W = { page = "list", by = "time", filter = {}, shut = {}, open = {}, spread = setmetatable({}, { __mode = "k" }), scope = "addon" }
 ns.Window = W
 
 local URGENCY = { very_low = L["Very low"], low = L["Low"], normal = L["Normal"], high = L["High"], emergency = L["Emergency"] }
@@ -21,6 +21,9 @@ local SOURCES = {
 }
 local METHOD = {}
 for _, source in ipairs(SOURCES) do METHOD[source[1]] = source[2] end
+
+local PLACE = { focus = L["Now: shown first."], activity = L["Now: shown, not counted as new."], login = L["Now: folded, because addons say much at login."],
+    routine = L["Now: folded, because it is routine."] }
 
 local BAR = { very_low = { 0.45, 0.48, 0.53 }, low = { 0.35, 0.66, 0.9 }, normal = { 0.89, 0.9, 0.92 },
     high = { 0.94, 0.63, 0.19 }, emergency = { 1, 0.29, 0.26 } }
@@ -83,6 +86,24 @@ local function regions(b)
     return m
 end
 
+-- The sender stands beside the title, so "Addon: text" and "[Addon] text" need not say it again. The details show the whole line.
+local function bare(s) return (strlower(s):gsub("[%s%p]", "")) end
+local function headline(e)
+    local s = ns.Plain(e.title)
+    if not e.addon then return s end
+    local said, rest = s:match("^%[(.-)%]:?%s+(%S.*)$")
+    if not said then said, rest = s:match("^([^:]+):%s+(%S.*)$") end
+    said = said and bare(said) or ""
+    if #said >= 3 and (said == bare(nameOf(e)) or bare(e.addon):sub(1, #said) == said) then return rest end
+    return s
+end
+
+-- Only what counts is marked as new.
+local function marked(r)
+    if r.place then return r.counts end
+    return r.new and not r.hidden and I.Front(r.entry)
+end
+
 local function drawRow(b, row, width)
     local m = regions(b)
     for _, region in pairs(m) do region:Hide() end
@@ -113,15 +134,18 @@ local function drawRow(b, row, width)
     end
     local side = math.min(130, math.floor(width * 0.34))
     local x, room = 50, width - 50 - side - 14
-    if r.new then place(m.dot, x, 10); m.dot:Show(); m.title:SetTextColor(unpack(NEW)) end
-    local inset = r.new and 13 or 0
-    m.title:SetText(ns.Plain(e.title) .. (r.count > 1 and "  |cffc4bfb3x" .. r.count .. "|r" or ""))
+    if row.part then m.pic:Hide(); m.tile:Hide(); m.letter:Hide() end
+    local new, receipt = marked(r) and not row.part, r.stack and r.place == "activity"
+    if new then place(m.dot, x, 10); m.dot:Show(); m.title:SetTextColor(unpack(NEW)) end
+    local inset = new and 13 or 0
+    m.title:SetText(headline(e) .. (r.count > 1 and not receipt and "  |cffc4bfb3x" .. r.count .. "|r" or ""))
     place(m.title, x + inset, 7, room - inset, 14); m.title:Show()
     local detail = e.detail and ns.Plain(e.detail) or ""
     if r.hidden then
         local why = S.Rule(e, "hide") and L["Hidden by your rule"] or L["Command reply"]
         detail = detail ~= "" and why .. " · " .. detail or why
     end
+    if receipt then detail = L["%d lines together"]:format(r.count) end
     m.detail:SetText(detail); place(m.detail, x, 25, room, 12); m.detail:Show()
     m.who:SetText(nameOf(e)); place(m.who, width - side - 8, 8, side); m.who:Show()
     m.at:SetText(when(r.at)); place(m.at, width - side - 8, 25, side); m.at:Show()
@@ -129,47 +153,77 @@ end
 
 -- A row keeps its ID while others arrive, so that the list stays where the player is reading.
 local ids, last = setmetatable({}, { __mode = "k" }), 0
-local function notice(r)
+local function notice(r, place)
     local e = r.entry
     if not ids[e] then last = last + 1; ids[e] = last end
     local id = "n" .. ids[e] .. (r.nth and "." .. r.nth or "")
-    if e == W.entry and not W.selected and (not r.nth or not W.nth or r.nth == W.nth) then W.selected = id end
+    if e == W.entry and not W.selected and (not r.nth or not W.nth or r.nth == W.nth) then W.selected, W.place = id, place end
     return { id = id, kind = "notice", row = r }
 end
 
+-- A row that stands for several can be opened. The others then follow it, each with its own details and rules.
+local function add(out, r)
+    out[#out + 1] = notice(r, r.place)
+    local open = false
+    for _, one in ipairs(r.stack or {}) do open = open or W.spread[one.entry] or one.entry == W.entry end
+    if not open then return end
+    for i = 2, #r.stack do
+        local row = notice(r.stack[i], r.place)
+        row.part = true
+        out[#out + 1] = row
+    end
+end
+
+local function filtered() return next(W.filter) ~= nil end
 local function data(rows)
     local out = {}
-    W.selected = nil
+    W.selected, W.place = nil, nil
+    -- Search and filters cover everything, so nothing is folded then.
+    local fold = not filtered() and I.Fold(rows)
     if W.by == "addon" then
         local groups, order = {}, {}
-        for i, r in ipairs(rows) do
+        for _, r in ipairs(fold and fold.all or rows) do
             local key = r.entry.addon or r.entry.name or ""
             local g = groups[key]
             if not g then g = { key = key, title = nameOf(r.entry), new = 0 }; groups[key] = g; order[#order + 1] = g end
-            g[#g + 1] = i
-            if r.new then g.new = g.new + 1 end
+            g[#g + 1] = r
+            if marked(r) then g.new = g.new + 1 end
         end
         for _, g in ipairs(order) do
             local title = g.new > 0 and L["%s (%d, %d new)"]:format(g.title, #g, g.new) or L["%s (%d)"]:format(g.title, #g)
             out[#out + 1] = { id = "group:" .. g.key, kind = "group", key = g.key, text = title, shut = W.shut[g.key] }
-            if not W.shut[g.key] then for _, i in ipairs(g) do out[#out + 1] = notice(rows[i]) end end
+            if not W.shut[g.key] then for _, r in ipairs(g) do add(out, r) end end
         end
         return out
     end
+    local function folds()
+        for _, f in ipairs(fold and { { "login", L["At login (%d)"] }, { "routine", L["Routine (%d)"] } } or {}) do
+            local all = fold[f[1]]
+            if #all > 0 then
+                out[#out + 1] = { id = "fold:" .. f[1], kind = "group", fold = f[1], text = f[2]:format(#all), shut = not W.open[f[1]] }
+                if W.open[f[1]] then for _, r in ipairs(all) do add(out, r) end end
+            end
+        end
+        fold = nil
+    end
     local cut
-    for i, r in ipairs(rows) do
+    for i, r in ipairs(fold and fold.stream or rows) do
         if not cut and not r.new then
             cut = true
+            folds()
             out[#out + 1] = { id = "cut", kind = "cut", text = i > 1 and L["You last looked here"] or L["Nothing new since you last looked"] }
         end
-        out[#out + 1] = notice(r)
+        add(out, r)
     end
+    folds()
     return out
 end
 
 local function choose(_, row)
+    if row.fold then W.open[row.fold] = not W.open[row.fold] or nil; return W.Refresh() end
     if row.kind == "group" then W.shut[row.key] = not W.shut[row.key] or nil; return W.Refresh() end
     local e, again = row.row.entry, W.selected == row.id
+    for _, one in ipairs(row.row.stack or {}) do W.spread[one.entry] = not again or nil end
     W.busy = true; drawer.Close(); W.busy = nil
     if not again then
         W.entry, W.nth = e, row.row.nth
@@ -246,7 +300,6 @@ local function filterTitle(field, all)
     if field == "urgency" then return atLeast(v) end
     return CATEGORY[v] or v
 end
-local function filtered() return next(W.filter) ~= nil end
 
 local function save(field, value, said)
     local e, scope = W.entry, W.scope
@@ -254,17 +307,13 @@ local function save(field, value, said)
     W.undo = { said = said or L["Rule saved"], run = function() S.SetRule(e, scope, field, old) end }
     ns.Changed(true)
 end
--- Whether the notice is hidden or grouped, as this scope says it.
+-- Whether repeats are grouped, as this scope says it.
 local function state(field)
     local chosen = S.Chosen(W.entry, W.scope, field)
     if chosen ~= nil then return chosen end
-    if field == "hide" then
-        if W.scope == "like" then return S.Hidden(W.entry) end
-        return W.entry.type == "reply"
-    end
     return W.scope ~= "like" or S.Rule(W.entry, "group") ~= false
 end
--- A choice that is already the default is not kept as a rule. "Show" for a whole addon would otherwise show its command replies too.
+-- A choice that is already the default is not kept as a rule.
 local function switch(field, want, said)
     local e, scope = W.entry, W.scope
     local old = S.SetRule(e, scope, field, nil)
@@ -280,13 +329,21 @@ local function buildDrawer(body)
     text.rules, text.hide = label(body, "GameFontNormalLarge", GOLD), label(body, "GameFontHighlightSmall", INK)
     text.group, text.urgency = label(body, "GameFontHighlightSmall", INK), label(body, "GameFontHighlightSmall", INK)
     text.category, text.unknown = label(body, "GameFontHighlightSmall", INK), label(body, "GameFontHighlightSmall", DIM)
-    for key, title in pairs({ rules = L["Your rules"], hide = L["In the history"], group = L["Repeats"], urgency = L["Urgency"],
+    for key, title in pairs({ rules = L["Your rules"], hide = L["Show this"], group = L["Repeats"], urgency = L["Urgency"],
         category = L["Category"], unknown = L["These apply to lines like this one, because the sender is unknown."] }) do text[key]:SetText(title) end
     rule.scope = control(body, { kind = "radio", get = function() return W.scope end, set = function(id) menu.Close(); W.scope = id; W.Refresh() end,
         choices = { { id = "addon", title = L["Everything from this addon"] }, { id = "like", title = L["Only lines like this"] } } })
-    rule.hide = control(body, { kind = "segments", choices = { { id = "show", title = L["Show"] }, { id = "hide", title = L["Hide"] } },
-        get = function() return W.entry and state("hide") and "hide" or "show" end,
-        set = function(id) switch("hide", id == "hide", (id == "hide" and L["%s: hidden from the history"] or L["%s: shown again"]):format(who())) end })
+    rule.hide = control(body, { kind = "segments", choices = { { id = "auto", title = L["Automatic"] }, { id = "show", title = L["Always"] }, { id = "hide", title = L["Never"] } },
+        get = function()
+            local hide = W.entry and S.Chosen(W.entry, W.scope, "hide")
+            return hide and "hide" or hide == false and "show" or "auto"
+        end,
+        set = function(id)
+            local said = id == "hide" and L["%s: hidden from the history"] or id == "show" and L["%s: always shown first"] or L["%s: shown automatically"]
+            local value -- nil: automatic
+            if id ~= "auto" then value = id == "hide" end
+            save("hide", value, said:format(who()))
+        end })
     rule.group = control(body, { kind = "segments", choices = { { id = "group", title = L["Group"] }, { id = "each", title = L["List each one"] } },
         get = function() return W.entry and not state("group") and "each" or "group" end,
         set = function(id) switch("group", id == "group", L["Rule saved"]) end })
@@ -330,6 +387,7 @@ local function drawDrawer(body, width)
         e.addon and L["From %s."]:format(nameOf(e)) or L["The sender could not be found."],
         L["%s, %s urgency, %s."]:format(TYPE[e.type], strlower(URGENCY[S.Urgency(e)]), categoryOf(e)),
         L["Recorded from: %s."]:format(METHOD[e.method] or e.method),
+        S.Hidden(e) and L["Now: hidden."] or PLACE[W.place or I.Front(e) and "focus" or I.Place(e)],
         e.count > 1 and L["Seen %d times: %s."]:format(e.count, table.concat(seen, ", ")) or L["Seen %s."]:format(when(e.at)),
     }, "\n"))
     text.from:SetSpacing(3); line(text.from, 18)
@@ -365,6 +423,9 @@ local function buildSettings(body)
         items[#items + 1] = { kind = "check", look = "switch", title = source[2], help = source[3], get = function() return not S.off[id] end,
             set = function(on) S.off[id] = not on or nil end }
     end
+    items[#items + 1] = { heading = L["What to show first"] }
+    items[#items + 1] = { kind = "check", look = "switch", title = L["Fold login and routine lines"], help = L["They stay one click away, and search always finds them."],
+        get = function() return not S.account.noFold end, set = function(on) S.account.noFold = not on or nil; ns.Changed(true) end }
     items[#items + 1] = { heading = L["Minimap"] }
     items[#items + 1] = { kind = "check", look = "switch", title = L["Show the minimap button"], help = L["You can always type /missedthat."],
         get = function() return not S.account.noMinimap end, set = function(on) S.account.noMinimap = not on or nil; ns.Minimap.Refresh() end }
@@ -521,6 +582,7 @@ end
 -- Closing the window means that the player has seen everything.
 function host.closed()
     W.entry, W.nth, W.undo, W.page, W.hidden = nil, nil, nil, "list", nil
+    wipe(W.spread)
     local at = lib.CapturePosition(view.frame, UIParent, "TOPLEFT")
     if at then at.width, at.height = view.frame:GetSize(); S.account.window = at end
     S.Look()
@@ -546,9 +608,9 @@ local function build()
 end
 
 function W.IsShown() return view ~= nil and view.frame:IsShown() end
-function W.Refresh()
+function W.Refresh(sum)
     if not W.IsShown() then return end
-    W.sum = S.Summary()
+    W.sum = sum or S.Summary()
     host.title = L["MissedThat"] .. " · " .. (W.sum.new > 0 and L["%d new"]:format(W.sum.new) or L["nothing new"])
     view.Refresh()
 end

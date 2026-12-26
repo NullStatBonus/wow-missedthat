@@ -3,8 +3,9 @@ local name, ns = ...
 -- Many notices can come at once, so the count and the window follow at most twice a second.
 local waiting
 local function show()
-    ns.Minimap.Refresh()
-    ns.Window.Refresh()
+    local sum = ns.Store.Summary()
+    ns.Minimap.Refresh(sum)
+    ns.Window.Refresh(sum)
 end
 function ns.Changed(now)
     if now then return show() end
