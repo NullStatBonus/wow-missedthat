@@ -119,7 +119,11 @@ local function record(method, replaced, text, title, lib, name)
         confidence = confidence, via = via })
 end
 
-local function onChat(replaced, _, text) record("chat", replaced, text) end
+-- The client, and chat addons that draw player chat themselves, pass a chat type id after the colours. Notices do not.
+local function onChat(replaced, _, text, _, _, _, id)
+    if issecret(id) or id ~= nil then return drop("chat type id") end
+    record("chat", replaced, text)
+end
 local function onError(replaced, _, text) record("error", replaced, text) end
 local function onRaid(replaced, _, text) record("raid", replaced, text) end
 
