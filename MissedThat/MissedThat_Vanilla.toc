@@ -2,9 +2,13 @@
 ## Title: MissedThat
 ## Notes: Shows the notices from your addons that you missed.
 ## Author: NullStatBonus
+## IconTexture: Interface\Icons\INV_Letter_15
 ## Version: 0.1.0
 ## SavedVariables: MissedThatDB
 ## SavedVariablesPerCharacter: MissedThatHistory
+Libs/LibStub/LibStub.lua
+Libs/LibThatThat-1.0/LibThatThat-1.0.lua
+Libs/LibThatThat-1.0/Versions.lua
 Locales.lua
 Store.lua
 Sender.lua
@@ -13,4 +17,6 @@ Sources/Areas.lua
 Sources/AceConsole.lua
 Sources/LibSink.lua
 Sources/LibToast.lua
+Window.lua
+Minimap.lua
 Main.lua

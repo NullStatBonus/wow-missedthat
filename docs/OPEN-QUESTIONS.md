@@ -1,6 +1,6 @@
 # Open questions
 
-Status: in progress. Step A (issue #7: `Store.lua` and `Main.lua`) and Step B (issue #9: `Sender.lua`, `Capture.lua`, and `Sources/`) exist in `MissedThat/`, **tested in the simulator** on both clients (Step B with the real libraries), **not tested in the game**. The earlier capture prototype (`prototypes/capture-probe`, not the Step B code) ran briefly in the game on WoW Forever. Each section marks what is **decided**, **proposed**, **tested in the simulator**, or **not tested in the game**.
+Status: in progress. Step A (issue #7: `Store.lua` and `Main.lua`), Step B (issue #9: `Sender.lua`, `Capture.lua`, and `Sources/`), and Step D (issue #11: `Window.lua` and `Minimap.lua`, using embedded LibThatThat v1.0.20) exist in `MissedThat/`, **tested in the simulator** on both clients (Step B with the real libraries), **not tested in the game**. The earlier capture prototype (`prototypes/capture-probe`, not the Step B code) ran briefly in the game on WoW Forever. Each section marks what is **decided**, **proposed**, **tested in the simulator**, or **not tested in the game**.
 
 ## Sender detection accuracy and real stack format
 
@@ -17,7 +17,7 @@ Status: in progress. Step A (issue #7: `Store.lua` and `Main.lua`) and Step B (i
 
 ## Hook cost and rule speed in the game
 
-- **Status**: Step A (`MissedThat/Store.lua`, issue #7) and Step B (`MissedThat/Capture.lua`, `MissedThat/Sender.lua`, `MissedThat/Sources/`, issue #9) are **tested in the simulator**, **not tested in the game**. The earlier prototype (`prototypes/capture-probe`, not the Step B code) was timed briefly in the open world on WoW Forever 1.60.1 build 71619; Classic Era, dungeons, long busy chat, and view-time rule speed are **not tested in the game**.
+- **Status**: Step A (`MissedThat/Store.lua`, issue #7), Step B (`MissedThat/Capture.lua`, `MissedThat/Sender.lua`, `MissedThat/Sources/`, issue #9), and Step D (`MissedThat/Window.lua`, `MissedThat/Minimap.lua`, issue #11) are **tested in the simulator**, **not tested in the game**. The earlier prototype (`prototypes/capture-probe`, not the Step B code) was timed briefly in the open world on WoW Forever 1.60.1 build 71619; Classic Era, dungeons, long busy chat, and view-time rule speed are **not tested in the game**.
 - **What we know**: In the 2-minute open-world prototype run on WoW Forever 1.60.1 build 71619, reading the stack and finding the sender took about 22 microseconds, and skipping player chat took 0.1 microseconds. In the Lua 5.1 load test (`prototypes/capture-probe`, issue #1, without the game's `debugstack`), naming the sender took 11 microseconds with a 5-line stack and 77 microseconds with a 45-line stack, and an entry used about 450 bytes of memory and 160 bytes saved (about 0.8 MB saved for 5,000 entries). In Lua 5.1 on a test machine (not in the game) with 5,000 entries in `MissedThat/Store.lua` (issue #7), adding a notice took up to 0.04 ms, listing took 4 ms, first search took 17 ms, later searches took 2 ms, and loading took 18 ms. Applying player rules when shown is **decided** (approved with the issue #5 mockup).
 - **Why it still matters**: Long busy chat, combat, dungeons, Classic Era, Step B's own code, and filtering and sorting 5,000 entries with view-time rules have not been measured in the game yet.
 - **How to answer**: Measure Step B's hook and `debugstack` cost during long busy chat, combat, and dungeons, and measure view-time rule speed against 5,000 stored entries in the game on both clients.
@@ -53,6 +53,12 @@ Status: in progress. Step A (issue #7: `Store.lua` and `Main.lua`) and Step B (i
 - **Status**: **proposed**, **not tested in the game** (organizing LibThatThat notices on screen by category is **decided**, 2026-12-26).
 - **Why it matters**: The display settings UI needs its own mockup and owner approval, the full category display structure must ship in the first LibThatThat bus release, and MissedThat is **proposed** to use a supported LibThatThat call rather than writing LibThatThat's saved tables.
 - **How to answer**: Finalize the supported LibThatThat call in `NullStatBonus/wow-libthatthat#135`, build and review the issue #6 mockup with the owner, and test once the LibThatThat bus is released.
+
+## History window and minimap button in the game
+
+- **Status**: **tested in the simulator** on both clients (Step D, issue #11, using embedded LibThatThat v1.0.20); **not tested in the game**.
+- **Why it matters**: Window layout, resizing, minimap button dragging, saved position after `/reload`, and marking notices as read on close or logout have only run in the simulator so far.
+- **How to answer**: Open and use the history window and settings view in the game on WoW Forever (16001) and Classic Era (11509), test dragging the minimap button and resizing the window, and check that position, rules, and read state survive `/reload` and logout.
 
 ## Which insights are useful in daily play
 

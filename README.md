@@ -1,18 +1,31 @@
 # MissedThat
 
-MissedThat is a planned World of Warcraft addon for WoW Forever (interface 16001) and Classic Era (interface 11509).
+MissedThat is a World of Warcraft addon in progress for WoW Forever (interface 16001) and Classic Era (interface 11509).
 
 Promise: see what you missed, and what to do about it, with less guesswork.
 
 ## Status
 
-In progress. Step A (issue #7: `MissedThat/Store.lua` and `MissedThat/Main.lua`) and Step B (issue #9: `MissedThat/Sender.lua`, `MissedThat/Capture.lua`, and `MissedThat/Sources/`) exist and are tested on both simulated clients (Step B with the real libraries), not tested in the game. Step B records from chat, error text, raid warnings, pop-ups, AceConsole, LibSink (at `Pour`, and also as an output named `MissedThat`), and LibToast, with per-source switches saved in `MissedThatDB.off[method]` (no settings page yet). An earlier capture prototype (not the Step B code) ran for about 2 minutes in the open world on WoW Forever 1.60.1 build 71619; Classic Era, dungeons, long busy chat, and protected text through LibSink and pop-ups are still not tested in the game (see [docs/RESEARCH.md](docs/RESEARCH.md)).
+In progress. Step A (issue #7: `MissedThat/Store.lua` and `MissedThat/Main.lua`), Step B (issue #9: `MissedThat/Sender.lua`, `MissedThat/Capture.lua`, and `MissedThat/Sources/`), and Step D (issue #11: `MissedThat/Window.lua` and `MissedThat/Minimap.lua`) exist and are **tested in the simulator** on both clients (Step B with the real libraries), **not tested in the game**.
 
-## What it will do
+- Step B records from chat, error text, raid warnings, pop-ups, AceConsole, LibSink (at `Pour`, and also as an output named `MissedThat`), and LibToast.
+- Step D adds the history window and minimap button using the embedded LibThatThat v1.0.20. Open it with the minimap button or `/missedthat`. Right-click the minimap button or type `/missedthat settings` to open settings.
+- An earlier capture prototype (not the Step B code) ran for about 2 minutes in the open world on WoW Forever 1.60.1 build 71619. Classic Era, dungeons, long busy chat, protected text through LibSink and pop-ups, and the history window are still **not tested in the game** (see [docs/RESEARCH.md](docs/RESEARCH.md)).
 
-MissedThat will keep a local history of notices from other addons. You will be able to search that history, filter it, and set rules to hide notices, change urgency, set a category, or group repeats. It will also show short summaries, such as what happened since you last looked and items that still need action.
+## What it does
 
-MissedThat is optional. It does not require LibThatThat (LTT), except to receive LTT notices through [wow-libthatthat issue #110](https://github.com/NullStatBonus/wow-libthatthat/issues/110). The first version will not include per-addon code and will not show notices twice.
+MissedThat keeps a local history of notices from other addons. In the history window you can:
+
+- See an unread count and a "since you last looked" summary.
+- View notices by time or by addon.
+- Search and filter by addon, type, urgency, and category.
+- Open details for any notice and set rules (hide, group repeats, urgency, category) for the whole addon or only lines like it, with one undo.
+- Use "Show hidden" to inspect hidden command replies and notices hidden by your rules.
+- Open settings in the same window to toggle each capture source, toggle the minimap button, or delete this character's history after a confirmation question.
+
+Closing the window, or logging out while it is open, marks everything as read. Window place and size (`window`) and the minimap button (`minimapAngle`, `noMinimap`) are saved for all characters in `MissedThatDB`.
+
+MissedThat includes LibThatThat v1.0.20 for its window, so you do not need to install LibThatThat separately. Receiving shared LibThatThat notices still depends on [wow-libthatthat issue #110](https://github.com/NullStatBonus/wow-libthatthat/issues/110). The first version does not include per-addon code and does not show notices twice.
 
 ## Privacy
 
@@ -26,6 +39,7 @@ MissedThat is optional. It does not require LibThatThat (LTT), except to receive
 - [docs/SPEC.md](docs/SPEC.md): product scope, decided behavior, proposed designs, build steps, and acceptance criteria.
 - [docs/RESEARCH.md](docs/RESEARCH.md): library notes, client findings, and limits checked on 2026-12-26.
 - [docs/OPEN-QUESTIONS.md](docs/OPEN-QUESTIONS.md): open questions to answer before and during implementation.
+- [THIRD_PARTY.md](THIRD_PARTY.md): third-party libraries included in the addon and libraries only watched or downloaded for tests.
 - [AGENTS.md](AGENTS.md): rules for contributors and coding agents.
 
 ## License

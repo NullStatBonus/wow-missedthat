@@ -123,6 +123,7 @@ function Store.Load()
     local account, save = open(MissedThatDB)
     if save then MissedThatDB = account end
     Store.readOnly = not save
+    Store.account = account
     if type(account.rules) ~= "table" then account.rules = {} end
     rules = account.rules
     if type(account.off) ~= "table" then account.off = {} end
@@ -196,6 +197,7 @@ function Store.Add(notice)
     e.at, e.seq = now, db.seq
     list[#list + 1] = e
     while #list > Store.cap do forget(table.remove(list, 1)) end
+    if Store.added then Store.added() end
     return e
 end
 
@@ -218,6 +220,15 @@ function Store.SetRule(e, scope, field, value)
     rule[field] = value
     all[key] = next(rule) ~= nil and rule or nil
     return old
+end
+
+-- Whether a notice is still in the history. It can expire, or be deleted, while the window shows it.
+function Store.Has(e) return index[keyOf(e)] == e end
+
+-- What the player chose for exactly this scope.
+function Store.Chosen(e, scope, field)
+    local rule = rules[scope][scope == "addon" and e.addon or likeOf(e)]
+    return rule and rule[field]
 end
 
 function Store.Urgency(e)
@@ -259,12 +270,14 @@ function Store.View(filter)
         local hide = Store.Hidden(e)
         if hide then hidden = hidden + 1 end
         if (filter.hidden or not hide) and matches(e, filter, words) then
-            if e.times and Store.Rule(e, "group") == false then
-                apart = true
-                for n = #e.times, 1, -1 do
-                    local at = e.times[n]
+            if Store.Rule(e, "group") == false then
+                local times = e.times or { e.at }
+                apart = apart or #times > 1
+                for n = #times, 1, -1 do
+                    local at = times[n]
                     rows[#rows + 1] = { entry = e, at = at, count = 1, hidden = hide, order = #rows,
-                        new = Store.IsNew(e) and n > #e.times - (e.fresh or 1) }
+                        nth = e.count - #times + n, -- stays the same when more repeats arrive
+                        new = Store.IsNew(e) and n > #times - (e.fresh or 1) }
                 end
             else
                 rows[#rows + 1] = { entry = e, at = e.at, count = e.count, hidden = hide, order = #rows, new = Store.IsNew(e) }
@@ -272,7 +285,11 @@ function Store.View(filter)
         end
     end
     if apart then
-        table.sort(rows, function(a, b) if a.at ~= b.at then return a.at > b.at end return a.order < b.order end)
+        table.sort(rows, function(a, b) 
+            if a.at ~= b.at then return a.at > b.at end
+            if a.new ~= b.new then return a.new end
+            return a.order < b.order
+        end)
     end
     return rows, hidden
 end

@@ -1,6 +1,6 @@
 # MissedThat specification
 
-Status: in progress. Step A (issue #7: `Store.lua` and `Main.lua`) and Step B (issue #9: `Sender.lua`, `Capture.lua`, and `Sources/`) exist in `MissedThat/`, **tested in the simulator** on both clients (Step B with the real libraries), **not tested in the game**. The earlier capture prototype (`prototypes/capture-probe`, not the Step B code) ran briefly in the game on WoW Forever (see [docs/RESEARCH.md](RESEARCH.md)). Statements below are marked **decided**, **proposed**, **tested in the simulator**, or **not tested in the game**.
+Status: in progress. Step A (issue #7: `Store.lua` and `Main.lua`), Step B (issue #9: `Sender.lua`, `Capture.lua`, and `Sources/`), and Step D (issue #11: `Window.lua` and `Minimap.lua`, using embedded LibThatThat v1.0.20) exist in `MissedThat/`, **tested in the simulator** on both clients (Step B with the real libraries), **not tested in the game**. The earlier capture prototype (`prototypes/capture-probe`, not the Step B code) ran briefly in the game on WoW Forever (see [docs/RESEARCH.md](RESEARCH.md)). Statements below are marked **decided**, **proposed**, **tested in the simulator**, or **not tested in the game**.
 
 ## Goals
 
@@ -70,7 +70,7 @@ Each source fails alone and can be turned off alone (**decided**).
 
 Step B (issue #9) now implements recording from chat, error text, raid warnings, pop-ups, AceConsole, LibSink (also as an output named `MissedThat`), and LibToast in `MissedThat/Sender.lua`, `MissedThat/Capture.lua`, and `MissedThat/Sources/` (**tested in the simulator** on both clients with the real libraries, **not tested in the game**):
 
-- Each source has its own switch, saved as `MissedThatDB.off[method]` for all characters (**tested in the simulator**, **not tested in the game**). There is no settings page for it yet.
+- Each source has its own switch, saved as `MissedThatDB.off[method]` for all characters and controlled in the window's settings view (**tested in the simulator**, **not tested in the game**).
 - Command replies: text from chat, AceConsole, or LibSink that a typed command prints while it runs is saved as type `reply`. Text that comes later, such as after a server answer, is not recognized as a reply. Pop-ups stay `question` (**tested in the simulator**, **not tested in the game**).
 - One line shown in two chat windows in the same frame is saved as one notice (**tested in the simulator**, **not tested in the game**).
 - No text of a notice is compared or searched until the next frame, when it is known that no player chat came in the same frame (**tested in the simulator**, **not tested in the game**).
@@ -107,7 +107,7 @@ Open (**proposed / unresolved**):
 
 ## Entry format and rules (tested in the simulator, not tested in the game)
 
-History is saved per character in `SavedVariablesPerCharacter` (`MissedThatHistory`), and player rules and per-source switches (`MissedThatDB.off[method]`, with no settings page yet) are saved for all characters in `SavedVariables` (`MissedThatDB`) (**tested in the simulator**, **not tested in the game**). No character name is stored. Damaged entries are dropped on load, and data from a newer version is left alone (the session uses an empty table that is not saved).
+History is saved per character in `SavedVariablesPerCharacter` (`MissedThatHistory`). Player rules, per-source switches (`MissedThatDB.off[method]`), window place and size (`window`), and minimap button settings (`minimapAngle`, `noMinimap`) are saved for all characters in `SavedVariables` (`MissedThatDB`) (**tested in the simulator**, **not tested in the game**). No character name is stored. Damaged entries are dropped on load, and data from a newer version is left alone (the session uses an empty table that is not saved).
 
 Identical repeats share one entry, with a `count` and the last 20 timestamps in `times` (**tested in the simulator**, **not tested in the game**). There is no read flag on each entry and no `needs action` field: a notice is new when its `seq` number is higher than the last one read.
 
@@ -134,19 +134,33 @@ Each stored entry uses these saved field names (**tested in the simulator**, **n
 | `times` | Up to the last 20 timestamps for identical repeats |
 | `fresh` | How many repeats arrived since the last look |
 
-## History window (decided design, not tested in the game)
+## History window (tested in the simulator, not tested in the game)
 
-The owner approved the history window mockup (issue #5, `prototypes/history-window`) on 2026-12-26 (**decided**, **not tested in the game**).
+The owner approved the history window mockup (issue #5, `prototypes/history-window`) on 2026-12-26 (**decided**). Step D (issue #11: `MissedThat/Window.lua` and `MissedThat/Minimap.lua`) implements it using the embedded LibThatThat v1.0.20 (**tested in the simulator** on both clients, **not tested in the game**).
 
-Passive sources go to history only (**decided**). Command replies are saved but hidden by default, and muted addons are saved but hidden (**decided**). Closing the window marks everything as read (**decided**). Player rules let the player set urgency, set a category, group, or mute an addon, and apply when shown so a rule change also covers older notices (**decided**; rule speed in the game still needs to be measured).
+Passive sources go to history only (**decided**). Command replies are saved but hidden by default, and muted addons are saved but hidden (**decided**). Closing the window, or logging out while it is open, marks everything as read (**decided**, **tested in the simulator**, **not tested in the game**). Player rules apply when shown so a rule change also covers older notices (**decided**, **tested in the simulator**, **not tested in the game**; rule speed in the game still needs to be measured).
 
-The first window will be built with LTT and includes (**decided**, **not tested in the game**):
+How to open and save (**tested in the simulator**, **not tested in the game**):
 
-- An unread count.
-- A history list sorted by time or by addon.
-- Search.
-- Filters (including toggles for hidden command replies and muted addons).
-- A rule editor opened from any entry with actions such as mute, set urgency, set category, and group.
+- Open or close the window with the minimap button or `/missedthat`.
+- Open settings with `/missedthat settings`, a right-click on the minimap button, or the settings button in the window header.
+- Window place and size (`window`) and the minimap button (`minimapAngle`, `noMinimap`) are saved for all characters in `MissedThatDB`.
+
+History view (**tested in the simulator**, **not tested in the game**):
+
+- Unread count in the window title and on the minimap button.
+- "Since you last looked" summary at the top and a divider in the time list.
+- List by time or by addon (with collapsible addon groups).
+- Search, and filters by addon, type, urgency, and category.
+- Details drawer for any notice.
+- Rules (hide, group repeats, urgency, category) for the whole addon or only lines like it, with one undo.
+- "Show hidden" toggle at the bottom for hidden command replies and notices hidden by rules.
+
+Settings in the same window (**tested in the simulator**, **not tested in the game**):
+
+- A switch for each capture source.
+- A switch for the minimap button.
+- Deleting this character's history after a confirmation question (rules stay).
 
 ## Organizing LibThatThat notices on screen (issue #6, `NullStatBonus/wow-libthatthat#135`)
 
@@ -174,10 +188,10 @@ Proposed (**proposed**, **not tested in the game**):
 - Daily counts are **later, not version 1** (**decided**).
 - Timing in Lua 5.1 on a test machine, not in the game, with 5,000 entries (**tested in the simulator**, **not tested in the game**): adding a notice up to 0.04 ms, listing 4 ms, first search 17 ms, later searches 2 ms, loading 18 ms.
 
-## Insights (proposed, not tested in the game)
+## Insights (not tested in the game)
 
-- Catch-up since the player last looked (**proposed**, **not tested in the game**).
-- Repeats grouped (**proposed**, **not tested in the game**).
+- Catch-up since the player last looked (**tested in the simulator**, **not tested in the game**).
+- Repeats grouped (**tested in the simulator**, **not tested in the game**).
 - Items that still need action (**proposed**, **not tested in the game**).
 
 Daily counts and SellThat summaries are **later, not version 1** (**decided**).
@@ -201,7 +215,7 @@ Each step should be usable on its own (**proposed**):
 - **Step A** (issue #7, **tested in the simulator** on both clients, **not tested in the game**): `MissedThat/Store.lua` and `MissedThat/Main.lua` — store, entry format, rules, 7-day expiry, and 5,000-entry cap, with offline simulator tests.
 - **Step B** (issue #9, **tested in the simulator** on both clients with the real libraries, **not tested in the game**): `MissedThat/Sender.lua`, `MissedThat/Capture.lua`, and `MissedThat/Sources/` — recording from chat, error text, raid warnings, pop-ups, AceConsole, LibSink (at `Pour`, and as an output named `MissedThat`), and LibToast (last in priority), with sender detection, per-source switches (`MissedThatDB.off[method]`), same-frame chat-window deduplication, next-frame player-chat filtering, and synchronous command-reply detection.
 - **Step C**: LibThatThat shared-notice listener (`wow-libthatthat#110`), ready to integrate when the bus ships (tested against a development copy until released).
-- **Step D**: History window, search, filters, and rule editor (mockup approved in issue #5).
+- **Step D** (issue #11, **tested in the simulator** on both clients, **not tested in the game**): `MissedThat/Window.lua` and `MissedThat/Minimap.lua` (using embedded LibThatThat v1.0.20) — history window, minimap button, unread count, "since you last looked", list by time or addon, search, filters, details, rules with one undo, "Show hidden", and settings in the same window.
 - **Step E**: Display settings for organizing LibThatThat notices on screen (issue #6, `wow-libthatthat#135`; after mockup approval and the LibThatThat bus release).
 - **Later versions** (**decided** not version 1): game events, showing captured notices from other addons on screen, DBM and BigWigs details, addons' own toasts, SellThat summary, daily counts, sound and taskbar flash.
 
