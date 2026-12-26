@@ -42,11 +42,13 @@ local function onPrintf(replaced, object, ...)
     if ok then keep(replaced, object, window, text) else Capture.Leave("aceconsole", LIB) end
 end
 
+local known = setmetatable({}, { __mode = "k" }) -- the library's own functions
 Capture.Source("aceconsole", function()
     local ace = Capture.Library(LIB)
     if not ace then return end
+    for _, method in ipairs({ "Print", "Printf" }) do if ace[method] then known[ace[method]] = true end end
     Capture.Attach(ace, "Print", onPrint); Capture.Attach(ace, "Printf", onPrintf)
     for object in pairs(ace.embeds or {}) do
-        Capture.Attach(object, "Print", onPrint); Capture.Attach(object, "Printf", onPrintf)
+        Capture.Attach(object, "Print", onPrint, known); Capture.Attach(object, "Printf", onPrintf, known)
     end
 end)

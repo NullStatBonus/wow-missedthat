@@ -26,10 +26,13 @@ end
 -- Calls fn(replaced, ...) after every tbl[method](...). When another addon replaces the method later, the next scan
 -- hooks the replacement and the old hook goes quiet. When the earlier one comes back, its hook speaks again.
 -- replaced: a wrapper that we have not hooked yet is in front, so the nearest addon on the stack may be that wrapper.
-function Capture.Attach(tbl, method, fn)
+-- Another addon that only listens, as we do, leaves the function secure and is never on the stack.
+-- known: when given, only these functions are hooked. An addon's own function of the same name is not the library's.
+function Capture.Attach(tbl, method, fn, known)
     if type(method) ~= "string" then return end
     local current, slot = tbl[method], slots[tbl]
     if type(current) ~= "function" then return end
+    if known and not known[current] and not ours[current] then return end
     if ours[current] then
         if slot and slot[method] then slot[method] = ours[current] end
         return
@@ -37,7 +40,7 @@ function Capture.Attach(tbl, method, fn)
     if not slot then slot = {}; slots[tbl] = slot end
     local token = {}
     slot[method] = token
-    local function run(...) return fn(not ours[tbl[method]], ...) end
+    local function run(...) return fn(not ours[tbl[method]] and not issecurevariable(tbl, method), ...) end
     hooksecurefunc(tbl, method, function(...)
         if slot[method] == token then guarded(run, ...) end
     end)
@@ -61,7 +64,7 @@ end
 -- Libraries only add something in front of a message and a closing color code.
 local function sameMessage(shown, text, again)
     if shown:sub(-#text) ~= text then return not again and shown:sub(-2) == "|r" and sameMessage(shown:sub(1, -3), text, true) end
-    local before = shown:sub(1, -#text - 1)
+    local before = shown:sub(1, -#text - 1):gsub("|r", "")
     return before == "" or before:find("|t ?$") or before:find("[:%]] ?$") or before:find("|c%x%x%x%x%x%x%x%x$")
 end
 

@@ -490,3 +490,48 @@ ct.test("an output that puts a label in front is still one notice", function(ctx
     LibStub("LibSink-2.0"):RegisterSink("Label", "Label", "Label", function(_, text) DEFAULT_CHAT_FRAME:AddMessage("[Alert] " .. text) end)
     ProbeSender.sink("Ready", "Label"); one(ctx, "label", "libsink", "Ready", "ProbeSender")
 end)
+
+ct.test("sender: another addon that only listens too does not hide the sender", function(ctx)
+    senders(); drain(ctx)
+    -- In the game a function that was only hooked stays secure (measured on Forever, #1). The simulator says otherwise for frames.
+    local listened, hookIt, isSecure = {}, hooksecurefunc, issecurevariable
+    hooksecurefunc = function(t, k, fn) hookIt(t, k, fn); listened[t[k]] = true end
+    issecurevariable = function(t, k) return type(t) == "table" and listened[t[k]] or isSecure(t, k) end
+    for _, hook in ipairs({ { DEFAULT_CHAT_FRAME, "AddMessage" }, { UIErrorsFrame, "AddMessage" }, { _G, "RaidNotice_AddMessage" }, { _G, "StaticPopup_Show" } }) do
+        hooksecurefunc(hook[1], hook[2], function() end)
+    end
+    for _, c in ipairs({ { "chat", "chat" }, { "error", "error" }, { "raid", "raid" }, { "popup", "popup" } }) do
+        ProbeSender[c[1]]("hello " .. c[1]); one(ctx, c[1], c[2], "hello " .. c[1], "ProbeSender")
+    end
+end)
+
+ct.test("sender: an addon that replaces the function is still not taken for the sender", function(ctx)
+    senders(); drain(ctx)
+    local real = DEFAULT_CHAT_FRAME.AddMessage
+    local wrapper = assert(loadstring("local real = ... return function(...) return real(...) end", "@Interface/AddOns/Wrapper/Wrapper.lua"))(real)
+    DEFAULT_CHAT_FRAME.AddMessage = wrapper
+    ProbeSender.chat("wrapped"); local e = drain(ctx)[1]
+    ctx.ok(e.addon ~= "Wrapper", "not the wrapper")
+end)
+
+ct.test("AceConsole: an addon's own Print is one chat line, not two", function(ctx)
+    senders(); drain(ctx)
+    local obj = LibStub("AceConsole-3.0"):Embed({ name = "Own" })
+    function obj:Print(text) DEFAULT_CHAT_FRAME:AddMessage("|cff8ee6c2<Own>|r " .. text) end
+    ctx.fire("PLAYER_ENTERING_WORLD", false, false) -- looks for new places to hook
+    obj:Print("mine")
+    local log = drain(ctx)
+    ctx.eq(#log, 1, "one entry"); ctx.eq(log[1].method, "chat", "from chat")
+    -- Also when the library's own function was hooked first.
+    local late = LibStub("AceConsole-3.0"):Embed({ name = "Late" })
+    ctx.fire("PLAYER_ENTERING_WORLD", false, false)
+    late.Print = obj.Print
+    ctx.fire("PLAYER_ENTERING_WORLD", false, false)
+    late:Print("later"); ctx.eq(#drain(ctx), 1, "one entry after a late change")
+end)
+
+ct.test("a prefix in colored brackets is still the same message", function(ctx)
+    senders(); drain(ctx)
+    LibStub("LibSink-2.0"):RegisterSink("Bracket", "Bracket", "Bracket", function(_, text) DEFAULT_CHAT_FRAME:AddMessage("|cff8ee6c2[Alert]|r " .. text) end)
+    ProbeSender.sink("Ready", "Bracket"); one(ctx, "bracket", "libsink", "Ready", "ProbeSender")
+end)
