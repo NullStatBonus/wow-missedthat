@@ -535,3 +535,29 @@ ct.test("a prefix in colored brackets is still the same message", function(ctx)
     LibStub("LibSink-2.0"):RegisterSink("Bracket", "Bracket", "Bracket", function(_, text) DEFAULT_CHAT_FRAME:AddMessage("|cff8ee6c2[Alert]|r " .. text) end)
     ProbeSender.sink("Ready", "Bracket"); one(ctx, "bracket", "libsink", "Ready", "ProbeSender")
 end)
+
+ct.test("the game's own errors and pop-ups are not recorded", function(ctx)
+    senders(); drain(ctx)
+    local function game(file, code) return assert(loadstring(code, "@Interface/AddOns/" .. file)) end
+    game("Blizzard_UIErrorsFrame/Mainline/UIErrorsFrame.lua", 'UIErrorsFrame:AddMessage("Not enough mana", 1, 0, 0, 1, 5) local done = true')()
+    StaticPopupDialogs.GAME_ASKS = { text = "Learn %s?" }
+    game("Blizzard_StaticPopup/StaticPopup.lua", 'StaticPopup_Show("GAME_ASKS", "Mining") local done = true')()
+    local log = drain(ctx)
+    ctx.eq(#log, 0, "entries, first: " .. tostring(log[1] and log[1].title))
+    healthy(ctx)
+    -- The simulator prints no tail calls. The game does, and one of them is in our own hook.
+    local ours = "[Interface/AddOns/MissedThat/Sources/Areas.lua]:18: in function <x>\n[tail call]: ?\n[C]: in function 'pcall'\n"
+        .. "[Interface/AddOns/MissedThat/Capture.lua]:14: in function <x>\n[Interface/AddOns/MissedThat/Capture.lua]:52: in function <x>\n"
+    local blizzard = "[C]: in function 'AddMessage'\n[Interface/AddOns/Blizzard_UIErrorsFrame/Mainline/UIErrorsFrame.lua]:160: in function 'TryDisplayMessage'\n"
+    ctx.eq(ctx.ns.FindSender(ours .. blizzard).kind, "game", "the game")
+    ctx.eq(ctx.ns.FindSender(ours .. "[tail call]: ?\n" .. blizzard).kind, "unknown", "somebody hidden by a tail call")
+    -- An addon put its own function in front, and we have not hooked that one yet.
+    local wrapper = "[Interface/AddOns/Wrapper/W.lua]:3: in function 'AddMessage'\n"
+    ctx.eq(ctx.ns.FindSender(ours .. wrapper .. blizzard, true).kind, "game", "the game through a wrapper")
+    ctx.eq(ctx.ns.FindSender(ours .. "[tail call]: ?\n" .. blizzard, true).kind, "game", "the game through a wrapper that left a tail call")
+    ctx.eq(ctx.ns.FindSender(ours .. wrapper .. "[Interface/AddOns/Other/O.lua]:3: in function <x>\n" .. blizzard, true).kind, "addon", "an addon through a wrapper")
+    ctx.eq(ctx.ns.FindSender(ours .. "[Interface/AddOns/Other/Libs/AceHook-3.0/AceHook-3.0.lua]:3: in function <x>\n" .. blizzard, true).kind, "game", "the game through a library's wrapper")
+    ctx.eq(ctx.ns.FindSender(ours .. wrapper .. "[Interface/AddOns/Blizzard_ChatFrameBase/Shared/ChatFrameEditBox.lua]:271: in function 'ParseText'\n", true).kind, "unknown", "a command that may be the skipped line")
+    -- A command whose code sits in a library folder.
+    ctx.eq(ctx.ns.FindSender(ours .. "[Interface/AddOns/Other/Libs/Cmd/Cmd.lua]:3: in function <x>\n" .. blizzard).kind, "unknown", "a library's own message")
+end)

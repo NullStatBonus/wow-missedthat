@@ -165,10 +165,10 @@ local function push(e)
     if not flushing then flushing = true; C_Timer.After(0, flush) end
 end
 
-function Capture.Sender()
+function Capture.Sender(wrapped)
     local stack = debugstack(3, 30, 15)
     if ns.Protected(stack) then return { kind = "protected" } end
-    return ns.FindSender(stack)
+    return ns.FindSender(stack, wrapped)
 end
 
 -- A library showed a message that may not be kept.
@@ -192,7 +192,7 @@ function Capture.Record(method, replaced, notice, lib)
         if lib then Capture.Refuse(method, lib) end
         return
     end
-    local seen = Capture.Sender()
+    local seen = Capture.Sender(replaced)
     if replaced then seen.addon, seen.sure = nil, "unknown" end
     notice.method, notice.lib, notice.from = method, lib, seen
     push(notice)
