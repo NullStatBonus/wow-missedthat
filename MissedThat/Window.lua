@@ -281,7 +281,13 @@ local function addons()
 end
 local function atLeast(id) return id == "emergency" and URGENCY[id] or L["%s or higher"]:format(URGENCY[id]) end
 
-local function setFilter(field) return function(value) W.filter[field] = value; W.top = true; W.Refresh() end end
+local function setFilter(field)
+    return function(value)
+        W.filter[field] = value; W.top = true; W.Refresh()
+        -- Whether it found some notices and left others out.
+        if value then ns.Report("filter." .. field, W.found > 0 and W.found < #(S.View({ hidden = W.hidden }))) end
+    end
+end
 local FILTERS = {
     { "addon", function() return L["All addons"] end, addons },
     { "type", function() return L["All types"] end, function() return choices(ns.TYPES, TYPE) end },
@@ -313,7 +319,9 @@ local function save(field, value, said)
     local e, scope = W.entry, W.scope
     local old = S.SetRule(e, scope, field, value)
     W.undo = { said = said or L["Rule saved"], run = function() S.SetRule(e, scope, field, old) end }
+    local before = W.found
     ns.Changed(true)
+    if field == "hide" then ns.Report("rule.hidden", before - W.found) end -- how many rows went away
 end
 -- Whether repeats are grouped, as this scope says it.
 local function state(field)
@@ -448,9 +456,11 @@ local function buildMain(body)
     foot.hidden = control(main, { kind = "button", title = L["Show hidden"], width = 110, minWidth = 60, run = function() W.hidden = not W.hidden; W.Refresh() end })
     foot.undo = control(main, { kind = "button", title = L["Undo"], width = 80, minWidth = 60, run = function()
         local undo = W.undo
+        local before = W.found
         W.undo = nil
         if undo then undo.run() end
         ns.Changed(true)
+        ns.Report("undo", W.found - before) -- how many rows came back
     end })
 end
 
@@ -495,6 +505,7 @@ local function drawMain(width, height, sum)
     for k, v in pairs(W.filter) do filter[k] = v end
     if filter.addon == "?" then filter.addon = "" end
     local rows, hidden = S.View(filter)
+    W.found = #rows
     -- In a very small window the page scrolls, so that the list and the details stay usable.
     local room = math.max(160, height - y - 34)
     height = y + room + 34
@@ -577,6 +588,7 @@ function W.Show()
     view.scroll:SetVerticalScroll(0)
     view.Open()
     W.Refresh()
+    if W.IsShown() then ns.Report("window", InCombatLockdown() and "in a fight" or "open") end
 end
 function W.Toggle()
     if W.IsShown() then view.Close() else W.Show() end

@@ -1,0 +1,196 @@
+ct: 1
+kind: plan
+purpose: foundation
+addon: MissedThat
+title: MissedThat first version
+preamble: Play any character of any level, near weak creatures. It needs no money. Use at least two addons that write to chat, and log in twice before you start.
+handoff: "Type |cff99ccff/reload|r so the game saves the run."
+commands: [/missedthat]
+logs:
+  facts:
+    global: CheckThatDB
+    path: global.facts
+    format: strings
+    cap: 300
+  errors:
+    global: CheckThatDB
+    path: global.errors
+    format: strings
+    quiet: true
+    cap: 100
+  blocked:
+    global: CheckThatDB
+    path: global.blocked
+    format: strings
+    quiet: true
+    cap: 50
+requirements:
+  loaded:
+    text: MissedThat is loaded
+    probe: addon-loaded
+    name: MissedThat
+offline:
+  level: 9
+  toc: MissedThat/MissedThat_Vanilla.toc
+  tocs:
+    era: MissedThat/MissedThat_Vanilla.toc
+    forever: MissedThat/MissedThat_Camelot.toc
+  steps:
+  - label: The version can be compared
+    call: { addon: MissedThat, entry: version }
+    returns: [100]
+  - label: Nothing is saved that never came
+    call: { addon: MissedThat, entry: whispers }
+    returns: [0]
+sections:
+- id: s1
+  title: Setup
+  requires: [loaded]
+  steps:
+  - id: mt.s1.1
+    title: Check the MissedThat version
+    auto: true
+    action: { kind: manual, text: Check the installed version. }
+    expect: MissedThat is 0.1.0 or newer.
+    verify: [assertions]
+    call: { addon: MissedThat, entry: version }
+    timeout: 30
+    assertions:
+    - { kind: fact, source: facts, addon: MissedThat, key: entry.version, op: ge, value: 100, label: MissedThat is 0.1.0 or newer }
+  - id: mt.s1.2
+    title: Reload and keep the history
+    auto: true
+    reload: after_action
+    timeout: 120
+    action: { kind: reload, text: Press Run to reload the game. }
+    expect: Your saved notices are still there a few seconds later.
+    verify: [assertions]
+    assertions:
+    - { kind: fact, source: facts, addon: MissedThat, key: loaded, op: gt, value: 0, label: Notices are saved after a reload }
+- id: s2
+  title: The history
+  requires: [loaded]
+  steps:
+  - id: mt.s2.1
+    title: Open the history
+    setup: If the letter button is missing, turn on Show the minimap button on the Home page of the settings.
+    auto: true
+    timeout: 120
+    action: { kind: wait-event, text: Click the letter button at the edge of the minimap. }
+    expect: The history window opens.
+    verify: [assertions]
+    assertions:
+    - { kind: fact, source: facts, addon: MissedThat, key: minimap, op: eq, value: left, label: The minimap button was clicked }
+    - { kind: fact, source: facts, addon: MissedThat, key: window, op: eq, value: open, label: The window opened }
+  - id: mt.s2.2
+    title: Judge what is shown first
+    action: { kind: manual, text: "Read the lines at the top of the list, outside the folds At login and Routine." }
+    expect: Most of these lines are worth your attention. Press Pass, also when there are none and you agree. Press Fail and write which lines are noise.
+    verify: [player]
+    notes: Only the player knows which lines matter.
+  - id: mt.s2.3
+    title: Search and filter the history
+    auto: true
+    timeout: 180
+    action:
+      kind: manual
+      text:
+      - Type part of an addon name from the list in the search field.
+      - Press Clear below the search field.
+      - Press All addons and choose one addon.
+    expect: The list shows only lines that match your choice.
+    verify: [assertions]
+    assertions:
+    - { kind: fact, source: facts, addon: MissedThat, key: filter.search, op: eq, value: true, label: The search left other notices out }
+    - { kind: fact, source: facts, addon: MissedThat, key: filter.addon, op: eq, value: true, label: The filter left other addons out }
+  - id: mt.s2.4
+    title: Hide an addon and take it back
+    auto: true
+    timeout: 180
+    action:
+      kind: manual
+      text:
+      - Click any notice in the list.
+      - Press Never under Show this.
+      - Press Undo at the bottom of the window.
+    expect: The notices of that addon disappear and come back.
+    verify: [assertions]
+    assertions:
+    - { kind: fact, source: facts, addon: MissedThat, key: rule.hidden, op: gt, value: 0, label: Notices disappeared }
+    - { kind: fact, source: facts, addon: MissedThat, key: undo, op: gt, value: 0, label: Notices came back }
+- id: s3
+  title: Settings
+  requires: [loaded]
+  steps:
+  - id: mt.s3.1
+    title: Open the settings from the minimap
+    auto: true
+    timeout: 120
+    action: { kind: wait-event, text: Right-click the letter button at the edge of the minimap. }
+    expect: The settings window opens on Home.
+    verify: [assertions]
+    assertions:
+    - { kind: fact, source: facts, addon: MissedThat, key: minimap, op: eq, value: right, label: The minimap button was right-clicked }
+    - { kind: fact, source: facts, addon: MissedThat, key: settings, op: eq, value: home, label: Settings opened on Home }
+  - id: mt.s3.2
+    title: Change the theme
+    action:
+      kind: manual
+      text:
+      - Press Run to open the Appearance page.
+      - Choose another theme.
+      - Choose your favorite theme again.
+      commands: [/missedthat settings appearance]
+    expect: Both windows change color, and the settings look like those of SellThat. Press Pass.
+    verify: [player, assertions]
+    assertions:
+    - { kind: fact, source: facts, addon: MissedThat, key: theme, op: exists, label: A theme was chosen }
+    notes: Only the player can compare the look with the other addons.
+- id: s4
+  title: Fighting and privacy
+  requires: [loaded]
+  steps:
+  - id: mt.s4.1
+    title: Open the history in a fight
+    auto: true
+    timeout: 300
+    action:
+      kind: manual
+      text:
+      - Close both MissedThat windows.
+      - Attack a weak creature.
+      - Click the letter button while you fight.
+    expect: The history opens during the fight.
+    verify: [assertions]
+    assertions:
+    - { kind: fact, source: facts, addon: MissedThat, key: window, op: eq, value: in a fight, label: The window opened in a fight }
+  - id: mt.s4.2
+    title: Whisper yourself
+    auto: true
+    timeout: 180
+    setup: Finish the fight first.
+    action: { kind: wait-event, text: "Whisper your own character these words: missedthat privacy check" }
+    expect: Your own whisper arrives in chat.
+    verify: [assertions]
+    assertions:
+    - { kind: fact, source: facts, addon: MissedThat, key: whisper, op: eq, value: true, label: Your whisper arrived }
+  - id: mt.s4.3
+    title: Check that the whisper was not saved
+    auto: true
+    timeout: 30
+    action: { kind: manual, text: Wait a moment while the history is checked. }
+    expect: The whisper is not in the history.
+    verify: [assertions]
+    call: { addon: MissedThat, entry: whispers }
+    assertions:
+    - { kind: fact, source: facts, addon: MissedThat, key: entry.whispers, op: eq, value: 0, label: The whisper was not saved }
+  - id: mt.s4.4
+    title: Check for errors
+    auto: true
+    timeout: 15
+    action: { kind: manual, text: Wait a few seconds for the last check. }
+    expect: MissedThat raised no Lua error and blocked no action.
+    verify: [assertions]
+    assertions:
+    - { kind: log, source: errors, contains: "[MissedThat]", absent: true, scope: run, label: No Lua error }
+    - { kind: log, source: blocked, contains: "MissedThat", absent: true, scope: run, label: No blocked action }

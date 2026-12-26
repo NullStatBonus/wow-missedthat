@@ -7,7 +7,7 @@ Status: in progress. Step A (issue #7: `Store.lua` and `Main.lua`), Step B (issu
 - **Status**: Step B code (`MissedThat/Sender.lua`, `MissedThat/Capture.lua`, issue #9) is **tested in the simulator** on both clients with the real libraries. Capture and sender names were **seen in the game** on WoW Forever 1.60.1 and Classic Era 1.15.9. Dungeons, long busy chat, whispers staying out, and the filter for the game's own errors are still **not tested in the game**. The earlier prototype (`prototypes/capture-probe`, issue #1, not the Step B code) also ran for about 2 minutes in the open world on WoW Forever 1.60.1 build 71619.
 - **What we know**: In the simulator, sender detection reads the call stack, skips library files (because a shared library lives in the folder of whichever addon loaded it), and returns `unknown` when unsure. In the 2-minute open-world prototype run on WoW Forever 1.60.1 build 71619, 11 of 11 self-test kinds were right and 21 of 23 real addon notices were named from 11 addons. Blizzard's Classic Era interface source uses the same raid-warning, error-frame, and pop-up entry points as MissedThat's hooks (see [Classic Era, from Blizzard's interface source](RESEARCH.md#classic-era-from-blizzards-interface-source)), though that does not replace an in-game check.
 - **Why it still matters**: Shared message areas reach 230 of 268 surveyed addons (issue #3). The Step B addon code itself, Classic Era (11509), dungeons, and longer play with more addons are not yet confirmed in the game.
-- **How to answer**: Run the Step B addon code in the game on WoW Forever (16001) and Classic Era (11509), including dungeons and longer sessions with common addons, and compare detected senders against actual sources.
+- **How to answer**: Run the Step B addon code in the game on WoW Forever (16001) and Classic Era (11509), including dungeons and longer sessions with common addons, and compare detected senders against actual sources (`plans/missedthat.yaml` covers the whispers-not-saved check).
 
 ## What WoW Forever protects and how it behaves through LibSink and pop-ups
 
@@ -26,7 +26,7 @@ Status: in progress. Step A (issue #7: `Store.lua` and `Main.lua`), Step B (issu
 
 - **Status**: Step B capture ran in the game on WoW Forever 1.60.1 and Classic Era 1.15.9, but combat, dungeons, secure panels, taint logging, and the window during a fight are still **not tested in the game**. The earlier prototype (`prototypes/capture-probe`, not the Step B code) had a 2-minute open-world check on WoW Forever 1.60.1 build 71619: 5 hooked functions stayed secure, 0 errors, 0 blocked actions, and the owner used action bars, bags, and the map during a fight with everything opening normally.
 - **Why it still matters**: Hooking shared frames or global functions can taint protected game actions (such as combat or secure frames). A short open-world prototype run does not rule out taint in the Step B code, in dungeons, on Classic Era, or during longer sessions.
-- **How to answer**: Test all Step B hooks in combat, in dungeons, with secure UI panels open, and with taint logging enabled on both clients before any release.
+- **How to answer**: Test all Step B hooks in combat, in dungeons, with secure UI panels open, and with taint logging enabled on both clients before any release (`plans/missedthat.yaml` covers the history window in a fight and no Lua errors).
 
 ## Late-loading libraries in the game
 
@@ -58,13 +58,13 @@ Status: in progress. Step A (issue #7: `Store.lua` and `Main.lua`), Step B (issu
 
 - **Status**: **tested in the simulator** on both clients (Step D, issue #11: `Window.lua`, `Minimap.lua`, and `Settings.lua`, using embedded LibThatThat v1.0.20). The history window opening and keeping its place were **seen in the game** on WoW Forever 1.60.1 and Classic Era 1.15.9. Still **not tested in the game**: the window during a fight, search, filters, rules and undo, the minimap button, the settings window (including themes and the AddOns settings launcher), and what is shown first.
 - **Why it matters**: Using the history window in combat, search, filters, rules and undo, dragging the minimap button, opening and using the separate settings window, changing themes, and marking notices as read on close or logout have not been proven in the game yet.
-- **How to answer**: Use the history window and settings window in the game on WoW Forever (16001) and Classic Era (11509), including during a fight. Test search, filters, rules and undo, the minimap button, opening settings from the gear, minimap right-click, `/missedthat settings <page>`, and the game's AddOns settings, theme switching, and what is shown first, and check that rules, theme, and read state survive `/reload` and logout.
+- **How to answer**: Use the history window and settings window in the game on WoW Forever (16001) and Classic Era (11509), including during a fight. Test search, filters, rules and undo, the minimap button, opening settings from the gear, minimap right-click, `/missedthat settings <page>`, and the game's AddOns settings, theme switching, and what is shown first, and check that rules, theme, and read state survive `/reload` and logout (`plans/missedthat.yaml` covers these checks).
 
 ## What is shown first in the game
 
 - **Status**: **tested in the simulator** (`MissedThat/Interest.lua`); **not tested in the game**.
 - **Why it matters**: The folding rules were tuned on 145 recorded lines from two clients and replayed in the simulator, not yet tried during real play.
-- **How to answer**: Play across several logins on WoW Forever (16001) and Classic Era (11509) and check whether useful lines stay in front while login and routine noise stays folded.
+- **How to answer**: Play across several logins on WoW Forever (16001) and Classic Era (11509) and check whether useful lines stay in front while login and routine noise stays folded (`plans/missedthat.yaml` includes an initial check).
 
 ## Which insights are useful in daily play
 

@@ -20,6 +20,6 @@ jobs:
           ref: 379e1986b7180c0e38269247277e01a18d3b238f # v1.8.1
           path: .checkthat
       - run: .checkthat/tools/ct setup
-      - run: make check test CT=$PWD/.checkthat/tools/ct
+      - run: make check test plan CT=$PWD/.checkthat/tools/ct
         env:
           GH_TOKEN: ${{ github.token }} # gh downloads the public test libraries
