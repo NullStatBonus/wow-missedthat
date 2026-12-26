@@ -5,6 +5,7 @@ ct.test("screens", {}, function(ctx)
     local S, W = ns.Store, ns.Window
     local clock = 1000000000
     S.now = function() return clock end
+    ns.Interest.login = nil
     S.Load(); S.Clear()
     local function add(ago, addon, method, title, detail, more)
         clock = 1000000000 - ago * 60
@@ -26,7 +27,11 @@ ct.test("screens", {}, function(ctx)
     add(6, "DBM", "raid", "Molten Blast soon", nil, { category = "combat" })
     add(2, "KeepThat", "chat", "Diese sehr lange Überschrift passt nicht in eine einzige Zeile des Fensters und wird gekürzt", ("Der vollständige Text steht in den Einzelheiten. "):rep(4))
     clock = 1000000000
+    ns.Interest.login = true
+    for _, l in ipairs({ "Profile in use: Default.", "414 guides are loaded.", "Type /guide for help." }) do add(0, "RestedXP Guides", "chat", l) end
+    ns.Interest.login = nil
     W.Show(); ctx.advance(0.3); ctx.capture("list")
+    W.open.login = true; W.Refresh(); ctx.advance(0.3); ctx.capture("fold"); W.open.login = nil; W.Refresh(); ctx.advance(0.3)
     local p = W.Parts()
     local function open(title)
         for _, b in ipairs(p.list.buttons) do
@@ -44,5 +49,8 @@ ct.test("screens", {}, function(ctx)
     W.view.frame:SetSize(360, 460); ctx.advance(0.3); ctx.capture("narrow")
     open("Rare seen"); ctx.capture("narrow-details")
     W.view.frame:SetSize(800, 620)
-    W.Show("settings"); ctx.advance(0.3); ctx.capture("settings")
+    for i = 1, 3 do add(0, "RestedXP Guides", "chat", "RestedXP Guides: Targeting macro updated with: " .. ({ "Dink", "Khara", "Harick" })[i]) end
+    W.hidden = nil; W.Refresh(); ctx.advance(0.3); W.Parts().list.buttons[1]:Click(); ctx.advance(0.3); ctx.capture("stack"); W.Parts().list.buttons[1]:Click(); ctx.advance(0.3)
+    W.view.Close()
+    for _, page in ipairs({ "home", "sources", "appearance", "advanced", "about" }) do ns.Settings.Open(page); ctx.advance(0.3); ctx.capture("settings-" .. page) end
 end)

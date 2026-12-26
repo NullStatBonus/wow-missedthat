@@ -3,6 +3,7 @@ local ct = ...
 local function start(ctx)
     local ns, clock = ctx.ns, { at = 1000000000 }
     ns.Store.now = function() return clock.at end
+    ns.Interest.login = nil -- the time after a login is over
     ns.Store.Load(); ns.Store.Clear()
     return ns.Store, ns.Window, clock
 end
@@ -43,7 +44,7 @@ ct.test("window: new notices come first, and closing marks them as read", strict
     W.Show(); ctx.eq(shown(ctx), "old", "all new, so no line"); W.view.Close()
     S.Add(note("DBM", "new"))
     W.Show(); ctx.eq(shown(ctx), "new / You last looked here / old", "with a line")
-    ctx.ok(W.Parts().text.sum:GetText():find("1 new notice from 1 addon", 1, true), W.Parts().text.sum:GetText())
+    ctx.ok(W.Parts().text.sum:GetText():find("1 new notice from 1 addon.", 1, true), W.Parts().text.sum:GetText())
     W.view.Close(); W.Show()
     ctx.eq(shown(ctx), "Nothing new since you last looked / new / old", "after closing")
 end)
@@ -52,6 +53,46 @@ ct.test("window: a notice that arrives while it is open appears", strict, functi
     local S, W = start(ctx)
     W.Show(); ctx.ok(W.Parts().text.none:IsShown(), "empty message")
     S.Add(note("DBM", "now")); ctx.eq(shown(ctx), "now", "shown"); ctx.ok(not W.Parts().text.none:IsShown(), "no empty message")
+end)
+
+ct.test("window: folded lines are one click away, and search finds them", strict, function(ctx)
+    local S, W = start(ctx)
+    ctx.ns.Interest.login = true; S.Add(note("Guide", "loaded")); S.Add(note("Bags", "ready")); ctx.ns.Interest.login = nil
+    S.Add(note("Water", "low"))
+    W.Show(); ctx.eq(shown(ctx), "low / At login (2)", "folded")
+    click(ctx, "At login"); ctx.eq(shown(ctx), "low / At login (2) / ready / loaded", "open")
+    click(ctx, "loaded"); ctx.ok(W.Parts().text.from:GetText():find("folded", 1, true), "says why")
+    W.Parts().rule.hide.buttons[2]:Click(); ctx.eq(shown(ctx), "low / loaded / At login (1) / ready", "always show")
+    W.Parts().foot.undo.buttons[1]:Click(); ctx.eq(shown(ctx), "low / At login (2) / ready / loaded", "undo")
+    click(ctx, "At login"); W.filter.search = "ready"; W.Refresh(); ctx.eq(shown(ctx), "ready", "search")
+    W.Parts().tools.by.buttons[2]:Click(); ctx.eq(shown(ctx), "Bags (1) / ready", "search counts as the badge does")
+    S.Clear(); S.Add(note("Bags", "Got |Hitem:1::|h[A]|h")); S.Add(note("Bags", "Got |Hitem:2::|h[B]|h")); W.filter.search = "got"; W.Refresh(); shown(ctx)
+    ctx.eq(S.Summary().new, 0, "a receipt"); ctx.eq(W.Parts().list.buttons[1].boundRow.text, "Bags (2)", "no marks for it")
+    S.Clear(); S.Add(note("Guide", "Step 1")); S.Add(note("Guide", "Step 2")); W.filter.search = "step"; W.Refresh(); shown(ctx)
+    ctx.eq(W.Parts().list.buttons[1].boundRow.text, "Guide (2, 1 new)", "one mark, as the badge counts")
+end)
+
+ct.test("window: a row that stands for several opens, and each has its own details", strict, function(ctx)
+    local S, W = start(ctx)
+    for i = 1, 3 do S.Add(note("Guide", "Step " .. i, { detail = "detail " .. i })) end
+    W.Show(); ctx.eq(shown(ctx), "Step 3", "one row"); click(ctx, "Step 3"); ctx.eq(shown(ctx), "Step 3 / Step 2 / Step 1", "open")
+    click(ctx, "Step 1"); ctx.eq(W.Parts().text.detail:GetText(), "detail 1", "own details")
+    local id = W.selected
+    S.Add(note("Guide", "Step 4")); ctx.eq(shown(ctx), "Step 4 / Step 3 / Step 2 / Step 1", "a newer one leads"); ctx.eq(W.selected, id, "the same row is selected")
+    click(ctx, "Step 4"); click(ctx, "Step 4"); ctx.eq(shown(ctx), "Step 4", "closed")
+    W.Parts().tools.by.buttons[2]:Click(); ctx.eq(shown(ctx), "Guide (1, 1 new) / Step 4", "by addon counts the same")
+end)
+
+ct.test("window: a title does not repeat its sender", strict, function(ctx)
+    local S, W = start(ctx)
+    local function says(addon, title)
+        S.Clear(); S.Add(note(addon, title)); W.Show(); shown(ctx)
+        return W.Parts().list.buttons[1].missedThat.title:GetText()
+    end
+    ctx.eq(says("SellThat", "[SellThat] Check 1 sale."), "Check 1 sale.", "brackets")
+    ctx.eq(says("ZygorGuidesViewerClassic", "|cffff0000Zygor Guides Viewer|r: Ready"), "Ready", "a longer folder name")
+    ctx.eq(says("DBM", "Pull: 5"), "Pull: 5", "another word"); ctx.eq(says(nil, "DBM: 5"), "DBM: 5", "sender unknown")
+    click(ctx, "DBM"); ctx.eq(W.Parts().text.title:GetText(), "DBM: 5", "details")
 end)
 
 ct.test("window: by addon, and closing a group", strict, function(ctx)
@@ -89,10 +130,10 @@ ct.test("window: hide an addon from a notice, and undo", strict, function(ctx)
     click(ctx, "one")
     local p = W.Parts()
     ctx.ok(p.drawer.frame:IsShown(), "details")
-    p.rule.hide.buttons[2]:Click(); ctx.eq(tostring(ctx.ns.Minimap.button.count:GetText()), "1", "the button counts one less")
+    p.rule.hide.buttons[3]:Click(); ctx.eq(tostring(ctx.ns.Minimap.button.count:GetText()), "1", "the button counts one less")
     ctx.eq(shown(ctx), "two", "hidden")
     p.foot.undo.buttons[1]:Click(); ctx.eq(shown(ctx), "two / one", "undone")
-    p.rule.hide.buttons[2]:Click(); p.rule.hide.buttons[1]:Click()
+    p.rule.hide.buttons[3]:Click(); p.rule.hide.buttons[1]:Click()
     ctx.eq(shown(ctx), "two / one", "shown again, and command replies are still hidden")
     ctx.eq(next(MissedThatDB.rules.addon), nil, "no rule is left")
 end)
@@ -103,7 +144,7 @@ ct.test("window: show one command reply, and rules for lines like it", strict, f
     W.Show(); shown(ctx)
     local p = W.Parts()
     p.foot.hidden.buttons[1]:Click(); ctx.eq(shown(ctx), "pull / version / help 1", "all")
-    click(ctx, "help 1"); p.rule.scope.buttons[2]:Click(); p.rule.hide.buttons[1]:Click()
+    click(ctx, "help 1"); p.rule.scope.buttons[2]:Click(); p.rule.hide.buttons[2]:Click()
     p.drawer.Close(); ctx.ok(p.foot.undo.frame:IsShown(), "undo")
     click(ctx, "pull"); ctx.ok(p.foot.undo.frame:IsShown(), "undo stays while looking around"); p.drawer.Close()
     p.foot.hidden.buttons[1]:Click(); ctx.eq(shown(ctx), "pull / help 1", "only lines like it")
@@ -129,19 +170,7 @@ ct.test("window: an unknown sender gets rules for lines like it only", strict, f
     W.Show(); shown(ctx); click(ctx, "arrows")
     local p = W.Parts()
     ctx.ok(not p.rule.scope.frame:IsShown(), "no choice of scope")
-    p.rule.hide.buttons[2]:Click(); ctx.eq(shown(ctx), "other", "only that kind")
-end)
-
-ct.test("window: settings turn a source off, and delete the history after a question", strict, function(ctx)
-    local S, W = start(ctx)
-    S.Add(note("DBM", "one"))
-    W.Show("settings"); ctx.advance(0.1)
-    local p = W.Parts()
-    p.form.rows[2].control:Click(); ctx.eq(S.off.chat, true, "chat is off")
-    p.form.rows[2].control:Click(); ctx.eq(S.off.chat, nil, "and on")
-    p.form.rows[#p.form.rows].buttons[1]:Click(); ctx.advance(0.1)
-    ctx.eq(#(S.View()), 1, "still there"); W.Parts().ask.confirm:Click(); ctx.advance(0.1)
-    ctx.eq(#(S.View()), 0, "deleted"); ctx.eq(W.page, "list", "back at the list")
+    p.rule.hide.buttons[3]:Click(); ctx.eq(shown(ctx), "other", "only that kind")
 end)
 
 ct.test("window: its place is kept, and logging out counts as closing", strict, function(ctx)
@@ -160,9 +189,9 @@ ct.test("minimap: the number of new notices, clicks, and turning it off", strict
     ctx.eq(tostring(M.button.count:GetText()), "2", "count")
     M.button:Click("LeftButton"); ctx.ok(W.IsShown(), "opens"); M.button:Click("LeftButton"); ctx.ok(not W.IsShown(), "closes")
     ctx.eq(M.button.count:GetText() or "", "", "read")
-    M.button:Click("RightButton"); ctx.eq(W.page, "settings", "settings")
+    M.button:Click("RightButton"); ctx.eq(ctx.ns.Settings.window.id, "home", "settings")
     S.account.noMinimap = true; M.Refresh(); ctx.ok(not M.button:IsShown(), "off")
-    SlashCmdList.MISSEDTHAT(""); ctx.ok(not W.IsShown(), "the command works too")
+    SlashCmdList.MISSEDTHAT(""); ctx.ok(W.IsShown(), "the command works too")
 end)
 
 ct.test("window: a rule menu does not outlive its notice", strict, function(ctx)
@@ -188,7 +217,7 @@ end)
 
 ct.test("window: the list stays in place when notices arrive", strict, function(ctx)
     local S, W = start(ctx)
-    for i = 1, 60 do S.Add(note("DBM", "line " .. string.char(64 + i % 26) .. i)) end
+    for i = 1, 60 do S.Add(note("DBM", "line " .. string.char(65 + i % 26, 65 + math.floor(i / 26)))) end
     W.Show(); shown(ctx)
     local list = W.Parts().list
     list.scroll:SetVerticalScroll(920)
@@ -224,7 +253,7 @@ ct.test("window: a full history opens, and every size and page draws", strict, f
     for i = 1, 5000 do S.Add(note("Addon" .. i % 40, "line " .. i, { detail = ("word "):rep(i % 60), type = i % 9 == 0 and "reply" or nil })) end
     W.Show(); click(ctx, "line 4999")
     for _, size in ipairs({ { 340, 340 }, { 500, 400 }, { 1200, 800 } }) do
-        for _, page in ipairs({ "settings", "list" }) do W.view.frame:SetSize(unpack(size)); W.Show(page); ctx.advance(0.1) end
+        W.view.frame:SetSize(unpack(size)); W.Show(); ctx.advance(0.1)
         local p = W.Parts()
         p.tools.by.buttons[2]:Click(); p.tools.by.buttons[1]:Click()
         ctx.ok(p.list.frame:GetHeight() >= 160, "room for the list at " .. size[1])
@@ -239,7 +268,7 @@ ct.test("window: hidden notices can be hidden again after the last one gets a ru
     W.Show(); shown(ctx)
     local p = W.Parts()
     ctx.ok(p.foot.hidden.frame:IsShown(), "offered"); p.foot.hidden.buttons[1]:Click(); shown(ctx)
-    click(ctx, "help"); p.rule.scope.buttons[2]:Click(); p.rule.hide.buttons[1]:Click(); shown(ctx)
+    click(ctx, "help"); p.rule.scope.buttons[2]:Click(); p.rule.hide.buttons[2]:Click(); shown(ctx)
     ctx.ok(p.foot.hidden.frame:IsShown(), "still offered"); p.foot.hidden.buttons[1]:Click()
     S.Add(note("DBM", "version", { type = "reply" })); ctx.eq(shown(ctx), "help", "other replies are hidden")
 end)

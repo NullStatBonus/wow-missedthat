@@ -11,12 +11,15 @@ Libs/LibThatThat-1.0/LibThatThat-1.0.lua
 Libs/LibThatThat-1.0/Versions.lua
 Locales.lua
 Store.lua
+Interest.lua
 Sender.lua
 Capture.lua
 Sources/Areas.lua
 Sources/AceConsole.lua
 Sources/LibSink.lua
 Sources/LibToast.lua
+Sources/LibThatThat.lua
 Window.lua
+Settings.lua
 Minimap.lua
 Main.lua
