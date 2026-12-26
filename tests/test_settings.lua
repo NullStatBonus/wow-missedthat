@@ -14,6 +14,7 @@ end)
 
 ct.test("settings: switches change what is recorded and shown", strict, function(ctx)
     local S, O = ctx.ns.Store, ctx.ns.Settings
+    LibStub("LibThatThat-1.0").ObserveNotices = nil -- an older library
     O.Open("sources"); ctx.advance(0.1)
     row(ctx, 2).control:Click(); ctx.eq(S.off.chat, true, "chat is off")
     row(ctx, 2).control:Click(); ctx.eq(S.off.chat, nil, "and on")

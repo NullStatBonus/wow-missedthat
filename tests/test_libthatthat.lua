@@ -1,8 +1,17 @@
 local ct = ...
 
+-- The embedded library already has shared notices. These tests use a stand-in, so they start the listener afresh.
+local function fresh(ctx)
+    LibStub("LibThatThat-1.0").ObserveNotices = nil
+    local sources = ctx.ns.Capture.sources
+    for i = #sources, 1, -1 do if sources[i].id == "libthatthat" then table.remove(sources, i) end end
+    assert(loadfile(package.path:match("^(.-)/%?%.lua") .. "/../MissedThat/Sources/LibThatThat.lua"))("MissedThat", ctx.ns)
+end
+
 -- A bus as the design describes it: stored events come during the call, later ones when they happen.
 local function start(ctx, stored)
     local ns, bus, clock = ctx.ns, { ids = {} }, { at = 1000000000 }
+    fresh(ctx)
     ns.Store.now = function() return clock.at end
     ns.Interest.login = nil
     ns.Store.Load(); ns.Store.Clear()
@@ -23,7 +32,7 @@ end
 local function all(S) return (S.View({ hidden = true })) end
 
 ct.test("libthatthat: nothing happens without shared notices, and one listener with them", function(ctx)
-    ctx.ns.Capture.Scan(); ctx.eq(ctx.ns.Capture.errors, 0, "no bus")
+    fresh(ctx); ctx.ns.Capture.Scan(); ctx.eq(ctx.ns.Capture.errors, 0, "no bus")
     local S, bus = start(ctx); ctx.ns.Capture.Scan()
     ctx.eq(#bus.ids, 1, "once"); ctx.eq(bus.ids[1], "MissedThat", "name")
 end)
