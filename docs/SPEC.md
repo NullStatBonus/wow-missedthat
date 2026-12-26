@@ -1,15 +1,15 @@
 # MissedThat specification
 
-Status: planning only. No addon code exists yet. Sections below mark each item as **decided**, **proposed**, or **not tested**.
+Status: planning only. No addon code exists yet; only prototypes exist. Statements below are marked **decided**, **proposed**, **tested in the simulator**, or **not tested in the game**.
 
 ## Goals
 
-MissedThat is a planned World of Warcraft addon for WoW Forever and Classic Era.
+MissedThat is a planned World of Warcraft addon for WoW Forever (interface 16001) and Classic Era (interface 11509) (**decided**).
 
-- Promise: see what you missed, and what to do about it, with less guesswork.
-- Keep a searchable history of notices from many addons and from the game, with useful summaries.
-- Stay optional. LibThatThat (LTT, [github.com/NullStatBonus/wow-libthatthat](https://github.com/NullStatBonus/wow-libthatthat)) shows notices. Issue [#110](https://github.com/NullStatBonus/wow-libthatthat/issues/110) there defines the shared notice format, the stack, and a history listener. MissedThat depends on #110 for LTT notices only.
-- License: MIT.
+- Promise: see what you missed, and what to do about it, with less guesswork (**decided**).
+- Keep a searchable history of notices from many addons, with useful summaries (**decided**).
+- Stay optional. LibThatThat (LTT, [github.com/NullStatBonus/wow-libthatthat](https://github.com/NullStatBonus/wow-libthatthat)) shows notices. Issue [#110](https://github.com/NullStatBonus/wow-libthatthat/issues/110) there defines the shared-notice bus and a history listener. The bus is not in a LibThatThat release yet. MissedThat depends on #110 for LTT notices only (**decided**).
+- License: MIT (**decided**).
 
 ## Not in scope (decided)
 
@@ -20,32 +20,80 @@ MissedThat is a planned World of Warcraft addon for WoW Forever and Classic Era.
 - LibNotify-1.0, unless an addon in use needs it.
 - A second sales ledger. SellThat already tracks sales from seller mail.
 
-## Decided behavior
+## Later, not version 1 (decided, 2026-12-26)
 
-- Target clients: WoW Forever (interface 16001) and Classic Era (interface 11509).
-- Broad passive support through common libraries and shared game message areas comes before support for single addons.
-- Passive sources write to history only, so no notice shows twice.
-- The player can promote a sender to toasts, set its urgency, group it, or mute it. These rules are how a player normalizes messages.
-- Skip values the game marks as protected ("secret values"). Never compare, search, or save them.
-- Each capture source fails alone and can be turned off alone.
-- Starting game events: mail, auctions, loot, skill gains, and deaths. Whispers are off by default for privacy.
-- First insights: catch-up since the player last looked, repeats grouped, and items that still need action (such as unopened mail).
-- Boss alerts from DBM and BigWigs stay where they are.
+- DBM and BigWigs details.
+- Addons' own toasts.
+- Game events.
+- Showing toasts.
+- SellThat summary.
+- Daily counts.
+- Guessing themes from words.
+- Sound and taskbar flash.
 
-## Capture sources (decided order)
+## Decided behavior (2026-12-26)
 
-1. LTT through `wow-libthatthat` issue #110.
-2. LibToast-1.0 and LibSink-2.0: record without changing what they show, and register MissedThat as a LibSink output that a player can choose.
-3. AceConsole-3.0 chat messages.
-4. Chat frame messages, raid warnings, error text, and pop-up questions. Find the sender when possible; otherwise mark it unknown.
+- Target clients: WoW Forever (interface 16001) and Classic Era (interface 11509) (**decided**).
+- Broad passive support through common libraries and shared game message areas comes before support for single addons (**decided**).
+- Passive sources write to history only, so no notice shows twice (**decided**).
+- Each capture source fails alone and can be turned off alone (**decided**).
+- Types (**decided**; the list can still change): `event`, `question`, `error`, `addon status`, `update available`, `command reply`.
+- Themes (**decided**): `loot`, `sales and money`, `quests`, `rares and world events`, `combat`, `group`, `skills and reputation`, `supplies and cooldowns`. Only player rules or the source set a theme. Words are not used to guess it.
+- Urgency (**decided**): use the source's own level when it gives one, otherwise a starting level from the capture method. Player rules can change it.
+- Command replies are saved but hidden by default (**decided**).
+- Muted addons are saved but hidden (**decided**).
+- Never saved (**decided**):
+  - Player chat and whispers.
+  - Values the game marks as protected ("secret values"). MissedThat never compares, searches, or saves them.
+  - Lines with a chat type id.
+  - Addon lines in the same frame as player chat.
+  - The game's own errors and pop-ups.
+  - The combat log window.
+  - LibDataBroker status text.
 
-LibNotify-1.0 is added only when an addon in use needs it. LibDataBroker is left out because it carries status, not notices.
+## Capture sources in version 1 (decided, 2026-12-26)
 
-Each source fails alone and can be turned off alone.
+Version 1 records these sources:
 
-## Entry format (proposed, not tested)
+1. Addon chat lines.
+2. Pop-up questions.
+3. AceConsole messages.
+4. Addon error text.
+5. Raid warnings (higher starting urgency).
+6. LibSink (record without changing what it shows, and register MissedThat as an output a player can choose).
+7. LibThatThat shared notices (moved into version 1 on 2026-12-26; see below).
+8. LibToast (last in priority; record without changing what it shows).
 
-Each stored entry has these fields. Fields a source does not provide stay empty.
+LibNotify-1.0 is added only when an addon in use needs it (**decided**). LibDataBroker status text is never saved (**decided**).
+
+Each source fails alone and can be turned off alone (**decided**).
+
+Capture probing, sender detection by call stack (skipping library files), and rescanning when late libraries load have been **tested in the simulator** (`prototypes/capture-probe`, issue #1), **not tested in the game**.
+
+### LibThatThat shared notices (decided for version 1, 2026-12-26; bus unreleased)
+
+Record notices sent through the LibThatThat shared bus (`NullStatBonus/wow-libthatthat#110`). The owner moved this into the first version on 2026-12-26 so MissedThat is ready to integrate when the bus ships (**decided**).
+
+The bus is not in a LibThatThat release yet. Until it ships, this can only be tested against a development copy (**not tested in the game**).
+
+Scope (**decided**):
+
+- Register one history listener. Do nothing when the loaded LibThatThat has no bus.
+- Take the addon, title, detail, image, type, urgency, and repeat count from the record. No sender detection is needed.
+- Keep one entry per notice ID in a session. Later events update that entry.
+- Keep what happened on screen: `shown`, `waited`, `skipped`, `muted`, `cancelled`, or `expired`.
+- Do not record the same notice twice after a reload or when an event is replayed.
+- The source can be turned off alone, like every other source.
+
+Open (**proposed / unresolved**):
+
+- The LTT record has no category or theme field. Each addon chooses its own `type` names, so they do not match the MissedThat types.
+
+## Entry format and rules (proposed, not tested in the game)
+
+**Proposed**: store the addon, type, urgency, and any theme the source gives. Apply player rules when shown, so a rule change also covers older notices.
+
+Each stored entry has these fields (**proposed**, **not tested in the game**). Fields a source does not provide stay empty.
 
 | Field | Values or notes |
 | --- | --- |
@@ -53,72 +101,78 @@ Each stored entry has these fields. Fields a source does not provide stay empty.
 | `time` | Timestamp |
 | `character key` | Character identifier |
 | `source id` | Stable source identifier when known |
-| `source name` | Display name of the source |
-| `capture method` | `ltt`, `libtoast`, `libsink`, `aceconsole`, `chat`, `raid`, `error`, `popup`, `game` |
+| `source name` | Display name of the addon or source |
+| `capture method` | `chat`, `popup`, `aceconsole`, `error`, `raid`, `libsink`, `ltt`, `libtoast` |
 | `sender confidence` | `known`, `likely`, `unknown` |
-| `type` | Notice category |
+| `type` | `event`, `question`, `error`, `addon status`, `update available`, `command reply` (**decided**, list can still change) |
+| `theme` | `loot`, `sales and money`, `quests`, `rares and world events`, `combat`, `group`, `skills and reputation`, `supplies and cooldowns`, or empty (**decided**, set only by source or player rule) |
 | `title` | Short heading |
 | `detail` | Body text |
 | `image` | Icon or texture reference |
-| `urgency` | `very low`, `low`, `normal`, `high`, `emergency` |
-| `result` | `shown`, `waited`, `skipped`, `muted`, `recorded` |
+| `urgency` | Source level when given, otherwise starting level from capture method; rules can change it (**decided**) |
+| `result` | `shown`, `waited`, `skipped`, `muted`, `cancelled`, `expired`, `recorded` |
 | `repeat count` | Number of grouped repeats |
 | `read state` | Read or unread |
 | `needs action` | Flag for items that still need player action |
 
-## Rules and first screens (proposed, not tested)
+## History window (proposed, not tested in the game)
 
-Passive sources go to history only (decided). Rules let the player normalize messages across sources (decided).
+The history window mockup (issue #5, `prototypes/history-window`) waits for owner approval (**proposed**, **not tested in the game**).
 
-The first UI will be built with LTT and will include:
+Passive sources go to history only (**decided**). Command replies are saved but hidden by default, and muted addons are saved but hidden (**decided**). Player rules let the player set urgency, set a theme, group, or mute an addon (**decided**); applying those rules when shown so rule changes also cover older notices is **proposed**.
+
+The first window will be built with LTT and is **proposed** to include:
 
 - An unread count.
 - A history list sorted by time or by addon.
 - Search.
-- Filters.
-- A rule editor opened from any entry with actions such as "always mute", "show as toast", "set urgency", and "group".
+- Filters (including toggles for hidden command replies and muted addons).
+- A rule editor opened from any entry with actions such as mute, set urgency, set theme, and group.
 
-## History (decided shape, limits not tested)
+## History limits (decided, 2026-12-26)
 
-- MissedThat keeps full entries for 7 days per character with a size cap.
-- MissedThat keeps small daily counts for 90 days. Weekly habits and sales trends need more than one week.
-- Both the 90-day window and the size cap value need measurement (not tested).
+- MissedThat keeps up to **5,000 notices per character** for **7 days** (**decided**).
+- Daily counts are **later, not version 1** (**decided**).
+- Prototype load test on Lua 5.1, without the game's own `debugstack` call (**tested in the simulator**, **not tested in the game**): an entry uses about 450 bytes of memory and 160 bytes saved; 5,000 entries use about 0.8 MB saved, load in 13 ms, and search in 9 ms.
 
-## Insights (decided first set)
+## Insights (proposed, not tested in the game)
 
-- Catch-up since the player last looked.
-- Repeats grouped.
-- Items that still need action, such as unopened mail.
+- Catch-up since the player last looked (**proposed**, **not tested in the game**).
+- Repeats grouped (**proposed**, **not tested in the game**).
+- Items that still need action (**proposed**, **not tested in the game**).
 
-## SellThat integration (decided boundary)
+Daily counts and SellThat summaries are **later, not version 1** (**decided**).
 
-SellThat already tracks sales from seller mail. SellThat should send MissedThat a short result such as "3 sold, 2 expired". MissedThat keeps no second ledger.
+## SellThat integration (decided boundary; later, not version 1)
+
+SellThat already tracks sales from seller mail. In a later version, SellThat should send MissedThat a short result such as "3 sold, 2 expired". MissedThat keeps no second ledger (**decided**).
 
 ## Privacy (decided)
 
-- Nothing leaves the player's computer.
-- Whispers are off by default.
-- Skip protected values ("secret values"). MissedThat never compares, searches, or saves them.
+- Nothing leaves the player's computer (**decided**).
+- Never saved: player chat and whispers, protected values ("secret values"), lines with a chat type id, addon lines in the same frame as player chat, the game's own errors and pop-ups, the combat log window, and LibDataBroker status text (**decided**).
+- Protected values are never compared, searched, or saved (**decided**).
+- Known privacy gap: an addon that repeats a whisper later in its own words cannot be recognized.
 
 ## Build steps (proposed)
 
-Each step should be usable on its own:
+Each step should be usable on its own (**proposed**):
 
-- **Step A**: Store, entry format, rules, expiry, and size cap, with offline tests.
-- **Step B**: LibToast-1.0, LibSink-2.0, and AceConsole-3.0 capture.
-- **Step C**: Shared message areas with sender detection.
-- **Step D**: History screen, search, and rules.
-- **Step E**: Game events and catch-up summary.
-- **Step F**: LTT history listener after `wow-libthatthat` issue #110 ships. Before a release, LTT tests its shared notices through its `!LTTLatest` test addon. MissedThat can build and test its listener against that same build.
-- **Step G**: SellThat summary and daily counts.
+- **Step A**: Store, entry format, rules, 7-day expiry, and 5,000-entry cap, with offline simulator tests.
+- **Step B**: Shared message areas with sender detection, AceConsole, LibSink, and LibToast (last in priority).
+- **Step C**: LibThatThat shared-notice listener (`wow-libthatthat#110`), ready to integrate when the bus ships (tested against a development copy until released).
+- **Step D**: History window, search, filters, and rule editor (after owner approval of the issue #5 mockup).
+- **Later versions** (**decided** not version 1): game events, showing toasts, DBM and BigWigs details, addons' own toasts, SellThat summary, daily counts, sound and taskbar flash.
 
-## Acceptance criteria (proposed, not tested)
+## Acceptance criteria (proposed, not tested in the game)
 
 - No notice shows twice.
 - No error in MissedThat reaches the source addon.
-- Protected values are never stored.
-- Both clients (WoW Forever 16001 and Classic Era 11509) pass offline tests, then an in-game check.
-- Busy chat has a measured cost.
+- Protected values and all excluded sources are never stored.
+- Both clients (WoW Forever 16001 and Classic Era 11509) pass simulator tests, then an in-game check.
+- Busy chat, combat, and instances have a measured cost in the game.
+- Hooks cause no taint in the game.
 - History survives `/reload` and login.
-- Expiry and size cap work.
+- 7-day expiry and the 5,000-entry cap work.
+- The LTT listener does nothing when no bus is loaded and does not record the same notice twice after a reload or replay.
 - Nothing leaves the player's computer.
