@@ -20,5 +20,6 @@ Sources/LibSink.lua
 Sources/LibToast.lua
 Sources/LibThatThat.lua
 Window.lua
+Settings.lua
 Minimap.lua
 Main.lua

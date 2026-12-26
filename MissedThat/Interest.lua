@@ -94,7 +94,7 @@ function I.Fold(rows)
     for _, r in ipairs(rows) do
         local e = r.entry
         local place, key = r.hidden and "focus" or I.Place(e), nil
-        if r.hidden or r.nth or S.account.noFold then key = nil
+        if r.hidden or r.nth or S.account.noFold or S.Rule(e, "group") == false then key = nil
         elseif place == "activity" then key = sender(e) and "activity\n" .. sender(e)
         else key = (place ~= "login" and e.session or 0) .. "\n" .. S.Urgency(e) .. "\n" .. S.Like(e) end
         key = key and place .. tostring(r.new) .. key

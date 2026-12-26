@@ -294,7 +294,7 @@ function Store.View(filter)
         local hide = Store.Hidden(e)
         if hide then hidden = hidden + 1 end
         if (filter.hidden or not hide) and matches(e, filter, words) then
-            if Store.Rule(e, "group") == false then
+            if Store.Rule(e, "group") == false and not e.id then
                 local times = e.times or { e.at }
                 apart = apart or #times > 1
                 for n = #times, 1, -1 do

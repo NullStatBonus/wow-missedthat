@@ -51,5 +51,6 @@ ct.test("screens", {}, function(ctx)
     W.view.frame:SetSize(800, 620)
     for i = 1, 3 do add(0, "RestedXP Guides", "chat", "RestedXP Guides: Targeting macro updated with: " .. ({ "Dink", "Khara", "Harick" })[i]) end
     W.hidden = nil; W.Refresh(); ctx.advance(0.3); W.Parts().list.buttons[1]:Click(); ctx.advance(0.3); ctx.capture("stack"); W.Parts().list.buttons[1]:Click(); ctx.advance(0.3)
-    W.Show("settings"); ctx.advance(0.3); ctx.capture("settings")
+    W.view.Close()
+    for _, page in ipairs({ "home", "sources", "appearance", "advanced", "about" }) do ns.Settings.Open(page); ctx.advance(0.3); ctx.capture("settings-" .. page) end
 end)
