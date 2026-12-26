@@ -1,0 +1,10 @@
+## Interface: 16001
+## Title: ProbeHostLate
+## Notes: MissedThat prototype. Not for release.
+## Version: 0.0.1
+## LoadOnDemand: 1
+Libs\LibStub.lua
+Libs\AceConsole-3.0.lua
+Libs\LibSink-2.0.lua
+Libs\LibToast-1.0.lua
+Host.lua

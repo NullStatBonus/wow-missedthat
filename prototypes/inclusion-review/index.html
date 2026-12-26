@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MissedThat: what gets left out</title>
+<meta name="claude:search" content="A review list of what the MissedThat addon records, hides, leaves for later or never saves. Each row gives an example, the reason and what would be missed. The reader marks each row Agree or Change, adds a note and copies the answers. Also called an inclusion review or scope checklist.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700&family=Red+Hat+Text:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#070f26);--ink:light-dark(#10182b,#e9edf8);--dim:light-dark(#53607a,#a9b4d0);--line:light-dark(#d5dbe8,#26345c);--head:#0b1f4b;--hot:light-dark(#c00a4f,#ff6fa8);--fill:light-dark(#f2f5fb,#101c40)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.15;margin:0}
+.band{padding:28px max(5vw,16px)}.in{max-width:1080px;margin:auto}
+header{background:var(--head);color:#fff}h1{font-size:clamp(30px,5vw,44px)}header p{max-width:64ch;margin:12px 0 0;color:#d6def2}
+nav{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line);padding:10px max(5vw,16px)}
+nav .in{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:600 15px "Red Hat Text",system-ui,sans-serif;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:#2450b8;color:#fff;border-color:#2450b8}
+button.no[aria-pressed=true]{background:#c00a4f;border-color:#c00a4f}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+#copy{margin-left:auto}
+h2{font-size:26px;margin:34px 0 4px}h2+p{margin:0 0 10px;color:var(--dim);max-width:70ch}
+article{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:8px 28px;padding:18px 0;border-top:1px solid var(--line)}
+h3{font-size:19px}article p{margin:6px 0 0;max-width:68ch}.eg,.by{color:var(--dim)}.by{font-size:14px}
+.pick{display:flex;gap:8px;flex-wrap:wrap;align-content:start}.pick button{flex:1}
+input{width:100%;min-height:44px;font:16px "Red Hat Text",system-ui,sans-serif;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--fill);color:var(--ink)}
+.fate{font-weight:600;color:var(--hot)}
+#out{width:100%;min-height:180px;margin-top:12px;font:15px/1.5 ui-monospace,monospace;background:var(--fill);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:12px}
+@media(max-width:700px){nav{position:static}article{grid-template-columns:minmax(0,1fr)}#copy{margin-left:0}}
+</style></head><body>
+<header class="band"><div class="in"><h1>What MissedThat leaves out</h1>
+<p>Six choices need your answer. The rest are here so you can overrule them. Mark a row, add a note if you like, then copy your answers and paste them into our chat.</p></div></header>
+<nav aria-label="Filter"><div class="in" id="nav"></div></nav>
+<main class="band"><div class="in"><div id="list"></div>
+<h2>Where the numbers come from</h2><p>Text searches of the source code of 268 addons that support Classic Era or Forever, on 26 December 2026. Of CurseForge’s top 200, that covers 127 for Classic Era and 124 for Forever. Most of the rest are content packs or have no public source I could find. A count means the addon has such a call, not how often you would see it.</p>
+<label for="out" id="outl" hidden>Your answers</label><textarea id="out" hidden readonly></textarea></div></main>
+<script src="items.js"></script><script src="review.js"></script></body></html>

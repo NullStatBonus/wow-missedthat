@@ -6,7 +6,7 @@ Promise: see what you missed, and what to do about it, with less guesswork.
 
 ## Status
 
-Planning only. No addon code exists yet. Nothing in this repository has been built or tested in game.
+In progress. Step A (issue #7, `MissedThat/Store.lua` and `MissedThat/Main.lua`) exists and is tested on both simulated clients, not tested in the game.
 
 ## What it will do
 

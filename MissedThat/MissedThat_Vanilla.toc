@@ -1,0 +1,9 @@
+## Interface: 11509
+## Title: MissedThat
+## Notes: Shows the notices from your addons that you missed.
+## Author: NullStatBonus
+## Version: 0.1.0
+## SavedVariables: MissedThatDB
+## SavedVariablesPerCharacter: MissedThatHistory
+Store.lua
+Main.lua
