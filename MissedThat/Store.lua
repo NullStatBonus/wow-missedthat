@@ -15,7 +15,7 @@ for _, id in ipairs(ns.TYPES) do isType[id] = true end
 
 -- Fields a caller can give, and the longest text that is saved.
 local LONGEST = { addon = 100, name = 100, method = 20, sure = 20, type = 20, category = 40,
-    title = 255, detail = 1000, urgency = 20, result = 20 }
+    title = 255, detail = 1000, urgency = 20, result = 20, id = 40 }
 
 local db, rules, list, index, trimmed
 local cache = {} -- [entry] = { like, text }: worked out when first needed, emptied by Store.Look
@@ -41,7 +41,7 @@ local function short(text, most)
 end
 
 local function keyOf(e)
-    return table.concat({ e.addon or e.name or "", e.method, e.type, e.category or "", e.title, e.detail or "" }, "\1")
+    return table.concat({ e.addon or e.name or "", e.method, e.type, e.category or "", e.title, e.detail or "", e.id or "" }, "\1")
 end
 
 local function cached(e)
@@ -116,7 +116,8 @@ local function sound(e)
     while #times > Store.maxTimes do table.remove(times, 1) end
     e.times = #times > 1 and times or nil
     if e.times then e.at = times[#times] end
-    if not e.times then e.count = 1 elseif not number(e.count) or e.count < total then e.count = total end
+    -- A notice with an ID has its count from its sender, not from times.
+    if not e.times then e.count = e.id and number(e.count) and math.max(1, e.count) or 1 elseif not number(e.count) or e.count < total then e.count = total end
     if not number(e.fresh) then e.fresh = nil end
     if type(e.image) ~= "string" and not number(e.image) then e.image = nil end
     for _, field in ipairs({ "session", "known", "often" }) do if not number(e[field]) then e[field] = nil end end
@@ -219,6 +220,10 @@ function Store.Add(notice)
     return e
 end
 
+function Store.Remove(e)
+    for i = #list, 1, -1 do if list[i] == e then forget(table.remove(list, i)); return end end
+end
+
 -- What the player chose. A choice for lines like this one wins over a choice for the addon.
 function Store.Rule(e, field)
     local own = next(rules.like) and rules.like[likeOf(e)]
@@ -255,7 +260,7 @@ end
 function Store.Category(e) return Store.Rule(e, "category") or e.category or "other" end
 function Store.Hidden(e)
     local hide = Store.Rule(e, "hide")
-    if hide == nil then return e.type == "reply" end
+    if hide == nil then return e.type == "reply" or e.result == "muted" end
     return hide
 end
 function Store.IsNew(e) return e.seq > db.seen end
@@ -289,7 +294,7 @@ function Store.View(filter)
         local hide = Store.Hidden(e)
         if hide then hidden = hidden + 1 end
         if (filter.hidden or not hide) and matches(e, filter, words) then
-            if Store.Rule(e, "group") == false then
+            if Store.Rule(e, "group") == false and not e.id then
                 local times = e.times or { e.at }
                 apart = apart or #times > 1
                 for n = #times, 1, -1 do
@@ -337,7 +342,9 @@ function Store.Look()
 end
 
 -- Delete the history of this character. Rules stay.
+Store.cleared = 0 -- so that a source can drop what it still holds
 function Store.Clear()
     list, index, cache = {}, {}, {}
     db.entries, db.seen = list, db.seq
+    Store.cleared = Store.cleared + 1
 end

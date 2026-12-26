@@ -115,6 +115,15 @@ Source: [github.com/Torhal/LibToast-1.0](https://github.com/Torhal/LibToast-1.0)
 - Earlier prototype check (not the Step B code): ran on WoW Forever 1.60.1 build 71619 for about 2 minutes in the open world and named 21 of 23 real addon notices from 11 addons (about 22 microseconds to read the stack and find the sender, 0.1 microseconds to skip player chat).
 - Limit: the Step B code itself, Classic Era, dungeons, and long busy chat are **not tested in the game**.
 
+### Classic Era, from Blizzard's interface source
+
+Status: **documented elsewhere, not measured in the game**.
+
+- Raid warnings use the global `RaidNotice_AddMessage` in `Blizzard_FrameXMLUtil/Classic/RaidWarning.lua`.
+- Game errors reach `UIErrorsFrame` through `SYSMSG`, `UI_INFO_MESSAGE`, and `UI_ERROR_MESSAGE` in `Blizzard_UIErrorsFrame/Classic/UIErrorsFrame.lua`.
+- Pop-ups go through the global `StaticPopup_Show(which, text_arg1, text_arg2, data, ...)` in `Blizzard_StaticPopup/StaticPopup.lua`.
+- MissedThat's hooks use these same entry points.
+
 ## Protected values on WoW Forever
 
 - WoW Forever inherits Retail's protected values ("secret values").

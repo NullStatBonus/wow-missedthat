@@ -1,7 +1,7 @@
 -- The history window. LibThatThat draws it. This file decides what it says.
 local _, ns = ...
 local L, S, I = ns.L, ns.Store, ns.Interest
-local W = { page = "list", by = "time", filter = {}, shut = {}, open = {}, spread = setmetatable({}, { __mode = "k" }), scope = "addon" }
+local W = { by = "time", filter = {}, shut = {}, open = {}, spread = setmetatable({}, { __mode = "k" }), scope = "addon" }
 ns.Window = W
 
 local URGENCY = { very_low = L["Very low"], low = L["Low"], normal = L["Normal"], high = L["High"], emergency = L["Emergency"] }
@@ -18,7 +18,11 @@ local SOURCES = {
     { "raid", L["Raid warnings"], L["Large text in the middle of the screen."] },
     { "libsink", L["LibSink messages"], L["Messages from addons that let you choose where text appears."] },
     { "libtoast", L["LibToast messages"], L["Small windows that some addons show in a corner."] },
+    { "libthatthat", L["LibThatThat notices"], L["Notices that addons send through a shared library, also those that were not shown."] },
 }
+local RESULT = { shown = L["It was shown on screen."], waited = L["It waited to be shown."], skipped = L["It was not shown: there was no room."],
+    muted = L["It was not shown: you muted it."], cancelled = L["It was withdrawn before it was shown."] }
+W.SOURCES = SOURCES
 local METHOD = {}
 for _, source in ipairs(SOURCES) do METHOD[source[1]] = source[2] end
 
@@ -30,7 +34,7 @@ local BAR = { very_low = { 0.45, 0.48, 0.53 }, low = { 0.35, 0.66, 0.9 }, normal
 local INK, DIM, GOLD, NEW = { 1, 0.94, 0.81 }, { 0.77, 0.75, 0.7 }, { 0.96, 0.76, 0.39 }, { 1, 0.89, 0.63 }
 local ROW, HEAD = 46, 28
 
-local lib, view, main, area, list, drawer, menu, form, ask, settings, probe
+local lib, view, main, area, list, drawer, menu, probe
 local tools, foot, rule, text = {}, {}, {}, {}
 
 local function label(parent, font, color)
@@ -101,7 +105,7 @@ end
 -- Only what counts is marked as new.
 local function marked(r)
     if r.place then return r.counts end
-    return r.new and not r.hidden and I.Front(r.entry)
+    return r.new and not r.hidden and W.front[r.entry]
 end
 
 local function drawRow(b, row, width)
@@ -142,7 +146,7 @@ local function drawRow(b, row, width)
     place(m.title, x + inset, 7, room - inset, 14); m.title:Show()
     local detail = e.detail and ns.Plain(e.detail) or ""
     if r.hidden then
-        local why = S.Rule(e, "hide") and L["Hidden by your rule"] or L["Command reply"]
+        local why = S.Rule(e, "hide") and L["Hidden by your rule"] or e.type == "reply" and L["Command reply"] or L["Muted"]
         detail = detail ~= "" and why .. " · " .. detail or why
     end
     if receipt then detail = L["%d lines together"]:format(r.count) end
@@ -180,6 +184,10 @@ local function data(rows)
     W.selected, W.place = nil, nil
     -- Search and filters cover everything, so nothing is folded then.
     local fold = not filtered() and I.Fold(rows)
+    W.front = {} -- what the badge counts, for the marks in a list that is not folded
+    for _, r in ipairs(fold and {} or I.Fold((S.View({ new = true }))).stream) do
+        if r.counts then W.front[r.entry] = true end
+    end
     if W.by == "addon" then
         local groups, order = {}, {}
         for _, r in ipairs(fold and fold.all or rows) do
@@ -385,9 +393,9 @@ local function drawDrawer(body, width)
     for i = #(e.times or {}), math.max(1, #(e.times or {}) - 4), -1 do seen[#seen + 1] = when(e.times[i]) end
     text.from:SetText(table.concat({
         e.addon and L["From %s."]:format(nameOf(e)) or L["The sender could not be found."],
-        L["%s, %s urgency, %s."]:format(TYPE[e.type], strlower(URGENCY[S.Urgency(e)]), categoryOf(e)),
+        L["Type: %s. Urgency: %s. Category: %s."]:format(TYPE[e.type], URGENCY[S.Urgency(e)], categoryOf(e)),
         L["Recorded from: %s."]:format(METHOD[e.method] or e.method),
-        S.Hidden(e) and L["Now: hidden."] or PLACE[W.place or I.Front(e) and "focus" or I.Place(e)],
+        (e.result and RESULT[e.result] and RESULT[e.result] .. "\n" or "") .. (S.Hidden(e) and L["Now: hidden."] or PLACE[W.place or I.Front(e) and "focus" or I.Place(e)]),
         e.count > 1 and L["Seen %d times: %s."]:format(e.count, table.concat(seen, ", ")) or L["Seen %s."]:format(when(e.at)),
     }, "\n"))
     text.from:SetSpacing(3); line(text.from, 18)
@@ -403,56 +411,6 @@ local function drawDrawer(body, width)
         put(rule[key], 0, y, width); y = y + rule[key].frame:GetHeight() + 10
     end
     return y
-end
-
--- Settings -------------------------------------------------------------------------------------------------
-
-local function wipeAll()
-    ask = ask or assert(lib.NewConfirmation(view.frame))
-    ask.Open({ title = L["Delete this history?"], label = L["Delete"], confirmTitle = L["Delete"],
-        summary = L["This deletes all recorded notices of this character. Your rules stay."],
-        confirm = function() S.Clear(); W.page = "list"; ns.Changed(true) end })
-end
-
-local function buildSettings(body)
-    settings = CreateFrame("Frame", nil, body)
-    tools.back = control(settings, { kind = "button", title = L["Back to history"], width = 140, minWidth = 60, run = function() W.Show("list") end })
-    local items = { { heading = L["What to record"] } }
-    for _, source in ipairs(SOURCES) do
-        local id = source[1]
-        items[#items + 1] = { kind = "check", look = "switch", title = source[2], help = source[3], get = function() return not S.off[id] end,
-            set = function(on) S.off[id] = not on or nil end }
-    end
-    items[#items + 1] = { heading = L["What to show first"] }
-    items[#items + 1] = { kind = "check", look = "switch", title = L["Fold login and routine lines"], help = L["They stay one click away, and search always finds them."],
-        get = function() return not S.account.noFold end, set = function(on) S.account.noFold = not on or nil; ns.Changed(true) end }
-    items[#items + 1] = { heading = L["Minimap"] }
-    items[#items + 1] = { kind = "check", look = "switch", title = L["Show the minimap button"], help = L["You can always type /missedthat."],
-        get = function() return not S.account.noMinimap end, set = function(on) S.account.noMinimap = not on or nil; ns.Minimap.Refresh() end }
-    items[#items + 1] = { heading = L["Kept on this computer"] }
-    items[#items + 1] = { create = function(parent)
-        local f = CreateFrame("Frame", nil, parent)
-        local s = label(f, "GameFontHighlight", INK); s:SetPoint("TOPLEFT")
-        return { frame = f, Refresh = function(width)
-            s:SetWidth(width)
-            s:SetText(L["%d of %d notices. Those older than %d days are removed. Player chat, whispers and protected text are never saved."]
-                :format(S.Summary().total, S.cap, S.keep / 86400))
-            f:SetSize(width, s:GetStringHeight() + 8)
-            return f:GetHeight()
-        end }
-    end }
-    items[#items + 1] = { actions = { { title = L["Delete history for this character"], run = wipeAll } } }
-    form = assert(lib.NewForm(settings, items, function() W.Refresh() end))
-end
-
-local function drawSettings(body, width)
-    if not settings then buildSettings(body) end
-    settings:Show(); settings:SetPoint("TOPLEFT")
-    put(tools.back, 0, 0, wide(L["Back to history"], 30))
-    place(form.frame, 0, 40)
-    local height = 40 + form.Refresh(math.min(width, 560))
-    settings:SetSize(width, height)
-    return height
 end
 
 -- The window -----------------------------------------------------------------------------------------------
@@ -497,14 +455,13 @@ local function buildMain(body)
 end
 
 local function summary(sum)
-    local parts = {}
-    parts[1] = sum.new == 1 and L["1 new notice"] or L["%d new notices"]:format(sum.new)
-    parts[2] = sum.addons == 1 and L["from 1 addon"] or L["from %d addons"]:format(sum.addons)
-    local out = table.concat(parts, " ")
-    if sum.urgent > 0 then out = out .. ", " .. L["%d urgent"]:format(sum.urgent) end
-    if sum.questions > 0 then out = out .. ", " .. (sum.questions == 1 and L["1 question"] or L["%d questions"]:format(sum.questions)) end
-    if not sum.lookedAt then return out end
-    return L["Since you last looked, %s:"]:format(when(sum.lookedAt)) .. " " .. out
+    local out = {}
+    if sum.lookedAt then out[1] = L["Last looked: %s."]:format(when(sum.lookedAt)) end
+    out[#out + 1] = sum.new == 1 and L["1 new notice from 1 addon."] or sum.addons == 1 and L["%d new notices from 1 addon."]:format(sum.new)
+        or L["%d new notices from %d addons."]:format(sum.new, sum.addons)
+    if sum.urgent > 0 then out[#out + 1] = L["Urgent: %d."]:format(sum.urgent) end
+    if sum.questions > 0 then out[#out + 1] = L["Questions: %d."]:format(sum.questions) end
+    return table.concat(out, " ")
 end
 
 local function drawMain(width, height, sum)
@@ -566,7 +523,7 @@ local function drawMain(width, height, sum)
     end
     button(foot.hidden, W.hidden and L["Hide them"] or L["Show hidden"], hidden > 0 or W.hidden)
     button(foot.undo, L["Undo"], W.undo ~= nil)
-    foot.text:SetText(W.undo and W.undo.said or hidden > 0 and L["%d hidden: command replies and your rules"]:format(hidden) or L["Nothing is hidden"])
+    foot.text:SetText(W.undo and W.undo.said or hidden > 0 and L["%d hidden: command replies, muted notices and your rules"]:format(hidden) or L["Nothing is hidden"])
     place(foot.text, 2, low + 8, right - 6); foot.text:SetMaxLines(1)
     return height
 end
@@ -574,14 +531,12 @@ end
 local host = { width = 800, height = 620, minHeight = 340 }
 function host.render(body, width, _, height)
     if not main then buildMain(body) end
-    if W.page == "settings" then main:Hide(); return drawSettings(body, width) end
-    if settings then settings:Hide() end
     return drawMain(width, height, W.sum)
 end
 
 -- Closing the window means that the player has seen everything.
 function host.closed()
-    W.entry, W.nth, W.undo, W.page, W.hidden = nil, nil, nil, "list", nil
+    W.entry, W.nth, W.undo, W.hidden = nil, nil, nil, nil
     wipe(W.spread)
     local at = lib.CapturePosition(view.frame, UIParent, "TOPLEFT")
     if at then at.width, at.height = view.frame:GetSize(); S.account.window = at end
@@ -597,10 +552,10 @@ local function build()
     local saved = S.account.window
     if type(saved) ~= "table" then saved = nil end
     if saved and type(saved.width) == "number" and type(saved.height) == "number" then host.width, host.height = saved.width, saved.height end
-    view = assert(lib.NewWindow(host))
+    view = assert(lib.NewWindow(ns.Settings.Dress(host)))
     W.view = view
     W.gear = control(view.frame, { kind = "icon", icon = "Interface\\Buttons\\UI-OptionsButton", width = 24, tip = L["Settings"],
-        run = function() W.Show(W.page == "settings" and "list" or "settings") end })
+        run = function() ns.Settings.Open() end })
     W.gear.Refresh(24); W.gear.frame:SetPoint("RIGHT", view.close, "LEFT", -4, 0)
     local at = saved and lib.FitPosition(view.frame, UIParent, { point = "TOPLEFT", x = saved.x, y = saved.y })
     if at then view.frame:ClearAllPoints(); view.frame:SetPoint(at.point, UIParent, at.point, at.x, at.y) end
@@ -614,10 +569,10 @@ function W.Refresh(sum)
     host.title = L["MissedThat"] .. " · " .. (W.sum.new > 0 and L["%d new"]:format(W.sum.new) or L["nothing new"])
     view.Refresh()
 end
-function W.Show(page)
+function W.Show()
     if not view and not build() then return end
     if drawer then W.busy = true; drawer.Close(); W.busy = nil end
-    W.page, W.top = page or "list", true
+    W.top = true
     W.sum = S.Summary()
     view.scroll:SetVerticalScroll(0)
     view.Open()
@@ -628,4 +583,4 @@ function W.Toggle()
 end
 
 -- For tests.
-function W.Parts() return { list = list, drawer = drawer, menu = menu, tools = tools, foot = foot, rule = rule, text = text, form = form, ask = ask } end
+function W.Parts() return { list = list, drawer = drawer, menu = menu, tools = tools, foot = foot, rule = rule, text = text } end

@@ -74,6 +74,8 @@ function I.Place(e)
     local urgency = S.Urgency(e)
     if e.type == "question" or e.method == "libtoast" or urgency == "high" or urgency == "emergency" then return "focus" end
     if e.method == "error" then return "routine" end
+    -- An addon that sends a notice, and does not call it minor, means it for the player.
+    if e.method == "libthatthat" and urgency == "normal" then return "focus" end
     if e.login then return e.first and "focus" or "login" end
     if money(e) or e.title:find("|Hitem:", 1, true) then return "activity" end
     return (e.known or 0) >= 3 and (e.often or 0) >= 10 and "routine" or "focus"
@@ -92,7 +94,7 @@ function I.Fold(rows)
     for _, r in ipairs(rows) do
         local e = r.entry
         local place, key = r.hidden and "focus" or I.Place(e), nil
-        if r.hidden or r.nth or S.account.noFold then key = nil
+        if r.hidden or r.nth or S.account.noFold or S.Rule(e, "group") == false then key = nil
         elseif place == "activity" then key = sender(e) and "activity\n" .. sender(e)
         else key = (place ~= "login" and e.session or 0) .. "\n" .. S.Urgency(e) .. "\n" .. S.Like(e) end
         key = key and place .. tostring(r.new) .. key

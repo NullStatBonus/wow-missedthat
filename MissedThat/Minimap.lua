@@ -41,7 +41,7 @@ local function build()
     b.count = b:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
     b.count:SetPoint("BOTTOMRIGHT", 2, 0); b.count:SetTextColor(1, 0.55, 0.36)
     b:SetScript("OnClick", function(_, button)
-        if button == "RightButton" then ns.Window.Show("settings") else ns.Window.Toggle() end
+        if button == "RightButton" then ns.Settings.Open() else ns.Window.Toggle() end
     end)
     b:SetScript("OnEnter", tip)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
