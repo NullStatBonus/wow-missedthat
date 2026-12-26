@@ -21,3 +21,5 @@ jobs:
           path: .checkthat
       - run: .checkthat/tools/ct setup
       - run: make check test CT=$PWD/.checkthat/tools/ct
+        env:
+          GH_TOKEN: ${{ github.token }} # gh downloads the public test libraries

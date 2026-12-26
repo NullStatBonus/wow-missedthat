@@ -1,6 +1,6 @@
 # Research notes
 
-Checked on 2026-12-26. No addon code exists yet; only prototypes exist. Statements below are marked **decided**, **proposed**, **tested in the simulator**, or **not tested in the game**.
+Checked on 2026-12-26. Step A (issue #7: `Store.lua` and `Main.lua`) and Step B (issue #9: `Sender.lua`, `Capture.lua`, and `Sources/`) now exist in `MissedThat/`, **tested in the simulator** on both clients (Step B with the real libraries), **not tested in the game**. The earlier capture prototype (`prototypes/capture-probe`, not the Step B code) ran briefly in the game on WoW Forever (see below). Statements below are marked **decided**, **proposed**, **tested in the simulator**, or **not tested in the game**.
 
 ## Addon survey (issue #3, `research/addon-survey-2026-12-26`)
 
@@ -20,18 +20,26 @@ Conclusion: shared message areas reach most addons, while LibSink and LibToast a
 
 ## Capture prototype results (issue #1, `prototypes/capture-probe`)
 
-- **Simulator tests** (**tested in the simulator**, **not tested in the game**): 29 focused simulator tests passed across both clients (WoW Forever 16001 and Classic Era 11509). Nothing has been tested in the game yet.
-- **Sender detection** (**tested in the simulator**, **not tested in the game**): reads the call stack and skips library files, because a shared library lives in the folder of whichever addon loaded it. When unsure, it says `unknown`.
+- **Simulator tests** (**tested in the simulator**, **not tested in the game**): 29 focused simulator tests passed across both clients (WoW Forever 16001 and Classic Era 11509).
+- **In-game prototype test on WoW Forever (not the Step B addon code)**:
+  - Ran on WoW Forever 1.60.1 build 71619 for about 2 minutes in the open world.
+  - 11 of 11 self-test kinds right.
+  - 5 hooked functions stayed secure, 0 errors, 0 blocked actions.
+  - The owner used action bars, bags, and the map during a fight and everything opened normally.
+  - 21 of 23 real addon notices named from 11 addons.
+  - About 22 microseconds to read the stack and find the sender; 0.1 microseconds to skip player chat.
+- **Sender detection**: reads the call stack and skips library files, because a shared library lives in the folder of whichever addon loaded it. When unsure, it says `unknown`.
 - **Late-loading libraries** (**tested in the simulator**, **not tested in the game**): handled by scanning again when an addon loads.
 - **Load test on Lua 5.1, without the game's own `debugstack` call** (**tested in the simulator**, **not tested in the game**):
   - Naming the sender takes 11 microseconds with a 5-line stack and 77 microseconds with a 45-line stack.
   - An entry uses about 450 bytes of memory and 160 bytes saved.
   - 5,000 entries use about 0.8 MB saved, load in 13 ms, and search in 9 ms.
 - **Still needs testing in the game** (**not tested in the game**):
-  - Hook taint.
+  - The Step B addon code itself (`MissedThat/Sender.lua`, `MissedThat/Capture.lua`, `MissedThat/Sources/`, issue #9), which is **tested in the simulator** on both clients with the real libraries.
+  - Classic Era (interface 11509).
+  - Dungeons and long busy chat.
   - Protected text through LibSink and pop-ups.
-  - The real stack format.
-  - Cost in busy chat, combat, and instances.
+  - Command reply detection in the game.
 - **Known privacy gap**: an addon that repeats a whisper later in its own words cannot be recognized.
 
 ## History window mockup (issue #5, `prototypes/history-window`)
@@ -87,7 +95,7 @@ Source: [github.com/Torhal/LibToast-1.0](https://github.com/Torhal/LibToast-1.0)
 
 - `Pour` finds its target in the public table `sink.handlers` at call time.
 - `RegisterSink` adds an output that a player can choose.
-- Observing handlers can capture messages without changing the player's chosen output.
+- Step B (issue #9) records LibSink at its `Pour` function, whatever output the player chose, without changing what it shows, and registers an output named `MissedThat` (**tested in the simulator** on both clients with the real library, **not tested in the game**).
 - Do not use `SetSinkOverride`, because it replaces every addon's choice.
 - Protected text passing through LibSink is **not tested in the game**.
 
@@ -97,8 +105,15 @@ Source: [github.com/Torhal/LibToast-1.0](https://github.com/Torhal/LibToast-1.0)
 
 ## Shared message areas and sender detection
 
-- A hook on the chat frame's `AddMessage` can inspect the call stack for an `Interface/AddOns/<folder>` path and skip library files (**tested in the simulator**, **not tested in the game**).
-- Limit: the real in-game stack format, stack length limits, and live accuracy are **not tested in the game**.
+- A hook on the chat frame's `AddMessage` can inspect the call stack for an `Interface/AddOns/<folder>` path and skip library files. Step B (issue #9) implements this in `MissedThat/Sender.lua`, `MissedThat/Capture.lua`, and `MissedThat/Sources/` (**tested in the simulator** on both clients with the real libraries, **not tested in the game**).
+- In Step B (**tested in the simulator**, **not tested in the game**):
+  - One line shown in two chat windows in the same frame is one notice.
+  - No text of a notice is compared or searched until the next frame, when it is known that no player chat came in the same frame.
+  - The display name comes from the addon list; an addon object's own name is used only when the folder is unknown.
+  - Text from chat, AceConsole, or LibSink that a typed command prints while it runs is saved as type `reply`; text that comes later, such as after a server answer, is not recognized as a reply; pop-ups stay `question`.
+  - Each source has its own switch, saved as `MissedThatDB.off[method]` for all characters (no settings page yet).
+- Earlier prototype check (not the Step B code): ran on WoW Forever 1.60.1 build 71619 for about 2 minutes in the open world and named 21 of 23 real addon notices from 11 addons (about 22 microseconds to read the stack and find the sender, 0.1 microseconds to skip player chat).
+- Limit: the Step B code itself, Classic Era, dungeons, and long busy chat are **not tested in the game**.
 
 ## Protected values on WoW Forever
 
