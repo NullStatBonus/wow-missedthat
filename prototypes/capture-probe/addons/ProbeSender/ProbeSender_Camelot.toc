@@ -1,0 +1,6 @@
+## Interface: 16001
+## Title: ProbeSender
+## Notes: MissedThat prototype. Not for release.
+## Version: 0.0.1
+## LoadOnDemand: 1
+Sender.lua

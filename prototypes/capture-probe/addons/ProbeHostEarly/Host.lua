@@ -1,0 +1,1 @@
+-- Only supplies the libraries. A message sent through them must never be named after this addon.

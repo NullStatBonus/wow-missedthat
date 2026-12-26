@@ -1,0 +1,6 @@
+## Interface: 11509
+## Title: ProbeChatSkin
+## Notes: MissedThat prototype. Not for release.
+## Version: 0.0.1
+## LoadOnDemand: 1
+Skin.lua
