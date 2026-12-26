@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MissedThat history window</title>
+<meta name="claude:search" content="Interactive mockup of the MissedThat history window, a World of Warcraft addon that lists notices from other addons. The reader searches, filters, groups by time or addon, opens a notice, sets rules such as mute or urgency, and tries states like new notices and empty lists. Dark game window with gold text. Also called a notification center or notice log prototype.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Marcellus&display=swap">
+<link rel="stylesheet" href="mock.css"></head><body>
+<header><h1>MissedThat history window</h1><p>A working mockup with invented notices. Click anything in the window. The buttons under it create situations you would meet in the game.</p></header>
+<section class="stage" id="stage" aria-label="Game screen">
+ <button id="launcher" aria-label="Open MissedThat"><span>MT</span><b id="badge"></b></button>
+ <div class="win" id="win" role="dialog" aria-label="MissedThat">
+  <div class="bar"><h2>MissedThat</h2><span id="count" aria-live="polite"></span><button id="gear">Settings</button><button id="close" aria-label="Close">×</button></div>
+  <div id="main"></div>
+ </div>
+ <p id="closed" hidden>Window closed. Notices keep arriving. Use the round button to open it again.</p>
+</section>
+<section class="try"><h2>Try a situation</h2><div id="try"></div><p id="said" role="status"></p></section>
+<section class="ask"><h2>What I need from you</h2><ol>
+<li><b>Unread.</b> A notice is new until you close the window. There is no separate “mark as read” for each notice. Is that enough?</li>
+<li><b>List rows.</b> Each row shows title, one line of detail, addon and time. Is anything missing, or too much?</li>
+<li><b>Rules.</b> You set them from a notice: hide it, group repeats, set urgency, set a theme. They can cover the whole addon or only lines like that one. Is that the right place?</li>
+<li><b>LibThatThat notices.</b> They also show what happened on screen, such as “Waited for combat” or “Never shown”. Useful in the list, or only in the details?</li></ol>
+<p>Rules here change only this history. They never change what an addon shows on screen.</p></section>
+<script src="mock.js"></script></body></html>
