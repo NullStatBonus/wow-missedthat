@@ -36,7 +36,7 @@ Conclusion: shared message areas reach most addons, while LibSink and LibToast a
 
 ## History window mockup (issue #5, `prototypes/history-window`)
 
-A history window mockup prototype exists and waits for owner approval (**proposed**, **not tested in the game**).
+The owner approved the history window mockup prototype on 2026-12-26 (**decided**, **not tested in the game**).
 
 ## Earlier small sample in one public pack
 
@@ -71,8 +71,8 @@ Limit: this was an earlier text-search sample, later followed by the 268-addon s
 
 - Moved into version 1 on 2026-12-26 (**decided**).
 - The bus is not in a LibThatThat release yet. Until it ships, it can only be tested against a development copy (**not tested in the game**).
-- The record provides addon, title, detail, image, type, urgency, repeat count, and what happened on screen (`shown`, `waited`, `skipped`, `muted`, `cancelled`, or `expired`). No sender detection is needed.
-- Gap: the record has no category or theme field, and each addon chooses its own `type` names, which do not match MissedThat's decided types.
+- On the unreleased development branch, the listener receives `callback(result, record)` with fields `id`, `sequence`, `source`, `sourceTitle`, `type`, `key`, `title`, `detail`, `image`, `urgency`, `requested`, `at`, `count`, and `result`; `category` is planned. No sender detection is needed. A new listener receives up to 100 stored events during the `ObserveNotices` call.
+- Gap: `category` is planned but not yet in a release, and each addon chooses its own `type` names, which do not match MissedThat's decided types.
 
 ### LibToast-1.0
 

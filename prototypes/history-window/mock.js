@@ -1,7 +1,7 @@
 {
 const U=['very_low','low','normal','high','emergency'],UN={very_low:'Very low',low:'Low',normal:'Normal',high:'High',emergency:'Emergency'};
 const TY={event:'Event',question:'Question',error:'Error',status:'Addon status',update:'Update available',reply:'Command reply'};
-const TH=['Loot','Sales and money','Quests','Rares and world','Combat','Group','Skills and reputation','Supplies and cooldowns'];
+const TH=['Loot','Sales and money','Quests','Rares and world events','Combat','Group','Skills and reputation','Supplies and cooldowns','Addon messages'];
 const SRC={ltt:['LibThatThat notices','Addons that use the shared notices. The most exact source.'],chat:['Chat lines','Lines addons print to chat. Never player chat or whispers.'],popup:['Pop-up questions','Windows from addons that ask you something.'],aceconsole:['AceConsole messages','Gives a reliable addon name.'],error:['Error text','Short lines near the top of the screen.'],raid:['Raid warnings','Large text in the middle of the screen.'],libsink:['LibSink messages','A few addons use this.'],libtoast:['LibToast messages','Few addons use this.']};
 const HOW={ltt:'LibThatThat notice',chat:'Chat line',popup:'Pop-up question',aceconsole:'Chat line through AceConsole',error:'Error text',raid:'Raid warning',libsink:'LibSink message',libtoast:'LibToast message'};
 const COL={SellThat:'#8a6a1f',KeepThat:'#2f6b52',DontDoThat:'#8a3030',ClosestVendor:'#3b5f86',Questie:'#9a7a12',Auctionator:'#5b4a8a',DBM:'#7d2a2a',Spy:'#8c4a1c',Bagnon:'#4c6b2f',SilverDragon:'#5a6a78'};
@@ -10,7 +10,7 @@ const seed=()=>[
 E(2,'SellThat','ltt','event','normal','3 auctions sold','You earned 4g 20s. Mail is waiting.',{theme:'Sales and money',shown:'Shown on screen'}),
 E(6,'DBM','raid','event','high','Molten Blast soon','',{theme:'Combat'}),
 E(9,'KeepThat','ltt','event','low','Kept 4 Runecloth','You are 12 short of your goal.',{theme:'Supplies and cooldowns',shown:'Waited for combat, then shown'}),
-E(14,'SilverDragon','libsink','event','high','Rare seen: Gorefang','Silverpine Forest, 57, 24',{theme:'Rares and world'}),
+E(14,'SilverDragon','libsink','event','high','Rare seen: Gorefang','Silverpine Forest, 57, 24',{theme:'Rares and world events'}),
 E(18,'ClosestVendor','ltt','event','very_low','Repair vendor nearby','Innkeeper Allison sells food too.',{theme:'Supplies and cooldowns',shown:'Never shown. The screen was busy.'}),
 E(21,'Bagnon','popup','question','normal','Reset all bag settings?','This cannot be undone.'),
 E(26,'Questie','aceconsole','status','normal','Quest data finished loading','',{times:[26,71,133]}),
@@ -54,7 +54,7 @@ function drawer(){const e=S.all.find(x=>x.id===S.sel);if(!e)return '';const key=
  +'<span class="lab">In the history</span>'+seg('mute',[['false','Show'],['true','Hide']],!!r.mute)
  +'<span class="lab">Repeats</span>'+seg('group',[['true','Group'],['false','List each one']],r.group!==false)
  +'<label class="lab" for="rurg">Urgency</label>'+pick('rurg','Urgency','As sent ('+UN[e.urg].toLowerCase()+')',U.map(u=>[u,UN[u]]),r.urg||'')
- +'<label class="lab" for="rtheme">Theme</label>'+pick('rtheme','Theme',e.theme?'As set ('+e.theme+')':'None',TH.map(t=>[t,t]),r.theme||'')
+ +'<label class="lab" for="rtheme">Category</label>'+pick('rtheme','Category',e.theme?'As set ('+e.theme+')':'None',TH.map(t=>[t,t]),r.theme||'')
  +(e.how==='ltt'?'<p class="dim" style="margin-top:14px">To change what appears on screen, use the shared notice settings in LibThatThat.</p>':'')+'</div>'}
 function settings(){return '<div class="set list"><button data-do="list">Back to history</button><h3>What to record</h3>'+Object.entries(SRC).map(([k,[a,b]])=>'<label><input type="checkbox" id="src-'+k+'" data-src="'+k+'"'+(S.off[k]?'':' checked')+'><span>'+a+'<small>'+b+'</small></span></label>').join('')+'<h3 style="margin-top:20px">Kept on this computer</h3><p>'+S.all.length+' of 5,000 notices. Older than 7 days are removed. Player chat, whispers and protected text are never saved.</p><button data-do="wipe">Delete history for this character</button></div>'}
 function render(keep){const f=document.activeElement?.id,sl=document.activeElement?.selectionStart,top=$('.list')?.scrollTop||0;
@@ -66,7 +66,7 @@ function render(keep){const f=document.activeElement?.id,sl=document.activeEleme
  const addons=[...new Set(S.all.map(name))].sort(),themes=[...new Set(S.all.map(theme).filter(Boolean))].sort();
  $('#main').innerHTML=(nw.length?'<div class="sum">Since you last looked, '+when(S.looked)+': <b>'+nw.length+' new</b> from '+ads+' addon'+(ads===1?'':'s')+(urgent?', <b>'+urgent+' urgent</b>':'')+(qs?', '+qs+' question'+(qs===1?'':'s'):'')+'</div>':'')
  +'<div class="tools"><input type="search" id="q" placeholder="Search" aria-label="Search" value="'+esc(S.q)+'"><button id="bt" data-by="time" aria-pressed="'+(S.by==='time')+'">By time</button><button id="ba" data-by="addon" aria-pressed="'+(S.by==='addon')+'">By addon</button>'
- +pick('fa','Addon','All addons',addons.map(a=>[a,a]),S.addon)+pick('ft','Type','All types',Object.entries(TY),S.type)+pick('fu','Urgency','Any urgency',U.slice(1).map(u=>[u,UN[u]+(u==='emergency'?'':' or higher')]),S.urg)+pick('fh','Theme','All themes',themes.map(t=>[t,t]),S.theme)+(filtered()?'<button data-do="clear" id="clr">Clear</button>':'')+'</div>'
+ +pick('fa','Addon','All addons',addons.map(a=>[a,a]),S.addon)+pick('ft','Type','All types',Object.entries(TY),S.type)+pick('fu','Urgency','Any urgency',U.slice(1).map(u=>[u,UN[u]+(u==='emergency'?'':' or higher')]),S.urg)+pick('fh','Category','All categories',themes.map(t=>[t,t]),S.theme)+(filtered()?'<button data-do="clear" id="clr">Clear</button>':'')+'</div>'
  +'<div class="list" id="list">'+body()+'</div><div class="foot">'+(S.undo?'<span>'+esc(S.undo.text)+'</span><button data-do="undo">Undo</button>':'<span>'+(hid?hid+' hidden: command replies and your rules':'Nothing is hidden')+'</span>'+(hid?'<button id="hid" data-do="hidden" aria-pressed="'+S.hidden+'">'+(S.hidden?'Hide them':'Show hidden')+'</button>':''))+'</div>'+drawer();
  if(keep!==false)$('.list').scrollTop=top;if(f&&document.getElementById(f)){const el=document.getElementById(f);el.focus({preventScroll:true});if(f==='q'&&sl!=null)el.setSelectionRange(sl,sl)}
  window.claude?.hot?.snapshot?.(()=>S)}

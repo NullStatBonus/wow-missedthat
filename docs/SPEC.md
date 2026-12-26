@@ -25,10 +25,10 @@ MissedThat is a planned World of Warcraft addon for WoW Forever (interface 16001
 - DBM and BigWigs details.
 - Addons' own toasts.
 - Game events.
-- Showing toasts.
+- Showing captured notices from other addons on screen.
 - SellThat summary.
 - Daily counts.
-- Guessing themes from words.
+- Guessing categories from words.
 - Sound and taskbar flash.
 
 ## Decided behavior (2026-12-26)
@@ -37,8 +37,8 @@ MissedThat is a planned World of Warcraft addon for WoW Forever (interface 16001
 - Broad passive support through common libraries and shared game message areas comes before support for single addons (**decided**).
 - Passive sources write to history only, so no notice shows twice (**decided**).
 - Each capture source fails alone and can be turned off alone (**decided**).
-- Types (**decided**; the list can still change): `event`, `question`, `error`, `addon status`, `update available`, `command reply`.
-- Themes (**decided**): `loot`, `sales and money`, `quests`, `rares and world events`, `combat`, `group`, `skills and reputation`, `supplies and cooldowns`. Only player rules or the source set a theme. Words are not used to guess it.
+- Types (**decided**; the list can still change): `event`, `question`, `error`, `addon status`, `update available`, `command reply`. Kept as a separate field from category.
+- Categories (**decided**): `combat`, `group`, `loot`, `money` (sales and money), `quests`, `world` (rares and world events), `skills` (skills and reputation), `supplies` (supplies and cooldowns), `addons` (addon messages: updates, status, addon errors). A missing category is `other`. An unknown category from LibThatThat is kept as sent. These are the same names LibThatThat will use. Only player rules or the source set a category. Words are not used to guess it.
 - Urgency (**decided**): use the source's own level when it gives one, otherwise a starting level from the capture method. Player rules can change it.
 - Command replies are saved but hidden by default (**decided**).
 - Muted addons are saved but hidden (**decided**).
@@ -79,21 +79,28 @@ The bus is not in a LibThatThat release yet. Until it ships, this can only be te
 Scope (**decided**):
 
 - Register one history listener. Do nothing when the loaded LibThatThat has no bus.
-- Take the addon, title, detail, image, type, urgency, and repeat count from the record. No sender detection is needed.
+- Take the addon, title, detail, image, type, category (when present), urgency, and repeat count from the record. No sender detection is needed.
 - Keep one entry per notice ID in a session. Later events update that entry.
 - Keep what happened on screen: `shown`, `waited`, `skipped`, `muted`, `cancelled`, or `expired`.
 - Do not record the same notice twice after a reload or when an event is replayed.
 - The source can be turned off alone, like every other source.
 
+Development-branch record details (unreleased, **not tested in the game**):
+
+- Listener signature: `callback(result, record)`.
+- Record fields: `id`, `sequence`, `source`, `sourceTitle`, `type`, `key`, `title`, `detail`, `image`, `urgency`, `requested`, `at`, `count`, `result`; `category` is planned (using the same category IDs as MissedThat).
+- Extra or missing fields must be treated as normal.
+- A new listener receives up to 100 stored events during the `ObserveNotices` call, so MissedThat's store must be ready before registering the listener.
+
 Open (**proposed / unresolved**):
 
-- The LTT record has no category or theme field. Each addon chooses its own `type` names, so they do not match the MissedThat types.
+- `category` is planned on the LTT record but not yet in a release. Each addon still chooses its own `type` names, so they do not match the MissedThat types.
 
-## Entry format and rules (proposed, not tested in the game)
+## Entry format and rules (proposed format, decided rule behavior, not tested in the game)
 
-**Proposed**: store the addon, type, urgency, and any theme the source gives. Apply player rules when shown, so a rule change also covers older notices.
+Store the addon, type, urgency, and any category the source gives (**proposed**). Player rules apply when shown, so a rule change also covers older notices (**decided**, part of the approved issue #5 mockup; rule speed still needs to be measured in the game).
 
-Each stored entry has these fields (**proposed**, **not tested in the game**). Fields a source does not provide stay empty.
+Each stored entry has these fields (**proposed**, **not tested in the game**). Fields a source does not provide stay empty (a missing category is `other`).
 
 | Field | Values or notes |
 | --- | --- |
@@ -104,8 +111,8 @@ Each stored entry has these fields (**proposed**, **not tested in the game**). F
 | `source name` | Display name of the addon or source |
 | `capture method` | `chat`, `popup`, `aceconsole`, `error`, `raid`, `libsink`, `ltt`, `libtoast` |
 | `sender confidence` | `known`, `likely`, `unknown` |
-| `type` | `event`, `question`, `error`, `addon status`, `update available`, `command reply` (**decided**, list can still change) |
-| `theme` | `loot`, `sales and money`, `quests`, `rares and world events`, `combat`, `group`, `skills and reputation`, `supplies and cooldowns`, or empty (**decided**, set only by source or player rule) |
+| `type` | `event`, `question`, `error`, `addon status`, `update available`, `command reply` (**decided**, list can still change; separate from `category`) |
+| `category` | `combat`, `group`, `loot`, `money` (sales and money), `quests`, `world` (rares and world events), `skills` (skills and reputation), `supplies` (supplies and cooldowns), `addons` (addon messages: updates, status, addon errors); missing is `other`; unknown from LibThatThat is kept as sent (**decided**, set only by source or player rule) |
 | `title` | Short heading |
 | `detail` | Body text |
 | `image` | Icon or texture reference |
@@ -115,19 +122,37 @@ Each stored entry has these fields (**proposed**, **not tested in the game**). F
 | `read state` | Read or unread |
 | `needs action` | Flag for items that still need player action |
 
-## History window (proposed, not tested in the game)
+## History window (decided design, not tested in the game)
 
-The history window mockup (issue #5, `prototypes/history-window`) waits for owner approval (**proposed**, **not tested in the game**).
+The owner approved the history window mockup (issue #5, `prototypes/history-window`) on 2026-12-26 (**decided**, **not tested in the game**).
 
-Passive sources go to history only (**decided**). Command replies are saved but hidden by default, and muted addons are saved but hidden (**decided**). Player rules let the player set urgency, set a theme, group, or mute an addon (**decided**); applying those rules when shown so rule changes also cover older notices is **proposed**.
+Passive sources go to history only (**decided**). Command replies are saved but hidden by default, and muted addons are saved but hidden (**decided**). Closing the window marks everything as read (**decided**). Player rules let the player set urgency, set a category, group, or mute an addon, and apply when shown so a rule change also covers older notices (**decided**; rule speed in the game still needs to be measured).
 
-The first window will be built with LTT and is **proposed** to include:
+The first window will be built with LTT and includes (**decided**, **not tested in the game**):
 
 - An unread count.
 - A history list sorted by time or by addon.
 - Search.
 - Filters (including toggles for hidden command replies and muted addons).
-- A rule editor opened from any entry with actions such as mute, set urgency, set theme, and group.
+- A rule editor opened from any entry with actions such as mute, set urgency, set category, and group.
+
+## Organizing LibThatThat notices on screen (issue #6, `NullStatBonus/wow-libthatthat#135`)
+
+Decided by the owner on 2026-12-26 (**decided**, **not tested in the game**):
+
+- All notices are in one display by default.
+- The player can separate any category, up to one display for each category.
+- Size and appearance can change for one category or for all.
+- A category can be muted or get a maximum urgency.
+- MissedThat is the main place to configure this.
+- Without MissedThat, addons that use LibThatThat control their own notices and the player sees no category choices.
+- The full structure must be in the first LibThatThat bus release, so later versions do not risk compatibility.
+- Showing captured notices from other addons on screen stays **later, not version 1** (**decided**).
+
+Proposed (**proposed**, **not tested in the game**):
+
+- MissedThat uses a supported LibThatThat call and never writes LibThatThat's saved tables.
+- This settings UI needs its own mockup and owner approval, and the LibThatThat bus must be released first.
 
 ## History limits (decided, 2026-12-26)
 
@@ -161,8 +186,9 @@ Each step should be usable on its own (**proposed**):
 - **Step A**: Store, entry format, rules, 7-day expiry, and 5,000-entry cap, with offline simulator tests.
 - **Step B**: Shared message areas with sender detection, AceConsole, LibSink, and LibToast (last in priority).
 - **Step C**: LibThatThat shared-notice listener (`wow-libthatthat#110`), ready to integrate when the bus ships (tested against a development copy until released).
-- **Step D**: History window, search, filters, and rule editor (after owner approval of the issue #5 mockup).
-- **Later versions** (**decided** not version 1): game events, showing toasts, DBM and BigWigs details, addons' own toasts, SellThat summary, daily counts, sound and taskbar flash.
+- **Step D**: History window, search, filters, and rule editor (mockup approved in issue #5).
+- **Step E**: Display settings for organizing LibThatThat notices on screen (issue #6, `wow-libthatthat#135`; after mockup approval and the LibThatThat bus release).
+- **Later versions** (**decided** not version 1): game events, showing captured notices from other addons on screen, DBM and BigWigs details, addons' own toasts, SellThat summary, daily counts, sound and taskbar flash.
 
 ## Acceptance criteria (proposed, not tested in the game)
 

@@ -15,12 +15,12 @@ Status: planning only. No addon code exists yet; only prototypes exist. Each sec
 - **Why it matters**: WoW Forever inherits Retail's protected values ("secret values"). Sources describe chat protection in instances, encounters, and PvP matches, but open-world limits and protected text passing through LibSink and pop-ups are not confirmed. MissedThat must skip protected values without errors (**decided**).
 - **How to answer**: Test protected-value checks in the open world, instances, encounters, and PvP—including text sent through LibSink and pop-ups—on WoW Forever (interface 16001).
 
-## Hook cost in busy chat, combat, and instances
+## Hook cost and rule speed in the game
 
 - **Status**: **tested in the simulator** (Lua 5.1 without the game's `debugstack`); **not tested in the game**.
-- **What we know**: In the Lua 5.1 load test (`prototypes/capture-probe`, issue #1), naming the sender took 11 microseconds with a 5-line stack and 77 microseconds with a 45-line stack. An entry used about 450 bytes of memory and 160 bytes saved. The **decided** 5,000-entry limit used about 0.8 MB saved, loaded in 13 ms, and searched in 9 ms.
-- **Why it still matters**: The simulator load test did not include the game's own `debugstack` call or live frame traffic. High CPU cost in busy chat, combat, or instances could still cause frame drops.
-- **How to answer**: Measure real hook and `debugstack` cost during busy chat, combat, and instances on both clients.
+- **What we know**: In the Lua 5.1 load test (`prototypes/capture-probe`, issue #1), naming the sender took 11 microseconds with a 5-line stack and 77 microseconds with a 45-line stack. An entry used about 450 bytes of memory and 160 bytes saved. The **decided** 5,000-entry limit used about 0.8 MB saved, loaded in 13 ms, and searched in 9 ms. Applying player rules when shown is **decided** (approved with the issue #5 mockup).
+- **Why it still matters**: The simulator load test did not include the game's own `debugstack` call, live frame traffic, or view-time rule evaluation. High CPU cost in busy chat, combat, instances, or filtering and sorting 5,000 entries could still cause frame drops.
+- **How to answer**: Measure real hook and `debugstack` cost during busy chat, combat, and instances, and measure view-time rule speed against 5,000 stored entries in the game on both clients.
 
 ## Whether hooks spread taint to protected actions
 
@@ -38,20 +38,14 @@ Status: planning only. No addon code exists yet; only prototypes exist. Each sec
 ## LibThatThat shared-notice bus release and type mapping
 
 - **Status**: integration is **decided** for version 1 (2026-12-26), but the bus (`NullStatBonus/wow-libthatthat#110`) is **not in a LibThatThat release yet** (**not tested in the game**).
-- **Why it matters**: Until the bus ships in a LibThatThat release, MissedThat can only test against a development copy. In addition, the LTT notice record has no category or theme field, and each addon chooses its own `type` names, so they do not match MissedThat's **decided** types (`event`, `question`, `error`, `addon status`, `update available`, `command reply`).
+- **Why it matters**: Until the bus ships in a LibThatThat release, MissedThat can only test against a development copy. On the development branch, `category` is planned (using the same IDs as MissedThat), and `ObserveNotices` replays up to 100 stored events immediately when a listener registers, so the store must be ready first. Each addon still chooses its own `type` names, so they do not match MissedThat's **decided** types (`event`, `question`, `error`, `addon status`, `update available`, `command reply`).
 - **How to answer**: Decide how unrecognized LTT `type` names map to MissedThat types (or fall back), test against a development copy of LibThatThat, and re-verify once #110 ships in a release.
 
-## History window design approval
+## Display settings mockup and LibThatThat configuration call (issue #6, `NullStatBonus/wow-libthatthat#135`)
 
-- **Status**: **proposed**, **not tested in the game**.
-- **Why it matters**: The history window mockup (issue #5, `prototypes/history-window`) waits for owner approval before UI implementation starts.
-- **How to answer**: Review the mockup with the owner and record any changes in [docs/SPEC.md](SPEC.md).
-
-## Applying player rules when shown
-
-- **Status**: **proposed**, **not tested in the game**.
-- **Why it matters**: The proposal is to store the addon, type, urgency, and any theme the source gives, and apply player rules when shown so a rule change also covers older notices. This needs owner confirmation and real-world check on filtering and sorting speed.
-- **How to answer**: Confirm the proposal with the owner and measure view-time rule evaluation against 5,000 stored entries in the game.
+- **Status**: **proposed**, **not tested in the game** (organizing LibThatThat notices on screen by category is **decided**, 2026-12-26).
+- **Why it matters**: The display settings UI needs its own mockup and owner approval, the full category display structure must ship in the first LibThatThat bus release, and MissedThat is **proposed** to use a supported LibThatThat call rather than writing LibThatThat's saved tables.
+- **How to answer**: Finalize the supported LibThatThat call in `NullStatBonus/wow-libthatthat#135`, build and review the issue #6 mockup with the owner, and test once the LibThatThat bus is released.
 
 ## Which insights are useful in daily play
 
