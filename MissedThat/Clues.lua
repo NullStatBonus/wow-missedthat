@@ -75,6 +75,7 @@ end
 function C.Drawer(e)
     local rule = S.Rule(e, "drawer")
     if rule then return rule, "you" end
+    if S.Rule(e, "hide") == false then return "alert", "you" end
     local seen = I.Seen(e)
     local function most(clue) return seen ~= nil and (seen[clue] or 0) >= seen.n * C.MOST end
     if e.type == "error" then return "error", "sent" end
@@ -86,7 +87,7 @@ function C.Drawer(e)
     if e.type == "status" or e.type == "update" then return "chat", "sent" end
     if urgency == "high" or urgency == "emergency" or e.method == "libthatthat" and urgency == "normal" then return "alert", "sent" end
     if e.first then return "alert", "first" end
-    if most("login") then return "chat", "login" end
+    if e.login and most("login") then return "chat", "login" end
     for _, topic in ipairs(TOPICS) do if most(topic) then return "alert", topic end end
     if most("click") then return "reply", "click" end
     if e.title:find("|Hitem:", 1, true) or e.title:find("|Hquest:", 1, true) or e.title:find("|Hspell:", 1, true) then return "alert", "link" end

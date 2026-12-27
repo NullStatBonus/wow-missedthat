@@ -23,7 +23,7 @@ ct.test("each source turns off alone, and stays off after a reload", function(ct
     ProbeSender.chat("still off"); ctx.eq(#drain(ctx), 0, "after a reload")
 end)
 
-ct.test("a typed command's text is a reply, and hidden", function(ctx)
+ct.test("a typed command's text is a reply, and does not count as new", function(ctx)
     senders(); drain(ctx)
     local real = debugstack
     -- The simulator has no edit box on the stack. This is its line in the game.
@@ -34,7 +34,7 @@ ct.test("a typed command's text is a reply, and hidden", function(ctx)
     end
     ProbeSender.popup("Sure?"); ctx.eq(one(ctx, "popup", "popup", "Sure?", "ProbeSender").type, "question", "a question stays a question")
     ProbeSender.error("Failed"); ctx.eq(one(ctx, "error", "error", "Failed", "ProbeSender").type, "event", "error text is not a reply")
-    ProbeSender.print("hidden"); ctx.advance(1); ctx.eq(#(ctx.ns.Store.View()), 0, "hidden from the list")
+    ProbeSender.print("quiet"); ctx.advance(1); ctx.eq(ctx.ns.Store.Summary().new, 0, "not counted")
     debugstack = real
     ctx.ns.Store.Clear()
     ProbeSender.print("later"); ctx.eq(one(ctx, "later", "chat", "later", "ProbeSender").type, "event", "not typed")

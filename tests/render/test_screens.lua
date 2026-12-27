@@ -31,7 +31,7 @@ ct.test("screens", {}, function(ctx)
     for _, l in ipairs({ "Profile in use: Default.", "414 guides are loaded.", "Type /guide for help." }) do add(0, "RestedXP Guides", "chat", l) end
     ns.Interest.login = nil
     W.Show(); ctx.advance(0.3); ctx.capture("list")
-    W.open.login = true; W.Refresh(); ctx.advance(0.3); ctx.capture("fold"); W.open.login = nil; W.Refresh(); ctx.advance(0.3)
+    for _, id in ipairs({ "chat", "guess" }) do W.Go(id); ctx.advance(0.3); ctx.capture("drawer-" .. id) end; W.Go("alert"); ctx.advance(0.3)
     local p = W.Parts()
     local function open(title)
         for _, b in ipairs(p.list.buttons) do

@@ -54,11 +54,11 @@ end)
 
 ct.test("protected values never reach rules or search", function(ctx)
     local S, real = open(ctx), issecretvalue
-    local e = S.Add(note("Fine")); S.Add(note("Reply", { type = "reply" }))
+    local e = S.Add(note("Fine")); S.Add(note("Quiet", { result = "muted" }))
     issecretvalue = function(v) return v == "SECRET" end
     S.SetRule(e, "addon", "category", "SECRET")
     ctx.eq(next(MissedThatDB.rules.addon), nil, "no rule saved")
-    for _, field in ipairs({ "search", "addon", "type", "urgency", "category", "hidden" }) do
+    for _, field in ipairs({ "search", "addon", "type", "urgency", "category", "hidden", "busy" }) do
         ctx.eq(#(S.View({ [field] = "SECRET" })), 1, field .. " filter is ignored")
     end
     issecretvalue = real
@@ -186,11 +186,11 @@ ct.test("rules hide, change urgency and category, and can be undone", function(c
     ctx.ok(S.Hidden(u), "unknown sender"); ctx.eq(MissedThatDB.rules.addon[""], nil, "never a rule for every unknown sender")
 end)
 
-ct.test("command replies are hidden until the player asks for them", function(ctx)
+ct.test("command replies have their own drawer and do not count as new", function(ctx)
     local S = open(ctx)
     local e = S.Add(note("Commands: lock", { type = "reply" }))
-    ctx.eq(#(S.View()), 0, "hidden"); ctx.eq(#(S.View({ hidden = true })), 1, "saved")
-    S.SetRule(e, "addon", "hide", false); ctx.eq(#(S.View()), 1, "shown by a rule")
+    ctx.eq(#(S.View()), 1, "saved"); ctx.eq(ctx.ns.Clues.Drawer(e), "reply", "drawer"); ctx.eq(S.Summary().new, 0, "not counted")
+    S.SetRule(e, "addon", "hide", false); ctx.eq(S.Summary().new, 1, "in Alerts by a rule")
 end)
 
 ct.test("search and filters", function(ctx)

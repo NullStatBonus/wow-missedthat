@@ -149,7 +149,7 @@ local function sound(e)
     if not number(e.fresh) then e.fresh = nil end
     if type(e.image) ~= "string" and not number(e.image) then e.image = nil end
     for _, field in ipairs({ "session", "known", "often" }) do if not number(e[field]) then e[field] = nil end end
-    e.login, e.first = e.login == true or nil, e.first == true or nil
+    e.login, e.first, e.busy = e.login == true or nil, e.first == true or nil, e.busy == true or nil
     local later = type(e.later) == "table" and e.later or {}
     understand(e, later, "type", isType, "event"); understand(e, later, "urgency", rank, "normal")
     e.later = next(later) and later or nil
@@ -298,12 +298,13 @@ end
 function Store.Category(e) return Store.Rule(e, "category") or e.category or "other" end
 function Store.Hidden(e)
     local hide = Store.Rule(e, "hide")
-    if hide == nil then return e.type == "reply" or e.result == "muted" end
+    if hide == nil then return e.result == "muted" end
     return hide
 end
 function Store.IsNew(e) return e.seq > db.seen end
 
 local function matches(e, filter, words)
+    if filter.busy and not e.busy then return end
     if filter.type and e.type ~= filter.type then return end
     if filter.addon and (e.addon or "") ~= filter.addon then return end
     if filter.urgency and rank[Store.Urgency(e)] < rank[filter.urgency] then return end
@@ -356,11 +357,11 @@ function Store.View(filter)
     return rows, hidden
 end
 
--- What came in since the player last looked. Hidden and folded notices do not count, and notices of one kind count once.
+-- What came in since the player last looked. Only Alerts count, without hidden ones, and notices of one kind count once.
 function Store.Summary()
     trim()
     local sum, addons = { new = 0, urgent = 0, questions = 0, addons = 0, lookedAt = db.lookedAt, total = #list }, {}
-    for _, r in ipairs(ns.Interest.Fold((Store.View({ new = true }))).stream) do
+    for _, r in ipairs(ns.Interest.Fold((Store.View({ new = true }))).alert) do
         local e = r.entry
         if r.counts then
             sum.new = sum.new + 1

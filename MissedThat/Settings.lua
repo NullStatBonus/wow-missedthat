@@ -73,9 +73,6 @@ local function pages(lib)
                 return new > 0 and L["%d new"]:format(new) or L["Nothing new since you last looked"]
             end),
             { actions = { { title = L["Open the history"], run = function() ns.Window.Show() end } } },
-            { heading = L["What to show first"], rule = true },
-            check("fold", L["Fold login and routine lines"], L["They stay one click away, and search always finds them."],
-                function() return not S.account.noFold end, function(on) S.account.noFold = not on or nil; ns.Changed(true) end),
             { heading = L["Minimap"], rule = true },
             check("minimap", L["Show the minimap button"], L["Click it to open the history, right-click for settings."],
                 function() return not S.account.noMinimap end, function(on) S.account.noMinimap = not on or nil; ns.Minimap.Refresh() end),

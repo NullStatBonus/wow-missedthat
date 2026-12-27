@@ -51,9 +51,9 @@ ct.test("libthatthat: news about a notice takes its place, and repeats count", f
     ctx.eq(#all(S), 1, "one"); ctx.eq(all(S)[1].entry.title, "5 sold", "the newest"); ctx.eq(all(S)[1].entry.result, "shown", "still shown")
     ctx.eq(all(S)[1].count, 2, "count from the sender")
     bus.tell("waited", record(2, "5 sold")); bus.tell("expired", record(1, "5 sold")); ctx.eq(#all(S), 2, "another with the same words")
-    ctx.eq(all(S)[1].entry.result, "waited", "its own result"); ctx.eq(#ctx.ns.Interest.Fold(all(S)).stream, 1, "one row in the list")
+    ctx.eq(all(S)[1].entry.result, "waited", "its own result"); ctx.eq(#ctx.ns.Interest.Fold(all(S)).alert, 1, "one row in the list")
     bus.tell("shown", record(2, "5 sold")); bus.tell("waited", record(2, "5 sold")); bus.tell("cancelled", record(2, "5 sold")); ctx.eq(all(S)[1].entry.result, "shown", "it was seen")
-    S.SetRule(all(S)[2].entry, "addon", "group", false); ctx.eq(all(S)[2].count, 2, "listed each, with its count"); ctx.eq(#ctx.ns.Interest.Fold(all(S)).stream, 2, "and on its own row"); S.SetRule(all(S)[2].entry, "addon", "group", nil)
+    S.SetRule(all(S)[2].entry, "addon", "group", false); ctx.eq(all(S)[2].count, 2, "listed each, with its count"); ctx.eq(#ctx.ns.Interest.Fold(all(S)).alert, 2, "and on its own row"); S.SetRule(all(S)[2].entry, "addon", "group", nil)
     S.Load(); ctx.eq(all(S)[2].count, 2, "the count stays after a reload")
 end)
 
@@ -98,7 +98,7 @@ ct.test("libthatthat: a rule for lines like it follows the sender's own kind, no
     ctx.eq(e.kind, "stock", "kept as sent"); S.SetRule(e, "like", "hide", true)
     bus.tell("shown", record(2, "Pfeile gehen aus")); ctx.ok(S.Hidden(all(S)[1].entry), "other words, same kind")
     bus.tell("shown", record(3, "Low on arrows", { type = "bank" })); ctx.ok(not S.Hidden(all(S)[1].entry), "same words, other kind")
-    ctx.eq(#ctx.ns.Interest.Fold(all(S)).stream, 3, "other words keep their own row")
+    ctx.eq(#ctx.ns.Interest.Fold(all(S)).alert, 3, "other words keep their own row")
     S.Load(); ctx.ok(S.Hidden(all(S)[2].entry), "also after a reload")
 end)
 

@@ -31,10 +31,10 @@ ct.test("interest: login lines fold, and a line that is new there is shown first
     login(S, I, clock, { "Guide: 414 guides are loaded.", "Guide: v1.1.3 loaded" })
     login(S, I, clock, { "Guide: 415 guides are loaded.", "Guide: v1.1.4 loaded", "Guide: The file is full." })
     local f = I.Fold((S.View()))
-    ctx.eq(titles(f.stream), "Guide: The file is full.", "shown first"); ctx.eq(#f.login, 2, "two kinds folded")
+    ctx.eq(titles(f.alert), "Guide: The file is full.", "shown first"); ctx.eq(#f.chat, 2, "two kinds in Chatter")
     ctx.eq(S.Summary().new, 1, "badge"); S.Look()
     login(S, I, clock, { "Guide: The file is full." })
-    ctx.eq(#I.Fold((S.View())).stream, 0, "known the next time")
+    ctx.eq(#I.Fold((S.View())).alert, 0, "known the next time")
 end)
 
 ct.test("interest: the game says when the login is over", function(ctx)
@@ -49,33 +49,33 @@ ct.test("interest: a sale is one row and does not count", function(ctx)
     for i, name in ipairs({ "Pelt", "Fang", "Claw" }) do S.Add(note("Shop", "Shop: Sold |Hitem:" .. i .. "::|h[" .. name .. "]|h for 5" .. coin)) end
     S.Add(note("Shop", "Shop: Total 15" .. coin))
     local f = I.Fold((S.View()))
-    ctx.eq(#f.stream, 1, "one row"); ctx.eq(f.stream[1].count, 4, "four lines"); ctx.ok(f.stream[1].entry.title:find("Total", 1, true), "the last line stands for all")
+    ctx.eq(#f.alert, 1, "one row"); ctx.eq(f.alert[1].count, 4, "four lines"); ctx.ok(f.alert[1].entry.title:find("Total", 1, true), "the last line stands for all")
     ctx.eq(S.Summary().new, 0, "not counted")
-    clock.at = clock.at + 600; S.Add(note("Shop", "Shop: Sold |Hitem:9::|h[Boots]|h for 1" .. coin)); ctx.eq(#I.Fold((S.View())).stream, 2, "a later visit")
+    clock.at = clock.at + 600; S.Add(note("Shop", "Shop: Sold |Hitem:9::|h[Boots]|h for 1" .. coin)); ctx.eq(#I.Fold((S.View())).alert, 2, "a later visit")
     S.Add(note("Bags", "Bags: |Hitem:9::|h[Boots]|h fits you")); ctx.eq(S.Summary().new, 1, "one line about an item is news")
 end)
 
 ct.test("interest: one kind is one row, and often in many sessions is routine", function(ctx)
     local S, I, clock = start(ctx)
     for _, name in ipairs({ "Dink", "Khara", "Harick" }) do S.Add(note("Guide", "Guide: Targeting macro updated with: " .. name)) end
-    ctx.eq(titles(I.Fold((S.View())).stream), "Guide: Targeting macro updated with: Harick x3", "one row"); ctx.eq(S.Summary().new, 1, "counts once")
+    ctx.eq(titles(I.Fold((S.View())).alert), "Guide: Targeting macro updated with: Harick x3", "one row"); ctx.eq(S.Summary().new, 1, "counts once")
     for _ = 1, 3 do S.Look(); clock.at = clock.at + 3600; S.Load(); for _, name in ipairs({ "A", "B", "C" }) do S.Add(note("Guide", "Guide: Targeting macro updated with: " .. name)) end end
     local f = I.Fold((S.View()))
-    ctx.ok(#f.routine > 0, "routine now")
+    ctx.eq(#f.chat, 1, "routine now")
     S.Add(note("Water", "You are low on water (4 left)")); for _ = 1, 4 do clock.at = clock.at + 3600; S.Load(); S.Add(note("Water", "You are low on water (3 left)")) end
-    ctx.ok(titles(I.Fold((S.View())).stream):find("low on water", 1, true), "a rare reminder stays")
+    ctx.ok(titles(I.Fold((S.View())).alert):find("low on water", 1, true), "a rare reminder stays")
 end)
 
-ct.test("interest: rules, urgency, questions and the setting win", function(ctx)
+ct.test("interest: rules, urgency and questions win", function(ctx)
     local S, I = start(ctx)
     I.login = true
-    local e = S.Add(note("Guide", "hello")); ctx.eq(I.Place(e), "login", "folded")
+    local e = S.Add(note("Guide", "hello")); ctx.eq(I.Place(e), "chat", "at a login")
     S.SetRule(e, "like", "hide", false); ctx.eq(I.Place(e), "focus", "always show"); S.SetRule(e, "like", "hide", nil)
     S.SetRule(e, "addon", "urgency", "high"); ctx.eq(I.Place(e), "focus", "urgent"); S.SetRule(e, "addon", "urgency", nil)
-    S.account.noFold = true; ctx.eq(I.Place(e), "focus", "setting"); S.account.noFold = nil
+    S.SetRule(e, "like", "drawer", "error"); ctx.eq(I.Place(e), "error", "moved"); S.SetRule(e, "like", "drawer", nil)
     ctx.eq(I.Place(S.Add(note("Guide", "Sure?", { type = "question" }))), "focus", "question")
     ctx.eq(I.Place(S.Add(note("Guide", "Boss!", { method = "raid" }))), "focus", "raid warning")
-    ctx.eq(I.Place(S.Add(note("Mount", "Not here", { method = "error" }))), "routine", "short error text")
+    ctx.eq(I.Place(S.Add(note("Mount", "Not here", { method = "error" }))), "error", "short error text")
 end)
 
 ct.test("interest: only a few last words are ignored", function(ctx)
@@ -116,7 +116,7 @@ end)
 
 ct.test("interest: the badge counts what the list marks", function(ctx)
     local S, I, clock = start(ctx)
-    local function marks() local n = 0; for _, r in ipairs(I.Fold((S.View())).stream) do if r.counts then n = n + 1 end end return n end
+    local function marks() local n = 0; for _, r in ipairs(I.Fold((S.View())).alert) do if r.counts then n = n + 1 end end return n end
     local function same(n, why) ctx.eq(S.Summary().new, n, why); ctx.eq(marks(), n, why .. ", list") end
     S.Add(note("Bags", "Got |Hitem:1::|h[A]|h")); S.Look(); S.Add(note("Bags", "Got |Hitem:2::|h[B]|h")); same(1, "read and new stay apart")
     S.Look(); local e = S.Add(note("X", "again")); S.Add(note("X", "again")); S.SetRule(e, "like", "group", false); same(2, "one by one")
@@ -132,10 +132,9 @@ ct.test("interest: what waits unread keeps its place and urgency", function(ctx)
     S.Look(); S.Add(note("X", "Warning")); ctx.eq(S.Summary().urgent, 0, "read, so the newest counts")
 end)
 
-ct.test("interest: senders known only by name stay apart, and the setting also stops rows for several", function(ctx)
+ct.test("interest: senders known only by name stay apart", function(ctx)
     local S, I = start(ctx)
     local a, b = S.Add(note(nil, "hi", { name = "A" })), S.Add(note(nil, "hi", { name = "B" }))
     S.SetRule(a, "like", "hide", true); ctx.ok(not S.Hidden(b), "a rule for one")
     S.Look(); S.Add(note("X", "Step 1")); S.Add(note("X", "Step 2")); ctx.eq(S.Summary().new, 1, "one row")
-    S.account.noFold = true; ctx.eq(S.Summary().new, 2, "each one"); S.account.noFold = nil
 end)

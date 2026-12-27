@@ -23,8 +23,7 @@ ct.test("settings: switches change what is recorded and shown", strict, function
     LibStub("LibThatThat-1.0").ObserveNotices = function() end; O.Open("home"); O.Open("sources"); ctx.advance(0.1)
     ctx.eq(rows(), 10, "offered once a newer library brings them")
     O.Open("home"); ctx.advance(0.1)
-    row(ctx, 5).control:Click(); ctx.eq(S.account.noFold, true, "no folding")
-    row(ctx, 7).control:Click(); ctx.eq(ctx.ns.Minimap.button:IsShown(), false, "no button")
+    row(ctx, 5).control:Click(); ctx.eq(ctx.ns.Minimap.button:IsShown(), false, "no button")
 end)
 
 ct.test("settings: the history is deleted only after a question", strict, function(ctx)
