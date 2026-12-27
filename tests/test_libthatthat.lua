@@ -74,3 +74,36 @@ ct.test("libthatthat: player chat, protected values, odd records and the switch"
     bus.tell("shown", record(6, "capped", { requested = "emergency", urgency = "low" })); ctx.eq(all(S)[1].entry.urgency, "low", "the player's limit"); S.Clear()
     ctx.ns.Protected = function(v) return v == "SECRET" end; bus.tell("shown", record(5, "x", { detail = "SECRET" })); ctx.eq(#all(S), 0, "protected")
 end)
+
+ct.test("libthatthat: a rule for lines like it follows the sender's own kind, not the words", function(ctx)
+    local S, bus = start(ctx)
+    bus.tell("shown", record(1, "Low on arrows")); local e = all(S)[1].entry
+    ctx.eq(e.kind, "stock", "kept as sent"); S.SetRule(e, "like", "hide", true)
+    bus.tell("shown", record(2, "Pfeile gehen aus")); ctx.ok(S.Hidden(all(S)[1].entry), "other words, same kind")
+    bus.tell("shown", record(3, "Low on arrows", { type = "bank" })); ctx.ok(not S.Hidden(all(S)[1].entry), "same words, other kind")
+    ctx.eq(#ctx.ns.Interest.Fold(all(S)).stream, 3, "other words keep their own row")
+    S.Load(); ctx.ok(S.Hidden(all(S)[2].entry), "also after a reload")
+end)
+
+ct.test("libthatthat: sent before we listened, unknown news, and who really sent it", function(ctx)
+    local S, bus, clock = start(ctx, { { "shown", record(1, "Early", { at = 999999400 }) } })
+    ctx.eq(all(S)[1].entry.at, 999999400, "the time it was sent")
+    bus.tell("glowing", record(2, "What is this")); ctx.eq(#all(S), 1, "news this version does not know")
+    bus.tell("shown", record(2, "What is this")); bus.tell("glowing", record(2, "What is this")); ctx.eq(all(S)[1].entry.result, "shown", "nor does it change one")
+    bus.tell("shown", record(3, "Sold", { origin = "SellThat", originTitle = "Sell That" }))
+    ctx.eq(all(S)[1].entry.by, "KeepThat", "the real sender"); ctx.eq(all(S)[2].entry.by, nil, "not for its own")
+    local W = ctx.ns.Window; W.Show(); ctx.advance(0.6)
+    for _, b in ipairs(W.Parts().list.buttons) do if b:IsShown() and b.boundRow and b.boundRow.row and b.boundRow.row.entry.by then b:Click(); break end end
+    ctx.advance(0.1); ctx.ok(W.Parts().text.from:GetText():find("From Sell That, sent by KeepThat.", 1, true), W.Parts().text.from:GetText())
+    bus.tell("expired", record(3, "Sold")); bus.tell("updated", record(3, "Sold again")); ctx.eq(#all(S), 3, "nothing after its end"); ctx.eq(all(S)[1].entry.title, "Sold", "same words")
+end)
+
+ct.test("libthatthat: a bad update, an end while switched off, and two senders with the same kind", function(ctx)
+    local S, bus = start(ctx)
+    bus.tell("shown", record(1, "Fine")); bus.tell("updated", record(1, "  ")); ctx.eq(#all(S), 1, "a blank update takes nothing away")
+    S.off.libthatthat = true; bus.tell("expired", record(1, "Fine")); S.off.libthatthat = nil
+    bus.tell("updated", record(1, "After its end")); ctx.eq(all(S)[1].entry.title, "Fine", "it was over")
+    bus.tell("shown", record(2, "From B", { origin = "SellThat", originTitle = "Sell That", source = "B", sourceTitle = "B" })); S.SetRule(all(S)[1].entry, "like", "hide", true)
+    bus.tell("shown", record(3, "From C", { origin = "SellThat", originTitle = "Sell That", source = "C", sourceTitle = "C" }))
+    ctx.ok(not S.Hidden(all(S)[1].entry), "another sender has its own rule"); ctx.ok(S.Hidden(all(S)[2].entry), "the first one stays hidden")
+end)

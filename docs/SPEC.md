@@ -89,9 +89,10 @@ It is **tested in the simulator** on both clients with a stand-in, and once with
 Behavior (**tested in the simulator**, **not tested in the game**):
 
 - Registers one listener (`ObserveNotices`) once the store is ready. Does nothing when the loaded LibThatThat has no shared notices.
-- Takes the addon (`origin` or `source`), display name (`originTitle` or `sourceTitle`), title, detail, image, type (unknown types fall back to `event`), category (when present), urgency (`urgency` or `requested`), and count from the record. No sender detection is needed.
+- Takes the addon (`origin` or `source`), display name (`originTitle` or `sourceTitle`), `by` (`sourceTitle` or `source`, when sent for another addon), `kind` (the sender's own `type`), title, detail, image, type (unknown types fall back to `event`), category (when present), urgency (`urgency` or `requested`), and count from the record. No sender detection is needed (**tested in the simulator**, **not tested in the game**).
 - Keeps one entry for each notice (`id` is `<session>.<notice id>`). News about a notice (`updated`) replaces the old text and keeps its count. Later news about a deleted notice does not bring it back. The list puts alike ones on one row.
-- Records whether the notice was shown (`shown`; `expired` also records `shown`, and later events do not undo `shown`), waited (`waited`), was skipped (`skipped`), muted (`muted`), or withdrawn (`cancelled`).
+- A notice sent before MissedThat listened keeps the time it was sent (**tested in the simulator**, **not tested in the game**).
+- Records whether the notice was shown (`shown`; `expired` also records `shown`, and later events do not undo `shown`), waited (`waited`), was skipped (`skipped`), muted (`muted`), or withdrawn (`cancelled`). Bus events this version does not know are ignored (**tested in the simulator**, **not tested in the game**).
 - Muted notices are saved but hidden by default.
 - Normal or higher urgency is shown first, also at a login. The player's urgency limit from LibThatThat applies.
 - Privacy: skips protected values, text with player links, and anything that arrives in the same frame as player chat or the frame after. Known limit: notices that LibThatThat stored before MissedThat started are only checked for player links, because the bus does not say in which frame they were sent.
@@ -101,14 +102,15 @@ Pending bus release (**not tested in the game**):
 
 - The bus (`NullStatBonus/wow-libthatthat#110`) is not in a LibThatThat release yet.
 - `category` is planned on the LTT record (using the same category IDs as MissedThat) but not yet in a release. Each addon still chooses its own `type` names; unrecognized names fall back to `event`.
+- Still open: exact send times and a private flag, which wait for LibThatThat.
 
 ## Entry format and rules (tested in the simulator; reload, hide and undo, theme, and minimap button seen on Classic Era)
 
-History is saved per character in `SavedVariablesPerCharacter` (`MissedThatHistory`) (**seen in the game**: notices stay after a reload). Player rules, per-source switches (`MissedThatDB.off[method]`), the folding switch (`noFold`), the theme (`theme`, black by default), account-wide familiarity numbers (`session`, `known`), window place and size (`window`), and minimap button settings (`minimapAngle`, `noMinimap`) are saved for all characters in `SavedVariables` (`MissedThatDB`) (**tested in the simulator**; window place **seen in the game** on both clients; hide rule, theme, and minimap button **seen in the game** on Classic Era 1.15.9; not yet run on WoW Forever). No character name is stored. Damaged entries are dropped on load, and data from a newer version is left alone (the session uses an empty table that is not saved).
+History is saved per character in `SavedVariablesPerCharacter` (`MissedThatHistory`) (**seen in the game**: notices stay after a reload). Player rules, per-source switches (`MissedThatDB.off[method]`), the folding switch (`noFold`), the theme (`theme`, black by default), account-wide familiarity numbers (`session`, `known`), window place and size (`window`), and minimap button settings (`minimapAngle`, `noMinimap`) are saved for all characters in `SavedVariables` (`MissedThatDB`) (**tested in the simulator**; window place **seen in the game** on both clients; hide rule, theme, and minimap button **seen in the game** on Classic Era 1.15.9; not yet run on WoW Forever). No character name is stored. Damaged entries and values of a wrong type are dropped on load. Rule choices, types, and urgencies saved by a later version stay in the file (`later` on an entry) and count as the default (**tested in the simulator**, **not tested in the game**). Data from a newer version is left alone: when the account data comes from a newer version, nothing is recorded because the player's switches cannot be read, and the window and a chat line at login say so; when only the history comes from a newer version, recording goes on in an empty table that is not saved, and a chat line at login says so (**tested in the simulator**, **not tested in the game**).
 
 Identical repeats share one entry, with a `count` and the last 20 timestamps in `times` (**tested in the simulator**, **not tested in the game**). There is no read flag on each entry and no `needs action` field: a notice arrived since the last look when its `seq` number is higher than the last one read. It counts as new in the badge, window title, summary, and marks only when it is shown in front (not hidden or folded).
 
-Player rules apply when shown, so a rule change also covers older notices (**decided**, part of the approved issue #5 mockup; **tested in the simulator**; hide rule and undo **seen in the game** on Classic Era 1.15.9, not yet run on WoW Forever; rule speed still needs to be measured in the game). A rule can change `hide` (shown as "Show this": Automatic, Always, or Never), `group`, `urgency`, or `category`. Rules cover either an addon, or lines like one notice (same addon, method, type, and title apart from numbers, linked names, and the words after a last colon). The closer rule (lines like one notice) wins over an addon rule. An unknown sender can only have the second kind.
+Player rules apply when shown, so a rule change also covers older notices (**decided**, part of the approved issue #5 mockup; **tested in the simulator**; hide rule and undo **seen in the game** on Classic Era 1.15.9, not yet run on WoW Forever; rule speed still needs to be measured in the game). A rule can change `hide` (shown as "Show this": Automatic, Always, or Never), `group`, `urgency`, or `category`. Rules cover either an addon, or lines like one notice. On a LibThatThat notice, "Only lines like this" is saved under addon and `kind`, not under its words; rows and familiarity still go by the words (**tested in the simulator**, **not tested in the game**). Other notices keep the text key (same addon, method, type, and title apart from numbers, linked names, and the words after a last colon), and `rules.stem` says which version of the text matching made those keys (**tested in the simulator**, **not tested in the game**). The closer rule (lines like one notice) wins over an addon rule. An unknown sender can only have the second kind.
 
 Each stored entry uses these saved field names (**tested in the simulator**, **not tested in the game**). Fields a source does not provide stay empty (a missing category is shown as `other`).
 
@@ -118,6 +120,8 @@ Each stored entry uses these saved field names (**tested in the simulator**, **n
 | `at` | Latest timestamp |
 | `addon` | Addon identifier when known |
 | `name` | Display name from the addon list; an addon object's own name is used only when the folder is unknown |
+| `by` | Real sender when a notice is sent for another addon (**tested in the simulator**, **not tested in the game**) |
+| `kind` | Sender's own notice type for a LibThatThat notice (with the real sender in front when it is sent for another addon), used for "Only lines like this" rules (**tested in the simulator**, **not tested in the game**) |
 | `method` | Capture method (`chat`, `popup`, `aceconsole`, `error`, `raid`, `libsink`, `libthatthat`, `libtoast`) |
 | `id` | Notice ID from a source that gives one (for LibThatThat, `<session>.<notice id>`), so each notice keeps its own entry and count |
 | `sure` | Sender confidence (`known`, `likely`, `unknown`) |
@@ -125,13 +129,14 @@ Each stored entry uses these saved field names (**tested in the simulator**, **n
 | `category` | `combat`, `group`, `loot`, `money` (sales and money), `quests`, `world` (rares and world events), `skills` (skills and reputation), `supplies` (supplies and cooldowns), `addons` (addon messages: updates, status, addon errors); missing is `other`; unknown from LibThatThat is kept as sent (**decided**, set only by source or player rule) |
 | `title` | Short heading |
 | `detail` | Body text |
-| `image` | Icon or texture reference |
+| `image` | Icon or texture reference; a path over 260 characters is not saved (**tested in the simulator**, **not tested in the game**) |
 | `urgency` | `very_low`, `low`, `normal`, `high`, `emergency` (source level when given, otherwise `high` for `raid` and `normal` otherwise; rules can change it; **decided**) |
 | `result` | `shown`, `waited`, `skipped`, `muted`, `cancelled` (for LibThatThat, `expired` is stored as `shown`) |
 | `count` | Number of grouped repeats, or the sender's count for a notice with an `id` |
 | `times` | Up to the last 20 timestamps for identical repeats |
 | `fresh` | How many repeats arrived since the last look |
 | `session`, `known`, `often`, `login`, `first` | Session number, earlier sessions seen, total times seen, whether it arrived at login, and whether it was new at login for a known addon |
+| `later` | Unknown `type` or `urgency` values saved by a later version; kept in the file while counting as the default (**tested in the simulator**, **not tested in the game**) |
 
 ## History window (tested in the simulator; seen in the game on Classic Era)
 
@@ -152,9 +157,10 @@ History view (**tested in the simulator**; search, filter, hide and undo, and op
 - List by time (with "At login" and "Routine" folds) or by addon (with collapsible addon groups). Every line of an opened group shows the sender's icon or letter, smaller than the row above (**tested in the simulator** only).
 - Pointing at the age in a row shows the exact time, and ages refresh every 30 seconds while the window is open (**tested in the simulator** only).
 - Search, and filters by addon, type, urgency, and category. A second click on a filter or rule button closes its menu (**tested in the simulator** only).
-- Details drawer for any notice (with the summary line "Type: Event. Urgency: Normal. Category: ..."). The details show the exact local date and time with the age in brackets, one line per repeat for the last five (**tested in the simulator** only).
+- Details drawer for any notice (with the summary line "Type: Event. Urgency: Normal. Category: ..."). The details show the exact local date and time with the age in brackets, one line per repeat for the last five (**tested in the simulator** only). When a notice was sent for another addon (`by`), the details say "From X, sent by Y." (**tested in the simulator**, **not tested in the game**).
 - Rules ("Show this": Automatic, Always, or Never; group repeats; urgency; category) for the whole addon or only lines like it, with one undo.
 - "Show hidden" toggle at the bottom for hidden command replies, muted notices, and notices hidden by rules.
+- When account data comes from a newer version, the window says that nothing is recorded until MissedThat is updated (**tested in the simulator**, **not tested in the game**).
 
 ## Settings window (tested in the simulator; seen in the game on Classic Era)
 
@@ -183,7 +189,7 @@ Settings live in their own window in `MissedThat/Settings.lua`, built with LibTh
   7. A line seen in 3 or more earlier sessions and 10 or more times in all is routine.
   8. Everything else stays in front.
 - An unread line in front stays there until the player looks, even when it repeats at a login. Its higher urgency stays too.
-- Lines that differ only in numbers, linked names, or the words after a last colon are one kind. They share one row, which opens to show each line with its own details and rules. New and read lines never share a row. "Only lines like this" covers the same kind.
+- Lines that differ only in numbers, linked names, or the words after a last colon are one kind. They share one row, which opens to show each line with its own details and rules. New and read lines never share a row. "Only lines like this" covers the same kind, except on a LibThatThat notice where it uses addon and `kind` instead of the words (**tested in the simulator**, **not tested in the game**).
 - The minimap badge, the window title, and the new marks count only what is in front.
 - Search and filters show everything unfolded. One switch in settings turns folding off.
 - In the list, a title does not repeat the sender's name ("SellThat: ..." or "[SellThat] ..."). The details show the whole line.

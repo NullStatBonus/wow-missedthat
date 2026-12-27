@@ -245,3 +245,58 @@ ct.test("delete history keeps the rules", function(ctx)
     ctx.eq(#(S.View({ hidden = true })), 0, "empty"); ctx.eq(S.Summary().new, 0, "nothing new")
     ctx.eq(S.Urgency(S.Add(note("One"))), "low", "rule kept"); ctx.eq(S.View()[1].count, 1, "counts from one")
 end)
+
+ct.test("what a later version saved stays, and counts as the default here", { savedVariables = { MissedThatDB = { version = 1, rules = { addon = { SellThat = { urgency = "critical", sound = "off", hide = true } }, like = {} } } } }, function(ctx)
+    local S = open(ctx)
+    local rule = MissedThatDB.rules.addon.SellThat
+    ctx.eq(rule.urgency, "critical", "an unknown level stays"); ctx.eq(rule.sound, "off", "an unknown choice stays")
+    local e = S.Add(note("One")); ctx.eq(S.Urgency(e), "normal", "but is not used"); ctx.eq(S.Chosen(e, "addon", "urgency"), nil, "nor shown as chosen")
+    S.SetRule(e, "addon", "hide", nil); ctx.eq(MissedThatDB.rules.addon.SellThat.sound, "off", "also after a change")
+    MissedThatHistory.entries = { { title = "Later", method = "chat", addon = "SellThat", type = "progress", urgency = "critical", at = e.at, seq = 1 } }
+    S.Load(); e = S.View()[1].entry
+    ctx.eq(e.type, "event", "type"); ctx.eq(e.urgency, "normal", "urgency")
+    ctx.eq(e.later.type, "progress", "saved type"); ctx.eq(e.later.urgency, "critical", "saved urgency")
+    e.later = { type = "error", urgency = "high" }; S.Load(); e = S.View()[1].entry
+    ctx.eq(e.type, "error", "used once it is known"); ctx.eq(e.urgency, "high", "level too"); ctx.eq(e.later, nil, "nothing left over")
+end)
+
+ct.test("nothing is recorded while the player's choices cannot be read", { savedVariables = { MissedThatDB = { version = 9, off = { chat = true } } } }, function(ctx)
+    local S = ctx.ns.Store
+    for _, source in ipairs(ctx.ns.Window.SOURCES) do ctx.ok(S.off[source[1]], source[1] .. " is off") end
+    ctx.eq(S.newer, "account", "the reason"); ctx.eq(MissedThatDB.off.chat, true, "the saved choice stays")
+    ctx.ns.Window.Show(); ctx.advance(0.6)
+    ctx.ok(ctx.ns.Window.Parts().text.none:GetText():find("newer version", 1, true), "the window says why")
+end)
+
+ct.test("a notice can bring its own time, a long picture path is left out", function(ctx)
+    local S, clock = open(ctx)
+    local at = clock.at
+    clock.at = at + 600
+    ctx.eq(S.Add(note("Sent before", { sent = at })).at, at, "its own time")
+    ctx.eq(S.Add(note("Now")).at, at + 600, "the usual time")
+    ctx.eq(S.Add(note("Late news", { sent = at })).at, at + 600, "never before the one above it")
+    ctx.eq(S.Add(note("Ahead", { sent = at + 9e6 })).at, at + 600, "never in the future")
+    ctx.eq(S.Add(note("Picture", { image = ("x"):rep(300) })).image, nil, "too long"); ctx.eq(S.Add(note("Small", { image = "Interface\\Icons\\A" })).image, "Interface\\Icons\\A", "kept")
+end)
+
+ct.test("a newer saved history is reported at login, and other data is not", { savedVariables = { MissedThatHistory = { version = 9 } } }, function(ctx)
+    local said, real = {}, print
+    print = function(...) said[#said + 1] = table.concat({ ... }, " ") end
+    ctx.fire("PLAYER_LOGIN")
+    ctx.eq(ctx.ns.Store.off.chat, nil, "still recorded for now")
+    ctx.ns.Store.newer = nil; ctx.fire("PLAYER_LOGIN"); print = real
+    local n = 0; for _, line in ipairs(said) do if line:find("newer version of MissedThat", 1, true) then n = n + 1 end end
+    ctx.eq(n, 1, "said once")
+end)
+
+ct.test("a repeat and an undo keep what a later version saved, and times go forward", function(ctx)
+    local S, clock = open(ctx)
+    local a = S.Add(note("Same")); clock.at = clock.at + 1
+    a.type, a.urgency = "progress", "critical"; S.Load()
+    S.Add(note("Same")); local rows = S.View(); ctx.eq(#rows, 2, "an ordinary one stays apart"); ctx.eq(rows[2].entry.later.type, "progress", "nothing lost")
+    MissedThatDB.rules.addon.SellThat = { urgency = "critical" }
+    local old = S.SetRule(a, "addon", "urgency", "high"); S.SetRule(a, "addon", "urgency", old)
+    ctx.eq(MissedThatDB.rules.addon.SellThat.urgency, "critical", "undo brings it back")
+    S.Clear(); local x, y = S.Add(note("X")), S.Add(note("Y")); x.at = clock.at + 40; clock.at = clock.at + 10
+    ctx.eq(S.Add(note("X")).at, x.at, "not before its own last time"); ctx.ok(x.times[1] <= x.times[2], "in order")
+end)
