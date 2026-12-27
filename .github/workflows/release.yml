@@ -1,0 +1,52 @@
+name: Release
+# Push the tag vX.Y.Z to test, package and publish on GitHub. Run by hand, it only tests and packages.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Refuse what may not be published
+        if: github.ref_type == 'tag'
+        run: sh tools/package.sh release "$GITHUB_REF_NAME"
+      - name: Install LuaJIT
+        run: sudo apt-get update && sudo apt-get install -y luajit python3-venv
+      # The newest published CheckThat release. Use the same pin in every workflow.
+      - uses: actions/checkout@v5
+        with:
+          repository: NullStatBonus/wow-checkthat
+          ref: 379e1986b7180c0e38269247277e01a18d3b238f # v1.8.1
+          path: .checkthat
+      - run: .checkthat/tools/ct setup
+      - run: make check test plan CT=$PWD/.checkthat/tools/ct
+        env:
+          GH_TOKEN: ${{ github.token }} # gh downloads the public test libraries
+      - run: make package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MissedThat
+          path: build/MissedThat-*.zip
+          if-no-files-found: error
+  publish:
+    if: github.ref_type == 'tag'
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          name: MissedThat
+          path: build
+      - name: Publish the package with its changelog section
+        run: |
+          awk -v v="## ${GITHUB_REF_NAME#v}" '$0 == v { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > build/notes.md
+          gh release create "$GITHUB_REF_NAME" build/MissedThat-*.zip --verify-tag --title "MissedThat ${GITHUB_REF_NAME#v}" --notes-file build/notes.md
+        env:
+          GH_TOKEN: ${{ github.token }}
