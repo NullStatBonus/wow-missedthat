@@ -234,3 +234,13 @@ ct.test("on screen: an older copy of the library shows no controls that it does 
     handle.Get = function() local all = get(); all.textOpacity, all.iconOpacity = nil, nil; return all end
     open(ctx); for _, key in ipairs({ "textOpacity", "iconOpacity", "color" }) do ctx.eq(field(ctx, key), nil, key) end; ctx.ok(field(ctx, "opacity"), "the rest stays")
 end)
+
+ct.test("on screen: each group has its own number of notices, 3 until the player chooses", strict, function(ctx)
+    local N = open(ctx); N.Set("look", nil, { rows = 7 }); ctx.eq(field(ctx, "combat.rows"), nil, "not without an own group")
+    group(ctx, "combat", "Own toast group"); N.Toggle("combat"); local id = N.Get().categories.combat.display
+    local item = field(ctx, "combat.rows"); ctx.ok(item, "offered"); ctx.eq(item.inputs.value:GetText(), "3", "3, not the main number")
+    item.inputs.value:SetText("5"); ctx.advance(0.1); item.inputs.value:GetScript("OnEnterPressed")(item.inputs.value); ctx.advance(0.3)
+    ctx.eq(N.Get().displays[id].rows, 5, "its own"); ctx.eq(N.Get().rows, 7, "the main number stays"); ctx.eq(field(ctx, "combat.rows").inputs.value:GetText(), "5", "shown")
+    layout(ctx, 1); N.Undo(); ctx.eq(N.Get().displays[id].rows, 5, "undo brings it back")
+    field(ctx, "combat.rows").reset:Click(); ctx.advance(0.3); ctx.eq(N.Get().displays[id].rows, nil, "reset"); ctx.eq(field(ctx, "combat.rows").inputs.value:GetText(), "3", "3 again")
+end)

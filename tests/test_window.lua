@@ -426,3 +426,13 @@ ct.test("window: the text and pictures in the history follow the player's opacit
     W.Show(); ctx.advance(0.3); near(first().title:GetAlpha(), 0.5, "after a reload")
     O.Open("appearance"); O.themes.SetLook({ textOpacity = false, iconOpacity = false }); ctx.advance(1); near(first().title:GetAlpha(), 1, "solid again"); near(first().pic:GetAlpha(), 1, "the picture as well")
 end)
+
+ct.test("window: a smaller window opens again at the same place and size", { failOnError = true }, function(ctx)
+    local W, O = ctx.ns.Window, ctx.ns.Settings
+    W.Show(); O.Open("appearance"); O.themes.SetLook({ scale = 0.8 }); ctx.advance(1)
+    local f = W.view.frame
+    ctx.ok(math.abs(f:GetScale() - 0.8) < 0.001, "smaller"); f:ClearAllPoints(); f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 100, -90); ctx.advance(0.1)
+    local x, y, w = f:GetLeft(), f:GetTop(), f:GetWidth()
+    W.view.Close(); ctx.reload(); W = ctx.ns.Window; W.Show(); ctx.advance(0.5); f = W.view.frame
+    ctx.ok(math.abs(f:GetScale() - 0.8) < 0.001, "still smaller"); ctx.ok(math.abs(f:GetLeft() - x) < 1, "left " .. f:GetLeft() .. " " .. x); ctx.ok(math.abs(f:GetTop() - y) < 1, "top " .. f:GetTop() .. " " .. y); ctx.ok(math.abs(f:GetWidth() - w) < 1, "width")
+end)

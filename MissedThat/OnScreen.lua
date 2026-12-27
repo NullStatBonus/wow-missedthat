@@ -306,6 +306,10 @@ local function categoryItems(items, c)
         -- Icons follow the text of their group until they get their own opacity.
         return mine[key] or key == "iconOpacity" and mine.textOpacity or N.Get()[key]
     end, function(fields) return N.Set("display", id(), fields) end, apart, true) }) do add(item) end
+    -- LibThatThat shows 3 in a group without an own number, whatever the main group has.
+    add({ kind = "range", fieldKey = c .. ".rows", title = L["Most notices at once"], min = 1, max = 20, step = 1, exact = true, visible = apart, disabled = locked,
+        get = function() return (display() or {}).rows or 3 end, set = function(v) return N.Set("display", id(), { rows = v }) end,
+        reset = function() return N.Set("display", id(), { rows = false }) end })
     add({ kind = "choice", fieldKey = c .. ".maximum", title = L["Urgency limit"], choices = limits(), visible = opened, disabled = locked,
         get = function() return (N.Get().categories[c] or {}).maximum or "emergency" end, set = function(v) return N.Set("category", c, { maximum = v ~= "emergency" and v or false }) end })
     add({ actions = { { title = L["Move on screen"], disabled = fighting, run = function() N.Move(id()) end } }, visible = apart })

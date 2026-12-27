@@ -1,7 +1,7 @@
 local _, ns = ...
 ns.LibThatThatPins = {
     -- Release candidate for 1.0.21, not published. Replace it with the published 1.0.21 before MissedThat is released.
-    {major="LibThatThat-1.0", minor=21, sha256="12d89d74cff88ac9f7e8dc99435a60aa6b4590069be55b5c93b5726f033968da", revision="6067c7a9d5d4c65f698e5a119dc1969acd2fcb7f"},
+    {major="LibThatThat-1.0", minor=21, sha256="5ce7750962ff80ea2a2720a671293c137b60cf1702849ec17a4a755425d1adce", revision="380bfa12f6e0941875bdc699a0b4deae8f2bdaa2"},
 }
 -- Look up the current provider at use time, including after a LibStub upgrade.
 function ns.LTTProvider(minimum, ...)
