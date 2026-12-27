@@ -13,6 +13,7 @@ Locales.lua
 CheckThatBridge.lua
 Store.lua
 Interest.lua
+Clues.lua
 Sender.lua
 Capture.lua
 Sources/Areas.lua

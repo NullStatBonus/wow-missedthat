@@ -175,6 +175,7 @@ local function flush()
     gameErrors = { [now] = gameErrors[now] }
     for _, e in ipairs(kept) do
         e.name = e.addon and titleOf(e.addon) or e.name
+        guarded(function() e.clues = ns.Clues.At(e) end)
         guarded(ns.Store.Add, e)
     end
 end

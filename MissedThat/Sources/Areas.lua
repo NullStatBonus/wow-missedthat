@@ -3,9 +3,9 @@ local _, ns = ...
 local Capture = ns.Capture
 
 -- The client, and chat addons that draw player chat themselves, pass a chat type id after the colors. Notices do not.
-local function onChat(replaced, window, text, _, _, _, id)
+local function onChat(replaced, window, text, r, g, b, id)
     if ns.Protected(id) or id ~= nil then return end
-    Capture.Record("chat", replaced, { title = text, reply = true, window = window })
+    Capture.Record("chat", replaced, { title = text, reply = true, window = window, red = ns.Clues.Red(r, g, b) })
 end
 Capture.Source("chat", function()
     for i = 1, NUM_CHAT_WINDOWS or 10 do

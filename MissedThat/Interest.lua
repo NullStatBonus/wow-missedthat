@@ -35,7 +35,12 @@ function I.Load()
     for h, k in pairs(known) do
         local good = type(h) == "number" and type(k) == "table"
         for i = 1, 4 do good = good and whole(k[i]) end
-        if not good then known[h] = nil end
+        if not good then known[h] = nil
+        elseif k.seen ~= nil then
+            good = type(k.seen) == "table" and whole(k.seen.n) and k.seen.n > 0
+            for _, n in pairs(good and k.seen or {}) do good = good and whole(n) end
+            if not good then k.seen = nil end
+        end
     end
     prune()
 end
@@ -51,12 +56,30 @@ local function meet(key)
     return k[1] - 1, k[3]
 end
 
+local hashes = setmetatable({}, { __mode = "k" })
+-- How often lines of this kind came, and how often with each clue: { n, login, red, click, or a category }. Only counts.
+function I.Seen(e)
+    hashes[e] = hashes[e] or hash(S.Like(e))
+    local k = known[hashes[e]]
+    return k and k.seen, k
+end
+
+local function count(e, clues)
+    local seen, k = I.Seen(e)
+    if not k then return end -- just forgotten, because the list is full
+    if not seen then seen = { n = 0 }; k.seen = seen end
+    local function one(clue) if clue then seen[clue] = (seen[clue] or 0) + 1 end end
+    one("n"); one(I.login and "login"); one(clues.red and "red"); one(clues.click and "click"); one(clues.topic)
+end
+
 local function sender(e) return e.addon or e.name end
 
 -- Called for every notice that is saved, also for a repeat. keep: it waits unread in front, so it stays there.
-function I.Note(e, keep)
+-- clues: from Clues.At, when the notice was captured.
+function I.Note(e, keep, clues)
     e.session = S.account.session
     local sessions, often = meet(S.Like(e))
+    count(e, clues or {})
     local first
     if I.login and sender(e) then
         -- What is new at a login is a line that this addon has not said at a login before.

@@ -7,11 +7,13 @@ ns.Store = Store
 
 ns.URGENCY = { "very_low", "low", "normal", "high", "emergency" }
 ns.CATEGORIES = { "combat", "group", "loot", "money", "quests", "world", "skills", "supplies", "addons", "other" }
+ns.DRAWERS = { "alert", "error", "reply", "chat" }
 ns.TYPES = { "event", "question", "error", "status", "update", "reply" }
 
-local rank, isType = {}, {}
+local rank, isType, isDrawer = {}, {}, {}
 for i, id in ipairs(ns.URGENCY) do rank[id] = i end
 for _, id in ipairs(ns.TYPES) do isType[id] = true end
+for _, id in ipairs(ns.DRAWERS) do isDrawer[id] = true end
 
 -- Fields a caller can give, and the longest text that is saved.
 -- kind: the sender's own name for this kind of notice. by: who sent it, when that is another addon than the one it is for.
@@ -111,12 +113,13 @@ local function allowed(field, value)
     if ns.Protected(value) then return end
     if field == "hide" or field == "group" then return type(value) == "boolean" end
     if field == "urgency" then return rank[value] ~= nil end
+    if field == "drawer" then return isDrawer[value] == true end
     return field == "category" and type(value) == "string"
 end
 -- A later version can save choices and words that this one does not know. They stay, and count as not chosen here.
 local function damaged(field, value)
     if field == "hide" or field == "group" then return type(value) ~= "boolean" end
-    return (field == "urgency" or field == "category") and type(value) ~= "string"
+    return (field == "urgency" or field == "category" or field == "drawer") and type(value) ~= "string"
 end
 local function chosen(rule, field)
     local value = rule and rule[field]
@@ -250,7 +253,7 @@ function Store.Add(notice)
     end
     db.seq = db.seq + 1
     e.at, e.seq = now, db.seq
-    ns.Interest.Note(e, waits)
+    ns.Interest.Note(e, waits, notice.clues)
     list[#list + 1] = e
     while #list > Store.cap do forget(table.remove(list, 1)) end
     if Store.added then Store.added() end
@@ -268,7 +271,7 @@ function Store.Rule(e, field)
     return chosen(e.addon and rules.addon[e.addon], field)
 end
 
--- scope is "addon" or "like". field is hide, group, urgency or category. nil removes the choice.
+-- scope is "addon" or "like". field is hide, group, urgency, category or drawer. nil removes the choice.
 -- Returns the old choice, so that the player can undo.
 function Store.SetRule(e, scope, field, value)
     if ns.Protected(value) or value ~= nil and damaged(field, value) then return end -- undo can bring back a choice of a later version
