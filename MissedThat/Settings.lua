@@ -47,7 +47,7 @@ end
 
 O.COMMANDS = {
     { "/missedthat", L["Open or close the history."] }, { "/missedthat settings", L["Open settings."] },
-    { "/missedthat settings <page>", L["Open one page: home, sources, appearance, advanced or about."] },
+    { "/missedthat settings <page>", L["Open one page: home, sources, screen, appearance, advanced or about."] },
 }
 
 local function sources()
@@ -81,6 +81,7 @@ local function pages(lib)
                 function() return not S.account.noMinimap end, function(on) S.account.noMinimap = not on or nil; ns.Minimap.Refresh() end),
         } })),
         assert(lib.NewFormPage({ id = "sources", title = L["Sources"], group = L["Setup"], items = sources() })),
+        assert(lib.NewFormPage({ id = "screen", title = L["On screen"], group = L["Display"], items = ns.OnScreen.Items() })),
         assert(lib.NewFormPage({ id = "appearance", title = L["Appearance"], group = L["Display"], items = {
             { heading = L["Theme"], rule = true },
             themes() and themes().Field() or { description = L["Update LibThatThat to choose a theme."] },

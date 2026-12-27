@@ -52,5 +52,14 @@ ct.test("screens", {}, function(ctx)
     for i = 1, 3 do add(0, "RestedXP Guides", "chat", "RestedXP Guides: Targeting macro updated with: " .. ({ "Dink", "Khara", "Harick" })[i]) end
     W.hidden = nil; W.Refresh(); ctx.advance(0.3); W.Parts().list.buttons[1]:Click(); ctx.advance(0.3); ctx.capture("stack"); W.Parts().list.buttons[1]:Click(); ctx.advance(0.3)
     W.view.Close()
+    local join = LibStub("LibThatThat-1.0").RegisterNotices
+    for id, category in pairs({ SellThat = "money", KeepThat = "loot" }) do assert(join(id, { title = id, saved = {}, category = category })) end
+    ns.Settings.Open("screen"); ctx.advance(0.3); ctx.capture("settings-screen-top")
+    local N = ns.OnScreen
+    N.handle.OpenSettings = function() return true end
+    N.handle.SetDisplay("combat", { scale = 1.2 }); N.handle.SetCategory("combat", { display = "combat", maximum = "high" }); N.handle.SetCategory("loot", { muted = true }); N.Toggle("combat"); ctx.advance(0.3)
+    local scroll = ns.Settings.window.form.frame
+    while scroll and not scroll.SetVerticalScroll do scroll = scroll:GetParent() end
+    if scroll then scroll:SetVerticalScroll(330); ctx.advance(0.1); ctx.capture("settings-screen-category"); N.Toggle("combat"); ctx.advance(0.3); scroll:SetVerticalScroll(ns.Settings.window.form.frame:GetHeight() - 330); ctx.advance(0.1); ctx.capture("settings-screen-end") end
     for _, page in ipairs({ "home", "sources", "appearance", "advanced", "about" }) do ns.Settings.Open(page); ctx.advance(0.3); ctx.capture("settings-" .. page) end
 end)

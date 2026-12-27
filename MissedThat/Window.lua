@@ -22,7 +22,7 @@ local SOURCES = {
 }
 local RESULT = { shown = L["It was shown on screen."], waited = L["It waited to be shown."], skipped = L["It was not shown: there was no room."],
     muted = L["It was not shown: you muted it."], cancelled = L["It was withdrawn before it was shown."] }
-W.SOURCES = SOURCES
+W.SOURCES, W.CATEGORY, W.URGENCY = SOURCES, CATEGORY, URGENCY
 local METHOD = {}
 for _, source in ipairs(SOURCES) do METHOD[source[1]] = source[2] end
 

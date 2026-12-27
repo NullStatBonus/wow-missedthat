@@ -5,7 +5,7 @@ local function row(ctx, n) return ctx.ns.Settings.window.form.rows[n] end
 
 ct.test("settings: the pages and their order match the sibling addons", strict, function(ctx)
     local O = ctx.ns.Settings
-    for _, page in ipairs({ "home", "sources", "appearance", "advanced", "about" }) do
+    for _, page in ipairs({ "home", "sources", "screen", "appearance", "advanced", "about" }) do
         O.Open(page); ctx.advance(0.1); ctx.eq(O.window.id, page, page)
     end
     O.Open("nonsense"); ctx.eq(O.window.id, "home", "an unknown page")

@@ -36,6 +36,7 @@ frame:SetScript("OnEvent", function(self, event, loaded)
     if loaded ~= name then return end
     self:UnregisterEvent("ADDON_LOADED")
     ns.Store.Load()
+    ns.OnScreen.Join()
     ns.Store.added = ns.Changed
     ns.Minimap.Refresh()
 end)
