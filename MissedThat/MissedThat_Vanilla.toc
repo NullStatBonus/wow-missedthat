@@ -2,7 +2,7 @@
 ## Title: MissedThat
 ## Notes: Shows the notices from your addons that you missed.
 ## Author: NullStatBonus
-## IconTexture: Interface\Icons\INV_Letter_15
+## IconTexture: Interface\AddOns\MissedThat\Media\icon.tga
 ## Version: 0.1.0
 ## SavedVariables: MissedThatDB
 ## SavedVariablesPerCharacter: MissedThatHistory

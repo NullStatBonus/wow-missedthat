@@ -187,6 +187,7 @@ ct.test("minimap: the number of new notices, clicks, and turning it off", strict
     local M = ctx.ns.Minimap
     S.Add(note("DBM", "one")); S.Add(note("DBM", "two")); ctx.advance(0.6)
     ctx.eq(tostring(M.button.count:GetText()), "2", "count")
+    ctx.eq(M.button.icon:GetTexture(), "Interface\\AddOns\\MissedThat\\Media\\icon.tga", "our own icon")
     M.button:Click("LeftButton"); ctx.ok(W.IsShown(), "opens"); M.button:Click("LeftButton"); ctx.ok(not W.IsShown(), "closes")
     ctx.eq(M.button.count:GetText() or "", "", "read")
     M.button:Click("RightButton"); ctx.eq(ctx.ns.Settings.window.id, "home", "settings")

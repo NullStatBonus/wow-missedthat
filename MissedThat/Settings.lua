@@ -119,7 +119,7 @@ function O.Open(page)
         local lib, why = ns.LTTProvider(20, "NewSettingsWindow", "NewFormPage", "NewTabbedPage", "NewAbout", "NewCommandList", "NewConfirmation")
         if not lib then print("MissedThat: " .. L["The window cannot open: %s"]:format(tostring(why))); return end
         O.window = assert(lib.NewSettingsWindow(O.Dress({ app = name, title = L["MissedThat"], addonTitle = L["Addon"], native = true, width = 760, height = 520,
-            icon = "Interface\\Icons\\INV_Letter_15", formLayout = { headings = "rule", actions = "flow", maxWidth = 600 }, pages = pages(lib) })))
+            icon = "Interface\\AddOns\\MissedThat\\Media\\icon.tga", formLayout = { headings = "rule", actions = "flow", maxWidth = 600 }, pages = pages(lib) })))
     end
     page = strlower(strtrim(page or ""))
     O.window.Open(O.window.HasPage(page) and page or "home")

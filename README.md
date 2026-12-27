@@ -1,5 +1,7 @@
 # MissedThat
 
+![MissedThat icon](docs/images/missedthat-icon.png)
+
 MissedThat is a World of Warcraft addon in progress for WoW Forever (interface 16001) and Classic Era (interface 11509).
 
 Promise: see what you missed, and what to do about it, with less guesswork.
@@ -8,10 +10,10 @@ Promise: see what you missed, and what to do about it, with less guesswork.
 
 In progress, not released. Tested in the simulator on both clients.
 
-- Seen in the game on Classic Era 1.15.9 (2026-12-26): `plans/missedthat.yaml` passed 11 of 12 steps (reload, open from minimap, what is shown first, search and filter, hide and undo, settings, theme, window in a fight, and a whisper staying out). The last step (errors) could not be judged because CheckThat's list of blocked actions was full of older entries; its error and blocked lists do not mention MissedThat.
-- Seen in the game on WoW Forever 1.60.1: capture, sender names, history kept after a reload, and the history window opening and keeping its place. `plans/missedthat.yaml` has not run on WoW Forever yet.
+- Seen in the game on Classic Era 1.15.9 and WoW Forever 1.60.1 (71619) (2026-12-26): `plans/missedthat.yaml` passed 11 of 12 steps on both clients (reload, open from minimap, what is shown first, search and filter, hide and undo, settings, theme, window in a fight, and a whisper staying out). The last step (errors) could not be judged on either client because CheckThat's list of blocked actions was full of older entries; its error and blocked lists do not mention MissedThat. The plan was changed after both runs so that a full list no longer blocks that step; the changed step has not run in the game yet.
+- Seen in the game on both clients (2026-12-26): capture, sender names, the history window keeping its place, and LibThatThat shared notices from LibThatThat's own test addon (event notices with their urgency and with the results shown and cancelled).
 - Tested in the simulator only: second click closing filter and rule menus, smaller sender icon or letter on lines in an opened group, exact local date and time in details (last five repeats), hovering an age for the exact time, and 30-second age refresh.
-- Not yet proven in the game: the game-error filter and LibThatThat shared notices.
+- Not yet proven in the game: the game-error filter, and muted, waiting, and skipped results or normal-addon notices from LibThatThat.
 - Dungeons, long busy chat, and protected text through LibSink and pop-ups are not tested in the game (see [docs/RESEARCH.md](docs/RESEARCH.md)).
 
 ## What it does
@@ -29,7 +31,7 @@ The settings window is built with LibThatThat's `NewSettingsWindow`, with the sa
 
 Closing the history window, or logging out while it is open, marks everything as read. Window place and size (`window`), the minimap button (`minimapAngle`, `noMinimap`), the folding switch (`noFold`), the theme (`theme`), and account-wide familiarity numbers (saved as numbers, never as text) are saved for all characters in `MissedThatDB`.
 
-MissedThat includes an unpublished LibThatThat release candidate for 1.0.21 (minor 21, commit `5222a15`) for its windows, so you do not need to install LibThatThat separately. It must be replaced by the published 1.0.21 before MissedThat is released. This candidate has shared notices ([wow-libthatthat issue #110](https://github.com/NullStatBonus/wow-libthatthat/issues/110)), so the listener in `MissedThat/Sources/LibThatThat.lua` works with it and its switch is listed under Settings > Sources (tested in the simulator on both clients in `tests/test_shared_notices.lua`, not tested in the game; no released LibThatThat has shared notices yet). The first version does not include per-addon code and does not show notices twice.
+MissedThat includes an unpublished LibThatThat release candidate for 1.0.21 (minor 21, commit `5222a15`) for its windows, so you do not need to install LibThatThat separately. It must be replaced by the published 1.0.21 before MissedThat is released. This candidate has shared notices ([wow-libthatthat issue #110](https://github.com/NullStatBonus/wow-libthatthat/issues/110)), so the listener in `MissedThat/Sources/LibThatThat.lua` works with it and its switch is listed under Settings > Sources (tested in the simulator on both clients in `tests/test_shared_notices.lua`; event notices with urgency and shown or cancelled results from LibThatThat's test addon are seen in the game on both clients, while muted, waiting, and skipped results and notices from a normal addon are not yet seen in the game; no released LibThatThat has shared notices yet). The first version does not include per-addon code and does not show notices twice.
 
 ## Privacy
 

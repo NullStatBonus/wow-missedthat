@@ -11,6 +11,7 @@ check:
 	@diff build/Vanilla.toc build/Camelot.toc && echo "ok  both TOCs match"
 	@v=MissedThat/Libs/LibThatThat-1.0; s=$$( (sha256sum $$v/LibThatThat-1.0.lua || shasum -a 256 $$v/LibThatThat-1.0.lua) 2>/dev/null | cut -d' ' -f1); test -n "$$s" && grep -q "$$s" $$v/Versions.lua && echo "ok  LibThatThat is the pinned file"
 	@! grep -q "Release candidate" MissedThat/Libs/LibThatThat-1.0/Versions.lua || echo "note  LibThatThat is a release candidate: replace it before a release"
+	@test -s MissedThat/Media/icon.tga && echo "ok  the icon is there"
 # Checks the in-game test plan and writes the import text to build/missedthat.ct.
 plan: stage
 	@set -e; p=plans/missedthat.yaml; "$(CT)" validate $$p --strict --addon-src MissedThat; "$(CT)" compile $$p -o build/missedthat.ct; \
