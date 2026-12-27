@@ -220,6 +220,19 @@ local function percent(key, title, low, high, get, set, visible, reset)
         get = function() return math.floor(get() * 100 + 0.5) end, set = function(v) return set(v / 100) end }
 end
 
+local BLACK = { 0, 0, 0 }
+-- The rest of the look. own: a group can go back to what counts for all.
+local function tones(prefix, read, write, visible, own)
+    -- Another addon can bring a library that lacks these.
+    local function known() return N.Get().textOpacity ~= nil and (not visible or visible()) end
+    local function item(key, title)
+        return percent(prefix .. key, title, 0, 100, function() return read(key) or 1 end, function(v) return write({ [key] = v }) end, known, own and function() return write({ [key] = false }) end)
+    end
+    return item("textOpacity", L["Text opacity"]), item("iconOpacity", L["Icon opacity"]),
+        { kind = "color", pick = true, fieldKey = prefix .. "color", title = L["Background color"], visible = known, disabled = locked, reset = own and function() return write({ color = false }) end,
+            get = function() return read("color") or BLACK end, set = function(v) return write({ color = { v[1], v[2], v[3] } }) end }
+end
+
 local function limits()
     local out = { { id = "emergency", title = L["No limit"] } }
     for i = #ns.URGENCY - 1, 1, -1 do
@@ -287,7 +300,12 @@ local function categoryItems(items, c)
     end
     add({ fieldKey = c, create = function(parent) return categoryRow(parent, c) end })
     look("scale", L["Size"], 50, 200)
-    look("opacity", L["Background"], 0, 100)
+    look("opacity", L["Background opacity"], 0, 100)
+    for _, item in ipairs({ tones(c .. ".", function(key)
+        local mine = display() or {}
+        -- Icons follow the text of their group until they get their own opacity.
+        return mine[key] or key == "iconOpacity" and mine.textOpacity or N.Get()[key]
+    end, function(fields) return N.Set("display", id(), fields) end, apart, true) }) do add(item) end
     add({ kind = "choice", fieldKey = c .. ".maximum", title = L["Urgency limit"], choices = limits(), visible = opened, disabled = locked,
         get = function() return (N.Get().categories[c] or {}).maximum or "emergency" end, set = function(v) return N.Set("category", c, { maximum = v ~= "emergency" and v or false }) end })
     add({ actions = { { title = L["Move on screen"], disabled = fighting, run = function() N.Move(id()) end } }, visible = apart })
@@ -391,7 +409,8 @@ function N.Items()
         { kind = "choice", fieldKey = "grow", title = L["Stack direction"], disabled = locked,
             choices = { { id = "auto", title = L["Automatic"] }, { id = "up", title = L["Up"] }, { id = "down", title = L["Down"] } },
             get = function() return N.Get().grow or "auto" end, set = function(v) return N.Set("look", nil, { grow = v ~= "auto" and v or false }) end },
-        percent("opacity", L["Background"], 0, 100, get("opacity"), set("opacity")),
+        percent("opacity", L["Background opacity"], 0, 100, get("opacity"), set("opacity")),
+        tones("", function(key) return N.Get()[key] end, function(fields) return N.Set("look", nil, fields) end),
     }) do items[#items + 1] = item end
     addonItems(items)
     return items

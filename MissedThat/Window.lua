@@ -55,9 +55,23 @@ local lib, view, main, area, rail, list, drawer, menu, probe
 local openMove, setToast
 local tools, foot, rule, text = {}, {}, {}, {}
 
+-- LibThatThat applies the player's opacity to its own controls. These are ours: [region] = the choice it follows.
+local ours, look = {}, nil
+local function paint(region) region:SetAlpha(look[ours[region]] or 1) end
+local function mine(region, key)
+    look = look or ns.Settings.Look() or {}
+    ours[region] = key; paint(region)
+    return region
+end
+-- A new text color also sets the opacity back.
+local function ink(s, color) s:SetTextColor(unpack(color)); paint(s) end
+function W.Paint(new)
+    look = new or {}
+    for region in pairs(ours) do paint(region) end
+end
 local function label(parent, font, color)
-    local s = parent:CreateFontString(nil, "OVERLAY", font)
-    s:SetJustifyH("LEFT"); s:SetTextColor(unpack(color))
+    local s = mine(parent:CreateFontString(nil, "OVERLAY", font), "textOpacity")
+    s:SetJustifyH("LEFT"); ink(s, color)
     return s
 end
 local function place(region, x, y, width, height)
@@ -102,6 +116,7 @@ local function regions(b)
         dot = b:CreateTexture(nil, "OVERLAY"), letter = b:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge"),
         title = label(b, "GameFontHighlight", INK), detail = label(b, "GameFontHighlightSmall", DIM), why = label(b, "GameFontHighlightSmall", DIM),
         who = label(b, "GameFontHighlightSmall", DIM), at = label(b, "GameFontHighlightSmall", DIM) }
+    for _, r in ipairs({ m.pic, m.tile, m.letter }) do mine(r, "iconOpacity") end
     m.back:SetAllPoints(); m.dot:SetSize(7, 7); m.dot:SetColorTexture(1, 0.54, 0.36, 1)
     for _, s in ipairs({ m.title, m.detail, m.why, m.who, m.at }) do s:SetWordWrap(false); s:SetMaxLines(1) end
     -- Over the time only. A click still reaches the row.
@@ -143,10 +158,10 @@ local function drawRow(b, row, width)
     local m = regions(b)
     for _, region in pairs(m) do region:Hide() end
     b.move.frame:Hide(); b.toast.frame:Hide()
-    m.title:SetTextColor(unpack(INK))
+    ink(m.title, INK)
     if row.kind ~= "notice" then
         m.back:SetColorTexture(0.07, 0.085, 0.1, 1); m.back:Show()
-        m.title:SetTextColor(unpack(GOLD)); m.title:SetText(row.text); m.title:Show()
+        ink(m.title, GOLD); m.title:SetText(row.text); m.title:Show()
         if row.kind == "group" then
             m.pic:SetTexture(row.shut and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up")
             m.pic:SetTexCoord(0, 1, 0, 1); place(m.pic, 8, 6, 16, 16); m.pic:Show()
@@ -174,7 +189,7 @@ local function drawRow(b, row, width)
     local ring = width >= 420 and ns.Toasts.Can(e) and math.max(wide(L["Toast on"], 26, 120), wide(L["Toast off"], 26, 120)) or 0
     local x, room = 50, width - 50 - side - 16 - (ring > 0 and ring + 6 or 0)
     local new, receipt = marked(r) and not row.part, r.stack and r.place == "activity"
-    if new then place(m.dot, x, 10); m.dot:Show(); m.title:SetTextColor(unpack(NEW)) end
+    if new then place(m.dot, x, 10); m.dot:Show(); ink(m.title, NEW) end
     inset = new and 13 or 0
     m.title:SetText(headline(e) .. (r.count > 1 and not receipt and "  |cffc4bfb3x" .. r.count .. "|r" or ""))
     place(m.title, x + inset, 7, room - inset, 14); m.title:Show()

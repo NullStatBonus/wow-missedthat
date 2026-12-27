@@ -411,3 +411,18 @@ ct.test("window: a line another addon prints appears while the window is open, i
         ctx.ok(shown(ctx):find("live " .. (i == 1 and "first" or "second"), 1, true), by)
     end
 end)
+
+ct.test("window: the text and pictures in the history follow the player's opacity", { failOnError = true }, function(ctx)
+    local W, O = ctx.ns.Window, ctx.ns.Settings
+    ctx.ns.Store.Add({ addon = "DBM", method = "chat", title = "one", image = 134400, urgency = "high", category = "world" })
+    W.Show(); ctx.advance(0.3)
+    -- The game keeps opacity in steps of 1/255.
+    local function near(got, want, what) ctx.ok(math.abs(got - want) < 0.005, what .. " " .. got) end
+    local function first() return W.Parts().list.buttons[1].missedThat end
+    near(first().title:GetAlpha(), 1, "solid at first"); near(first().pic:GetAlpha(), 1, "the picture too")
+    O.Open("appearance"); O.themes.SetLook({ textOpacity = 0.5, iconOpacity = 0.25 }); ctx.advance(1)
+    near(first().title:GetAlpha(), 0.5, "text"); near(first().at:GetAlpha(), 0.5, "the time"); near(first().pic:GetAlpha(), 0.25, "picture"); near(W.Parts().text.sum:GetAlpha(), 0.5, "the summary")
+    ctx.reload(); W, O = ctx.ns.Window, ctx.ns.Settings
+    W.Show(); ctx.advance(0.3); near(first().title:GetAlpha(), 0.5, "after a reload")
+    O.Open("appearance"); O.themes.SetLook({ textOpacity = false, iconOpacity = false }); ctx.advance(1); near(first().title:GetAlpha(), 1, "solid again"); near(first().pic:GetAlpha(), 1, "the picture as well")
+end)

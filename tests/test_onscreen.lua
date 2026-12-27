@@ -211,3 +211,26 @@ ct.test("on screen: says why no sample shows when MissedThat is muted in the lib
     local button; for _, row in ipairs(ctx.ns.Settings.window.form.rows) do for _, b in ipairs(row.buttons or {}) do if b.title:GetText() == "More choices for each addon" then button = b end end end
     ctx.ok(button and button:IsVisible(), "the button it names is there, also when no addon sends")
 end)
+
+ct.test("on screen: text, icons and the background color can change for all and for one group", strict, function(ctx)
+    local N = open(ctx); join("KeepThat", "loot")
+    for _, key in ipairs({ "textOpacity", "iconOpacity", "color" }) do ctx.ok(field(ctx, key), key .. " for all"); ctx.eq(field(ctx, "combat." .. key), nil, key .. " not without an own group") end
+    N.Set("look", nil, { textOpacity = 0.7, color = { 0.1, 0.2, 0.3 } }); ctx.eq(N.Get().textOpacity, 0.7, "text"); ctx.eq(N.Get().iconOpacity, 0.7, "icons follow the text"); ctx.eq(N.Get().color[3], 0.3, "color")
+    group(ctx, "combat", "Own toast group"); N.Toggle("combat"); local id = N.Get().categories.combat.display
+    for _, key in ipairs({ "textOpacity", "iconOpacity", "color" }) do ctx.ok(field(ctx, "combat." .. key), key .. " for the group") end
+    N.Set("display", id, { textOpacity = 0.4, color = { 1, 0, 0 } }); ctx.eq(N.Get().displays[id].textOpacity, 0.4, "its own"); ctx.eq(N.Get().textOpacity, 0.7, "not the others")
+    layout(ctx, 1); N.Undo(); ctx.eq(N.Get().displays[id].textOpacity, 0.4, "undo brings the text back"); ctx.eq(N.Get().displays[id].color[1], 1, "and the color")
+end)
+
+ct.test("on screen: the own look of an addon stays through a quick layout and its undo", strict, function(ctx)
+    local N = open(ctx); join("SellThat", "money"); N.handle.SetAddon("SellThat", { detached = true, rows = 3, scale = 1.5, textOpacity = 0.5, color = { 0, 0, 1 } })
+    layout(ctx, 2); layout(ctx, 1); N.Undo(); N.Set("addon", "SellThat", { muted = true })
+    local mine = N.Get().sources.SellThat
+    ctx.eq(mine.rows, 3, "rows"); ctx.eq(mine.scale, 1.5, "size"); ctx.eq(mine.textOpacity, 0.5, "text"); ctx.eq(mine.color[3], 1, "color")
+end)
+
+ct.test("on screen: an older copy of the library shows no controls that it does not have", strict, function(ctx)
+    ctx.advance(0.3); ctx.ns.OnScreen.Join(); local handle = ctx.ns.OnScreen.handle; local get = handle.Get
+    handle.Get = function() local all = get(); all.textOpacity, all.iconOpacity = nil, nil; return all end
+    open(ctx); for _, key in ipairs({ "textOpacity", "iconOpacity", "color" }) do ctx.eq(field(ctx, key), nil, key) end; ctx.ok(field(ctx, "opacity"), "the rest stays")
+end)

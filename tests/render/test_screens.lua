@@ -62,4 +62,8 @@ ct.test("screens", {}, function(ctx)
     if scroll then scroll:SetVerticalScroll(330); ctx.advance(0.1); ctx.capture("settings-screen-category"); N.Toggle("combat"); ctx.advance(0.3); scroll:SetVerticalScroll(ns.Settings.window.form.frame:GetHeight() - 330); ctx.advance(0.1); ctx.capture("settings-screen-end") end
     N.Arrange("corner"); if scroll then scroll:SetVerticalScroll(0) end; ctx.advance(0.5); ctx.capture("settings-screen-quick")
     for _, page in ipairs({ "home", "sources", "appearance", "advanced", "about" }) do ns.Settings.Open(page); ctx.advance(0.3); ctx.capture("settings-" .. page) end
+    ns.Settings.Open("appearance"); ctx.advance(0.3); ns.Settings.window.tabs.buttons[2]:Click(); ctx.advance(0.3); ctx.capture("settings-appearance-notices")
+    scroll = ns.Settings.window.form.frame
+    while scroll and not scroll.SetVerticalScroll do scroll = scroll:GetParent() end
+    if scroll then scroll:SetVerticalScroll(400); ctx.advance(0.1); ctx.capture("settings-appearance-notices-end"); scroll:SetVerticalScroll(0) end
 end)

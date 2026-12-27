@@ -4,11 +4,18 @@ local L, S = ns.L, ns.Store
 local O = {}
 ns.Settings = O
 
+-- What the player changed on top of the theme: opacity, size and color. LibThatThat fills it.
+local function look()
+    if type(S.account.look) ~= "table" then S.account.look = {} end
+    return S.account.look
+end
+
 -- Every window follows the player's theme. Black is the default. The same choices as in the sibling addons.
 local function themes()
     if O.themes == nil then
         local lib = ns.LTTProvider(20, "NewThemes")
-        O.themes = lib and lib.NewThemes({ get = function() return S.account.theme or "black" end, set = function(id) S.account.theme = id; ns.Report("theme", id); return true end,
+        O.themes = lib and lib.NewThemes({ id = name, addon = L["MissedThat"], saved = S.account, look = look, applied = function(style) ns.Window.Paint(style.look) end,
+            get = function() return S.account.theme or "black" end, set = function(id) S.account.theme = id; ns.Report("theme", id); return true end,
             themes = { { id = "black", title = L["Black"], style = { ["surface.panel.fill"] = { 0, 0, 0 }, ["toast.panel.fill"] = { 0, 0, 0 } } } },
             strings = { title = L["Theme"], help = L["Changes the colors of every MissedThat window."], classic = L["Classic"], applying = L["Applying theme"] } }) or false
     end
@@ -19,6 +26,12 @@ function O.Dress(options)
     local all = themes()
     if all then options.style = all.Style() else options.rgb, options.popupRgb = { 0, 0, 0 }, { 0, 0, 0 } end
     return options
+end
+
+-- The opacity that the player chose for windows, or nil. An older LibThatThat has none.
+function O.Look()
+    local all = themes()
+    return all and all.Style().look
 end
 
 local function check(key, title, help, get, set)
@@ -64,6 +77,28 @@ local function sources()
     return items
 end
 
+-- The two tabs that every addon with LibThatThat has. Another addon can bring an older copy without them.
+local function appearance(lib)
+    local all, source = themes(), ns.OnScreen.Source()
+    if not all or not all.SettingsTab then
+        return assert(lib.NewFormPage({ id = "appearance", title = L["Appearance"], group = L["Display"], items = {
+            { heading = L["Theme"], rule = true },
+            all and all.Field() or { description = L["Update LibThatThat to choose a theme."] },
+        } }))
+    end
+    local tabs = { assert(all.SettingsTab({ strings = L })) }
+    -- That tab can change other addons, so it follows the lock of the page "On screen".
+    local now = ns.OnScreen.Get()
+    if source and source.SettingsTab and not (now and now.readOnly) then
+        tabs[2] = assert(source.SettingsTab({ strings = L, after = {
+            { heading = L["Groups on screen"], rule = true },
+            { description = L["Give a category its own toast group, or choose a quick layout."] },
+            { actions = { { title = L["Groups and layouts"], run = function() O.Open("screen") end } } },
+        } }))
+    end
+    return assert(lib.NewTabbedPage({ id = "appearance", title = L["Appearance"], group = L["Display"], tabs = tabs }))
+end
+
 local function pages(lib)
     local about, list
     return {
@@ -80,10 +115,7 @@ local function pages(lib)
         } })),
         assert(lib.NewFormPage({ id = "sources", title = L["Sources"], group = L["Setup"], items = sources() })),
         assert(lib.NewFormPage({ id = "screen", title = L["On screen"], group = L["Display"], items = ns.OnScreen.Items() })),
-        assert(lib.NewFormPage({ id = "appearance", title = L["Appearance"], group = L["Display"], items = {
-            { heading = L["Theme"], rule = true },
-            themes() and themes().Field() or { description = L["Update LibThatThat to choose a theme."] },
-        } })),
+        appearance(lib),
         assert(lib.NewFormPage({ id = "advanced", title = L["Advanced"], group = L["Addon"], items = {
             { heading = L["Kept on this computer"], rule = true },
             live(function() return L["%d of %d notices. Those older than %d days are removed."]:format(S.Summary().total, S.cap, S.keep / 86400) end),
@@ -129,6 +161,7 @@ end
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("PLAYER_LOGIN"); frame:RegisterEvent("PLAYER_REGEN_ENABLED")
 frame:SetScript("OnEvent", function(self)
+    themes() -- other addons can need the shared theme that we saved
     if InCombatLockdown() then return end
     local lib = ns.LTTProvider(20, "NewSettingsLauncher")
     O.launcher = lib and lib.NewSettingsLauncher({ Open = O.Open, HasPage = function(id) return id == "home" end },
