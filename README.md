@@ -1,5 +1,7 @@
 # MissedThat
 
+![MissedThat icon](docs/images/missedthat-icon.png)
+
 MissedThat is a World of Warcraft addon in progress for WoW Forever (interface 16001) and Classic Era (interface 11509).
 
 Promise: see what you missed, and what to do about it, with less guesswork.
