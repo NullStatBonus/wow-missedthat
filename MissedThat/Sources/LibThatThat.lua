@@ -29,7 +29,7 @@ local function heard(event, r, off)
         if OVER[event] then entries[r.id] = false end
         return
     end
-    if r.temporary or Capture.IsPrivate(r.title, r.detail) then entries[r.id] = e or false; return end
+    if r.temporary or r.private or Capture.IsPrivate(r.title, r.detail) then entries[r.id] = e or false; return end
     -- News about a notice takes the place of the old. Each notice has its own entry; the list puts alike ones together.
     if e then
         if type(r.title) ~= "string" or not r.title:find("%S") then return end

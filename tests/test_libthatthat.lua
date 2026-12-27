@@ -124,3 +124,11 @@ ct.test("libthatthat: a bad update, an end while switched off, and two senders w
     bus.tell("shown", record(3, "From C", { origin = "SellThat", originTitle = "Sell That", source = "C", sourceTitle = "C" }))
     ctx.ok(not S.Hidden(all(S)[1].entry), "another sender has its own rule"); ctx.ok(S.Hidden(all(S)[2].entry), "the first one stays hidden")
 end)
+
+ct.test("libthatthat: a notice that its sender marks as private is never kept", function(ctx)
+    local S, bus = start(ctx, { { "shown", record(1, "Stored secret", { private = true }) } })
+    bus.tell("shown", record(2, "Secret", { private = true })); bus.tell("updated", record(2, "Secret again", { private = true })); bus.tell("expired", record(2, "Secret again", { private = true }))
+    ctx.eq(#all(S), 0, "none"); ctx.eq(S.Summary().new, 0, "not counted")
+    bus.tell("shown", record(3, "Open")); bus.tell("updated", record(3, "Now secret", { private = true }))
+    ctx.eq(#all(S), 1, "one"); ctx.eq(all(S)[1].entry.title, "Open", "private news about it stays out")
+end)

@@ -98,12 +98,13 @@ Behavior (**tested in the simulator**; event notices with urgency and `shown` or
 - Privacy: skips protected values, text with player links, and anything that arrives in the same frame as player chat or the frame after. Known limit: notices that LibThatThat stored before MissedThat started are only checked for player links, because the bus does not say in which frame they were sent.
 - Has its own switch (`MissedThatDB.off.libthatthat`), like every other source. Notices that arrive while switched off stay out, also when their end comes later.
 - A notice whose record has `temporary` set, such as a demo or sample, is never saved, also when news about it comes later (issue #24; **tested in the simulator** on both clients with the embedded LibThatThat candidate `ac42ea8`, **not tested in the game**). The embedded candidate `ac42ea8` supports `temporary` for one notice or for a whole source. Demos that print to chat carry no flag and are still recorded.
+- A notice whose record has `private` set is never saved, also when news about it comes later; private news about a saved notice leaves the saved one as it was (issue #25; **tested in the simulator** on both clients with a stand-in bus, **not tested in the game**). The embedded candidate `ac42ea8` does not have this flag yet.
 
 Pending bus release (**not tested in the game**):
 
 - The bus (`NullStatBonus/wow-libthatthat#110`) is not in a LibThatThat release yet.
 - `category` is planned on the LTT record (using the same category IDs as MissedThat) but not yet in a release. Each addon still chooses its own `type` names; unrecognized names fall back to `event`.
-- Still open: exact send times and a private flag, which wait for LibThatThat.
+- Still open: exact send times, which wait for LibThatThat.
 
 ## Entry format and rules (tested in the simulator; reload, hide and undo, theme, and minimap button seen on both clients)
 
