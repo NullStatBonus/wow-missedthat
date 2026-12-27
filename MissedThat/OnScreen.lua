@@ -32,7 +32,7 @@ function N.Get()
     local all = N.handle and N.handle.Get()
     -- MissedThat could not save a change either.
     if all and S.newer == "account" then all.readOnly = true end
-    if all then all.sources[ME] = nil end -- it sends only samples
+    if all then all.mutedSamples = (all.sources[ME] or {}).muted; all.sources[ME] = nil end -- it sends only samples
     return all
 end
 
@@ -302,7 +302,7 @@ local function addonItems(items)
             return now or "*sent"
         end,
         set = function(c) return N.Set("addon", addon, { category = c ~= "*sent" and c or false }) end })
-    add({ actions = { { title = L["More choices for each addon"], run = N.OpenShared } }, visible = function() return some() and N.CanOpen() end })
+    add({ actions = { { title = L["More choices for each addon"], run = N.OpenShared } }, visible = function() return (some() or N.Get().mutedSamples == true) and N.CanOpen() end })
 end
 
 function N.Items()
@@ -319,6 +319,7 @@ function N.Items()
         percent("scale", L["Size"], 50, 200, get("scale"), set("scale")),
         { actions = { { title = L["Move on screen"], disabled = fighting, run = function() N.Move() end }, { title = L["Show a sample"], run = function() N.Sample() end },
             { title = L["Reset position"], disabled = locked, run = function() N.Set("look", nil, { point = false, x = false, y = false }) end } } },
+        { description = L["Samples are muted. Press More choices for each addon and turn off Mute for MissedThat."], visible = function() return N.Get().mutedSamples == true end },
         { heading = L["Quick layouts"], rule = true },
         { fieldKey = "layouts", create = function(parent)
             return assert(ns.LTTProvider(20, "NewChoiceCards")).NewChoiceCards(parent, {

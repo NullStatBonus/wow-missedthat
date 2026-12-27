@@ -38,3 +38,10 @@ ct.test("shared notices: private ones stay out of the history, a muted one is sa
   ctx.ns.OnScreen.Set("category","loot",{muted=true}); src.Send({type="kept",title="Kept 4 Runecloth"}); ctx.advance(0.3)
   local rows=S.View({hidden=true}); ctx.eq(#rows,1,"kept"); ctx.eq(rows[1].entry.result,"muted","as muted"); ctx.eq(#(S.View()),0,"and hidden"); ctx.eq(ctx.ns.Capture.errors,0,"no errors")
 end)
+
+ct.test("shared notices: a mute that comes while a notice still waits saves it as muted, not as missed",{failOnError=true},function(ctx)
+  local lib=LibStub("LibThatThat-1.0"); local S=ctx.ns.Store; ctx.advance(25); ctx.ns.Capture.Scan()
+  local src=assert(lib.RegisterNotices("KeepThat",{title="Keep That",saved={},category="loot"}))
+  src.Send({type="kept",title="Kept 4 Runecloth"}); ctx.ns.OnScreen.Set("category","loot",{muted=true}); ctx.advance(0.5)
+  local rows=S.View({hidden=true}); ctx.eq(#rows,1,"kept"); ctx.eq(rows[1].entry.result,"muted","as muted"); ctx.eq(#(S.View()),0,"and hidden")
+end)
