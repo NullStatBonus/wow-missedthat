@@ -1,5 +1,5 @@
 CT ?= ct
-.PHONY: test test-ct stage check plan screens
+.PHONY: test test-ct stage check plan screens package
 test: test-ct
 stage:
 	@sh tests/stage.sh
@@ -19,3 +19,6 @@ plan: stage
 # Draws the window with invented notices, for a visual check.
 screens: stage
 	@"$(CT)" test build/stage/MissedThat --tests tests/render --client forever --render build/screens
+# Builds the package that players install. It takes the committed files.
+package:
+	@sh tools/package.sh
