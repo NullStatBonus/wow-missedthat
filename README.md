@@ -8,9 +8,10 @@ Promise: see what you missed, and what to do about it, with less guesswork.
 
 In progress, not released. Tested in the simulator on both clients.
 
-- Seen in the game: capture, sender names, history kept after a reload, and the history window opening and keeping its place.
-- Not yet proven in the game: the window in a fight, search, filters, rules and undo, the minimap button, settings, themes, whispers staying out, what is shown first, the game-error filter, and LibThatThat shared notices.
-- `plans/missedthat.yaml` (12 short steps for both clients, passed in the simulator only, not yet run in the game) covers most of those checks.
+- Seen in the game on Classic Era 1.15.9 (2026-12-26): `plans/missedthat.yaml` passed 11 of 12 steps (reload, open from minimap, what is shown first, search and filter, hide and undo, settings, theme, window in a fight, and a whisper staying out). The last step (errors) could not be judged because CheckThat's list of blocked actions was full of older entries; its error and blocked lists do not mention MissedThat.
+- Seen in the game on WoW Forever 1.60.1: capture, sender names, history kept after a reload, and the history window opening and keeping its place. `plans/missedthat.yaml` has not run on WoW Forever yet.
+- Tested in the simulator only: second click closing filter and rule menus, smaller sender icon or letter on lines in an opened group, exact local date and time in details (last five repeats), hovering an age for the exact time, and 30-second age refresh.
+- Not yet proven in the game: the game-error filter and LibThatThat shared notices.
 - Dungeons, long busy chat, and protected text through LibSink and pop-ups are not tested in the game (see [docs/RESEARCH.md](docs/RESEARCH.md)).
 
 ## What it does

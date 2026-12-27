@@ -193,4 +193,4 @@ sections:
     verify: [assertions]
     assertions:
     - { kind: log, source: errors, contains: "[MissedThat]", absent: true, scope: run, label: No Lua error }
-    - { kind: log, source: blocked, contains: "MissedThat", absent: true, scope: run, label: No blocked action }
+    - { kind: log, source: blocked, contains: "MissedThat", absent: true, scope: session, label: No blocked action }
