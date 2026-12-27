@@ -111,14 +111,14 @@ local function text(v) return v == nil or type(v) == "string" end
 
 local function allowed(field, value)
     if ns.Protected(value) then return end
-    if field == "hide" or field == "group" then return type(value) == "boolean" end
+    if field == "hide" or field == "group" or field == "toast" then return type(value) == "boolean" end
     if field == "urgency" then return rank[value] ~= nil end
     if field == "drawer" then return isDrawer[value] == true end
     return field == "category" and type(value) == "string"
 end
 -- A later version can save choices and words that this one does not know. They stay, and count as not chosen here.
 local function damaged(field, value)
-    if field == "hide" or field == "group" then return type(value) ~= "boolean" end
+    if field == "hide" or field == "group" or field == "toast" then return type(value) ~= "boolean" end
     return (field == "urgency" or field == "category" or field == "drawer") and type(value) ~= "string"
 end
 local function chosen(rule, field)
@@ -272,7 +272,7 @@ function Store.Rule(e, field)
     return chosen(e.addon and rules.addon[e.addon], field)
 end
 
--- scope is "addon" or "like". field is hide, group, urgency, category or drawer. nil removes the choice.
+-- scope is "addon" or "like". field is hide, group, urgency, category, drawer or toast. nil removes the choice.
 -- Returns the old choice, so that the player can undo.
 function Store.SetRule(e, scope, field, value)
     if ns.Protected(value) or value ~= nil and damaged(field, value) then return end -- undo can bring back a choice of a later version
@@ -306,6 +306,7 @@ function Store.IsNew(e) return e.seq > db.seen end
 
 local function matches(e, filter, words)
     if filter.busy and not e.busy then return end
+    if filter.toast and Store.Rule(e, "toast") ~= true then return end
     if filter.type and e.type ~= filter.type then return end
     if filter.addon and (e.addon or "") ~= filter.addon then return end
     if filter.urgency and rank[Store.Urgency(e)] < rank[filter.urgency] then return end

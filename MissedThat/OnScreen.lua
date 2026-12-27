@@ -68,12 +68,19 @@ function N.Limit(category)
     return maximum == "very_low" and L["Very low only"] or L["Up to %s"]:format(URGENCY[maximum])
 end
 
+-- What MissedThat itself sends: samples, and lines that the player wants as toasts. Neither is saved again.
+function N.Source()
+    if sampler then return sampler end
+    local lib = ns.LTTProvider(21, "RegisterNotices")
+    sampler = lib and lib.RegisterNotices(ME, { title = ME, saved = S.account, category = "other", temporary = true }) or nil
+    return sampler
+end
+
 -- Shows a sample in each group, or only in the group of one category. MissedThat never saves it.
 function N.Sample(only)
-    local lib, all, sent = ns.LTTProvider(21, "RegisterNotices"), N.Get(), {}
+    local all, sent = N.Get(), {}
     local seen = false
-    sampler = sampler or lib and lib.RegisterNotices(ME, { title = ME, saved = S.account, category = "other", temporary = true })
-    if not sampler then return false end
+    if not N.Source() then return false end
     sampler.Cancel() -- an old sample would follow its category to another group
     local list = { unpack(ns.CATEGORIES) }
     for c in pairs(all.categories) do if not CATEGORY[c] and placeOf(all, c) then list[#list + 1] = c end end
@@ -305,9 +312,18 @@ local function addonItems(items)
     add({ actions = { { title = L["More choices for each addon"], run = N.OpenShared } }, visible = function() return (some() or N.Get().mutedSamples == true) and N.CanOpen() end })
 end
 
+-- How many addons and kinds of line the player wants as toasts.
+function N.Chosen()
+    local n = 0
+    for _, scope in ipairs({ "addon", "like" }) do
+        for _, rule in pairs(S.account.rules[scope]) do if rule.toast == true then n = n + 1 end end
+    end
+    return n
+end
+
 function N.Items()
     N.Join()
-    local about = { description = L["This page covers only notices that addons send through LibThatThat. Lines in chat stay where they are."] }
+    local about = { description = L["Notices that addons send through LibThatThat show here. A line in chat shows here only where you turned on its toast."] }
     if not N.Get() then return { about, { description = L["Update LibThatThat to place notices on the screen."] } } end
     local function get(key) return function() return N.Get()[key] end end
     local function set(key) return function(v) return N.Set("look", nil, { [key] = v }) end end
@@ -319,7 +335,12 @@ function N.Items()
         percent("scale", L["Size"], 50, 200, get("scale"), set("scale")),
         { actions = { { title = L["Move on screen"], disabled = fighting, run = function() N.Move() end }, { title = L["Show a sample"], run = function() N.Sample() end },
             { title = L["Reset position"], disabled = locked, run = function() N.Set("look", nil, { point = false, x = false, y = false }) end } } },
-        { description = L["Samples are muted. Press More choices for each addon and turn off Mute for MissedThat."], visible = function() return N.Get().mutedSamples == true end },
+        { description = L["Samples and toasts from chat are muted. Press More choices for each addon and turn off Mute for MissedThat."], visible = function() return N.Get().mutedSamples == true end },
+        { heading = L["Lines from chat"], rule = true },
+        { kind = "check", fieldKey = "toasts", title = L["Show the lines I chose as toasts"], disabled = locked,
+            get = function() return not S.account.noToasts end, set = function(on) S.account.noToasts = not on or nil; return true end },
+        { description = L["Press Toast beside a line in the history to choose it. Nothing is chosen yet."], visible = function() return N.Chosen() == 0 end },
+        { actions = { { title = L["See what I chose"], run = function() ns.Window.Show(); ns.Window.Find({ toast = true }) end } }, visible = function() return N.Chosen() > 0 end },
         { heading = L["Quick layouts"], rule = true },
         { fieldKey = "layouts", create = function(parent)
             return assert(ns.LTTProvider(20, "NewChoiceCards")).NewChoiceCards(parent, {

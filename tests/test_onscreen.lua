@@ -206,8 +206,8 @@ ct.test("on screen: the test plan hears which category moved, which layout came,
 end)
 
 ct.test("on screen: says why no sample shows when MissedThat is muted in the library's window", strict, function(ctx)
-    local N = open(ctx); N.Sample(); ctx.ok(not shown(ctx, "Samples are muted"), "not muted")
-    N.handle.SetAddon("MissedThat", { muted = true }); ctx.advance(0.3); ctx.ok(shown(ctx, "Samples are muted"), "says why")
+    local N = open(ctx); N.Sample(); ctx.ok(not shown(ctx, "Samples and toasts from chat are muted"), "not muted")
+    N.handle.SetAddon("MissedThat", { muted = true }); ctx.advance(0.3); ctx.ok(shown(ctx, "Samples and toasts from chat are muted"), "says why")
     local button; for _, row in ipairs(ctx.ns.Settings.window.form.rows) do for _, b in ipairs(row.buttons or {}) do if b.title:GetText() == "More choices for each addon" then button = b end end end
     ctx.ok(button and button:IsVisible(), "the button it names is there, also when no addon sends")
 end)

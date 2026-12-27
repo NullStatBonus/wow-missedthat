@@ -176,7 +176,10 @@ local function flush()
     for _, e in ipairs(kept) do
         e.name = e.addon and titleOf(e.addon) or e.name
         guarded(function() e.clues = ns.Clues.At(e) end)
-        guarded(ns.Store.Add, e)
+        guarded(function()
+            local entry = ns.Store.Add(e)
+            if entry then ns.Toasts.Offer(entry) end
+        end)
     end
 end
 local function push(e)

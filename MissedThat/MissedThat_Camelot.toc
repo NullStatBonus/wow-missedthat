@@ -23,6 +23,7 @@ Sources/LibToast.lua
 Sources/LibThatThat.lua
 Window.lua
 OnScreen.lua
+Toasts.lua
 Settings.lua
 Minimap.lua
 Main.lua

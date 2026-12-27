@@ -52,7 +52,7 @@ local INK, DIM, GOLD, NEW = { 1, 0.94, 0.81 }, { 0.77, 0.75, 0.7 }, { 0.96, 0.76
 local ROW, HEAD, RAIL = 62, 28, 150
 
 local lib, view, main, area, rail, list, drawer, menu, probe
-local openMove
+local openMove, setToast
 local tools, foot, rule, text = {}, {}, {}, {}
 
 local function label(parent, font, color)
@@ -113,6 +113,8 @@ local function regions(b)
     m.hover:SetScript("OnLeave", function(self) if GameTooltip:IsOwned(self) then GameTooltip:Hide() end end)
     b.move = control(b, { kind = "button", title = L["Move"], width = 60, minWidth = 40, emphasis = "secondary",
         run = function() openMove(b.move.frame, b.boundRow.row.entry, "like") end })
+    b.toast = control(b, { kind = "button", title = L["Toast off"], width = 80, minWidth = 40, emphasis = "secondary",
+        run = function() local e = b.boundRow.row.entry; setToast(e, "like", S.Rule(e, "toast") ~= true) end })
     b.missedThat = m
     return m
 end
@@ -129,6 +131,8 @@ local function headline(e)
     return s
 end
 
+W.Headline = headline
+
 -- Only what counts is marked as new.
 local function marked(r)
     if r.place then return r.counts end
@@ -138,7 +142,7 @@ end
 local function drawRow(b, row, width)
     local m = regions(b)
     for _, region in pairs(m) do region:Hide() end
-    b.move.frame:Hide()
+    b.move.frame:Hide(); b.toast.frame:Hide()
     m.title:SetTextColor(unpack(INK))
     if row.kind ~= "notice" then
         m.back:SetColorTexture(0.07, 0.085, 0.1, 1); m.back:Show()
@@ -166,7 +170,9 @@ local function drawRow(b, row, width)
         m.letter:ClearAllPoints(); m.letter:SetPoint("CENTER", m.tile); m.letter:Show()
     end
     local side = wide(L["Move"], 26, 120)
-    local x, room = 50, width - 50 - side - 16
+    -- A narrow list has the toast only in the details.
+    local ring = width >= 420 and ns.Toasts.Can(e) and math.max(wide(L["Toast on"], 26, 120), wide(L["Toast off"], 26, 120)) or 0
+    local x, room = 50, width - 50 - side - 16 - (ring > 0 and ring + 6 or 0)
     local new, receipt = marked(r) and not row.part, r.stack and r.place == "activity"
     if new then place(m.dot, x, 10); m.dot:Show(); m.title:SetTextColor(unpack(NEW)) end
     inset = new and 13 or 0
@@ -182,6 +188,10 @@ local function drawRow(b, row, width)
     follow(m.detail, detail, follow(m.at, when(r.at), follow(m.who, nameOf(e), x)))
     m.why:SetText(r.hidden and (S.Rule(e, "hide") and L["Hidden by your rule"] or L["Muted"]) or reason(e, row.where))
     place(m.why, x, 41, room, 12); m.why:Show()
+    if ring > 0 then
+        b.toast.SetText(S.Rule(e, "toast") and L["Toast on"] or L["Toast off"])
+        b.toast.Refresh(ring); place(b.toast.frame, width - side - ring - 14, 17); b.toast.frame:Show()
+    end
     b.move.Refresh(side); place(b.move.frame, width - side - 8, 17); b.move.frame:Show()
     m.hover.when = r.at; m.hover:Show()
 end
@@ -335,6 +345,17 @@ local function move(e, scope, id)
     if id == "hide" then ns.Report("rule.hidden", before - W.found) elseif judged then ns.Report("moved." .. why, id == drawer and "right" or "wrong") end
 end
 
+function setToast(e, scope, on)
+    local default = scope == "like" and S.Chosen(e, "addon", "toast") or false
+    local value -- nil: as it is without a choice
+    if on ~= default then value = on end
+    local old = S.SetRule(e, scope, "toast", value)
+    W.undo = { said = (on and L["%s: also as a toast"] or L["%s: no toast"]):format(scope == "addon" and nameOf(e) or L["Lines like this"]),
+        run = function() S.SetRule(e, scope, "toast", old) end }
+    ns.Report("toast", on)
+    ns.Changed(true)
+end
+
 local function places()
     local out = {}
     for i, id in ipairs(ns.DRAWERS) do out[i] = { id, DRAWER[id] } end
@@ -420,9 +441,10 @@ local function buildDrawer(body)
     text.title, text.detail = label(body, "GameFontNormalLarge", INK), label(body, "GameFontHighlight", INK)
     text.from = label(body, "GameFontHighlightSmall", DIM)
     text.rules, text.hide = label(body, "GameFontNormalLarge", GOLD), label(body, "GameFontHighlightSmall", INK)
+    text.toast = label(body, "GameFontHighlightSmall", INK)
     text.group, text.urgency = label(body, "GameFontHighlightSmall", INK), label(body, "GameFontHighlightSmall", INK)
     text.category, text.unknown = label(body, "GameFontHighlightSmall", INK), label(body, "GameFontHighlightSmall", DIM)
-    for key, title in pairs({ rules = L["Your rules"], hide = L["Where it goes"], group = L["Repeats"], urgency = L["Urgency"],
+    for key, title in pairs({ rules = L["Your rules"], hide = L["Where it goes"], toast = L["Also show it as a toast"], group = L["Repeats"], urgency = L["Urgency"],
         category = L["Category"], unknown = L["These apply to lines like this one, because the sender is unknown."] }) do text[key]:SetText(title) end
     rule.scope = control(body, { kind = "radio", get = function() return W.scope end, set = function(id) menu.Close(); W.scope = id; W.Refresh() end,
         choices = { { id = "addon", title = L["Everything from this addon"] }, { id = "like", title = L["Only lines like this"] } } })
@@ -433,6 +455,13 @@ local function buildDrawer(body)
         local id = chosenPlace(W.entry, W.scope)
         return id == "hide" and L["Hide"] or DRAWER[id] or L["Automatic (%s)"]:format(DRAWER[(ns.Clues.Drawer(W.entry))])
     end
+    rule.toast = control(body, { kind = "segments", choices = { { id = "on", title = L["Yes"] }, { id = "off", title = L["No"] } },
+        get = function()
+            local on = W.entry and S.Chosen(W.entry, W.scope, "toast")
+            if on == nil and W.entry and W.scope == "like" then on = S.Chosen(W.entry, "addon", "toast") end
+            return on and "on" or "off"
+        end,
+        set = function(id) setToast(W.entry, W.scope, id == "on") end })
     rule.group = control(body, { kind = "segments", choices = { { id = "group", title = L["Group"] }, { id = "each", title = L["List each one"] } },
         get = function() return W.entry and not state("group") and "each" or "group" end,
         set = function(id) switch("group", id == "group", L["Rule saved"]) end })
@@ -486,10 +515,12 @@ local function drawDrawer(body, width)
     else
         rule.scope.frame:Hide(); line(text.unknown, 10)
     end
-    for _, key in ipairs({ "hide", "group", "urgency", "category" }) do
+    for _, key in ipairs({ "hide", "toast", "group", "urgency", "category" }) do
+        if key == "toast" and not ns.Toasts.Can(e) then text.toast:Hide(); rule.toast.frame:Hide() else
         line(text[key], 4)
         if rule[key].title then rule[key].SetText(rule[key].title()) end
         put(rule[key], 0, y, width); y = y + rule[key].frame:GetHeight() + 10
+        end
     end
     return y
 end
@@ -562,6 +593,9 @@ function W.Rail()
     for i, id in ipairs(ns.DRAWERS) do out[i] = { id = id, name = DRAWER[id], count = W.counts[id] } end
     if W.counts.guess > 0 then out[#out + 1] = { id = "guess", name = L["Guesses"], count = W.counts.guess } end
     return out
+end
+function W.Find(filter)
+    W.Go("alert"); W.filter = filter; W.Refresh()
 end
 function W.Go(id)
     W.at, W.top, W.filter = id, true, {}
