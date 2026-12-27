@@ -9,7 +9,7 @@ local RESULT = { shown = "shown", expired = "shown", waited = "waited", skipped 
 local OVER = { expired = true, skipped = true, muted = true, cancelled = true } -- nothing comes after these
 local entries, listener, cleared = {}, nil, S.cleared -- [notice ID] = its entry, or false when it may not be kept. IDs start again after a reload.
 
-local function heard(event, r, off)
+local function heard(event, r, off, withChat)
     if type(r) ~= "table" then return end
     for _, v in pairs(r) do if ns.Protected(v) then return end end
     if ns.Protected(event) or r.id == nil then return end
@@ -29,7 +29,7 @@ local function heard(event, r, off)
         if OVER[event] then entries[r.id] = false end
         return
     end
-    if r.temporary or r.private or Capture.IsPrivate(r.title, r.detail) then entries[r.id] = e or false; return end
+    if r.temporary or r.private or withChat() or Capture.IsPlayerChat(r.title, r.detail) then entries[r.id] = e or false; return end
     -- News about a notice takes the place of the old. Each notice has its own entry; the list puts alike ones together.
     if e then
         if type(r.title) ~= "string" or not r.title:find("%S") then return end
@@ -49,14 +49,19 @@ Capture.Source(METHOD, function()
     local lib = Capture.Library(LIB)
     if not lib or not lib.ObserveNotices then return end
     -- Each record is a copy for us. It waits a frame, until all chat of its own frame is known.
-    local waiting = {}
+    local waiting, stored = {}, true
+    local function no() return false end
     listener = lib.ObserveNotices("MissedThat", function(event, r)
-        waiting[#waiting + 1] = { event, r, S.off[METHOD], S.cleared }
+        -- Chat that comes while we start says nothing about a notice from before.
+        local at = stored and type(r) == "table" and r.at
+        local old = not ns.Protected(at) and type(at) == "number" and time() - at > 1
+        waiting[#waiting + 1] = { event, r, S.off[METHOD], S.cleared, old and no or Capture.ChatNear() }
         if #waiting > 1 then return end
         C_Timer.After(0, function()
             local all = waiting
             waiting = {}
-            for _, one in ipairs(all) do Capture.Guarded(heard, one[1], one[2], one[3] or one[4] ~= S.cleared) end
+            for _, one in ipairs(all) do Capture.Guarded(heard, one[1], one[2], one[3] or one[4] ~= S.cleared, one[5]) end
         end)
     end)
+    stored = false
 end)

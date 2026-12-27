@@ -132,3 +132,27 @@ ct.test("libthatthat: a notice that its sender marks as private is never kept", 
     bus.tell("shown", record(3, "Open")); bus.tell("updated", record(3, "Now secret", { private = true }))
     ctx.eq(#all(S), 1, "one"); ctx.eq(all(S)[1].entry.title, "Open", "private news about it stays out")
 end)
+
+ct.test("libthatthat: only chat from the frame a notice can be from keeps it out", function(ctx)
+    local function whisper(n) ctx.state({ incomingChat = { distribution = "WHISPER", name = "Scout", guid = "Player-1-2", lineID = n, text = "private" } }) end
+    local S, bus = start(ctx); bus.hold = true
+    C_Timer.After(0, function() -- the simulator runs this with the clock of the frame before
+        local real = GetTime; GetTime = function() return real() + 0.02 end; whisper(500); GetTime = real
+    end); bus.tell("shown", record(1, "Before the chat")); ctx.advance(1)
+    ctx.eq(#all(S), 1, "chat one frame later has nothing to do with it")
+    whisper(501); bus.tell("shown", record(2, "Same frame")); ctx.advance(1); ctx.eq(#all(S), 1, "chat before it in the frame")
+    bus.tell("shown", record(3, "Same frame")); whisper(502); ctx.advance(1); ctx.eq(#all(S), 1, "chat after it in the frame")
+    whisper(503); C_Timer.After(0, function() bus.tell("shown", record(4, "A frame later")) end); ctx.advance(1); ctx.eq(#all(S), 1, "sent with the chat, told a frame later")
+end)
+
+ct.test("libthatthat: chat while we start says nothing about notices from before", function(ctx)
+    local real = time
+    fresh(ctx)
+    ctx.state({ incomingChat = { distribution = "WHISPER", name = "Scout", guid = "Player-1-2", lineID = 600, text = "private" } })
+    ctx.ns.Store.now = function() return real() end; ctx.ns.Interest.login = nil; ctx.ns.Store.Load(); ctx.ns.Store.Clear()
+    LibStub("LibThatThat-1.0").ObserveNotices = function(_, callback)
+        callback("shown", record(1, "A minute ago", { at = real() - 60 })); callback("shown", record(2, "Just now", { at = real() })); return { Release = function() end }
+    end
+    ctx.ns.Capture.Scan(); ctx.advance(1)
+    ctx.eq(#all(ctx.ns.Store), 1, "one"); ctx.eq(all(ctx.ns.Store)[1].entry.title, "A minute ago", "the old one stays, the new one may belong to the chat")
+end)

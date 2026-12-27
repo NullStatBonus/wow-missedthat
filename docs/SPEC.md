@@ -95,7 +95,7 @@ Behavior (**tested in the simulator**; event notices with urgency and `shown` or
 - Records whether the notice was shown (`shown`; `expired` also records `shown`, and later events do not undo `shown`), waited (`waited`), was skipped (`skipped`), muted (`muted`), or withdrawn (`cancelled`). Bus events this version does not know are ignored (**tested in the simulator**, **not tested in the game**).
 - Muted notices are saved but hidden by default.
 - Normal or higher urgency is shown first, also at a login. The player's urgency limit from LibThatThat applies.
-- Privacy: skips protected values, text with player links, and anything that arrives in the same frame as player chat or the frame after. Known limit: notices that LibThatThat stored before MissedThat started are only checked for player links, because the bus does not say in which frame they were sent.
+- Privacy: skips protected values, text with player links, and any notice when player chat came in the frame it reached MissedThat or the frame before, because it was sent in one of those two. Chat in a later frame does not drop it. Known limit: a notice sent more than a second before MissedThat started listening is checked only for player links, not against chat at the start (**tested in the simulator** on both clients, **not tested in the game**).
 - Has its own switch (`MissedThatDB.off.libthatthat`), like every other source. Notices that arrive while switched off stay out, also when their end comes later.
 - A notice whose record has `temporary` set, such as a demo or sample, is never saved, also when news about it comes later (issue #24; **tested in the simulator** on both clients with the embedded LibThatThat candidate `ac42ea8`, **not tested in the game**). The embedded candidate `ac42ea8` supports `temporary` for one notice or for a whole source. Demos that print to chat carry no flag and are still recorded.
 - A notice whose record has `private` set is never saved, also when news about it comes later; private news about a saved notice leaves the saved one as it was (issue #25; **tested in the simulator** on both clients with a stand-in bus, **not tested in the game**). The embedded candidate `ac42ea8` does not have this flag yet.
@@ -104,7 +104,7 @@ Pending bus release (**not tested in the game**):
 
 - The bus (`NullStatBonus/wow-libthatthat#110`) is not in a LibThatThat release yet.
 - `category` is planned on the LTT record (using the same category IDs as MissedThat) but not yet in a release. Each addon still chooses its own `type` names; unrecognized names fall back to `event`.
-- Still open: exact send times, which wait for LibThatThat.
+- Still open: an exact send time in the record would tell which of the two frames is the right one and lose fewer notices in a busy chat. It waits for LibThatThat.
 
 ## Entry format and rules (tested in the simulator; reload, hide and undo, theme, and minimap button seen on both clients)
 
@@ -252,9 +252,9 @@ SellThat already tracks sales from seller mail. In a later version, SellThat sho
 - Never saved: player chat and whispers, protected values ("secret values"), lines with a chat type id, addon lines in the same frame as player chat, the game's own errors and pop-ups, the combat log window, and LibDataBroker status text (**decided**).
 - Protected values are never compared, searched, or saved (**decided**).
 - No text of a notice is compared or searched until the next frame, when it is known that no player chat came in the same frame (**tested in the simulator**, **not tested in the game**).
-- LibThatThat notices skip protected values, text with player links, and anything that arrives in the same frame as player chat or the frame after (**tested in the simulator**, **not tested in the game**).
+- LibThatThat notices skip protected values, text with player links, and any notice when player chat came in the frame it reached MissedThat or the frame before, because it was sent in one of those two; chat in a later frame does not drop it (**tested in the simulator** on both clients, **not tested in the game**).
 - The CheckThat bridge (`MissedThat/CheckThatBridge.lua`) reports only counts and choices, never notice text, names, or what the player typed; while CheckThat is installed, it looks only at whispers from the player's own character, only for the fixed test phrase "missedthat privacy check", and reports only that it came. A test plan cannot search the history for other words. Without CheckThat it does nothing (**tested in the simulator**; **seen in the game** on both Classic Era 1.15.9 and WoW Forever 1.60.1 (71619)).
-- Known privacy limits: an addon that repeats a whisper later in its own words cannot be recognized; notices that LibThatThat stored before MissedThat started are only checked for player links, because the bus does not say in which frame they were sent.
+- Known privacy limits: an addon that repeats a whisper later in its own words cannot be recognized; a notice sent more than a second before MissedThat started listening is checked only for player links, not against chat at the start (**tested in the simulator** on both clients, **not tested in the game**).
 
 ## Build steps (proposed)
 
