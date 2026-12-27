@@ -107,10 +107,10 @@ ct.test("on screen: a library without shared notices", strict, function(ctx)
     ctx.eq(N.Get(), nil, "nothing to read"); ctx.ok(shown(ctx, "Update LibThatThat"), "says so"); ctx.eq(field(ctx, "rows"), nil, "nothing to change")
 end)
 
-ct.test("on screen: the button for each addon needs a library that has the window", strict, function(ctx)
-    local N = open(ctx); join("SellThat", "money"); ctx.eq(N.CanOpen(), false, "not yet")
-    local opened = 0; N.handle.OpenSettings = function() opened = opened + 1; return true end
-    ctx.eq(N.CanOpen(), true, "now"); N.OpenShared(); ctx.eq(opened, 1, "opened")
+ct.test("on screen: a button opens the library's own window for each addon", strict, function(ctx)
+    local N = open(ctx); join("SellThat", "money"); ctx.advance(0.3)
+    ctx.ok(field(ctx, "addon"), "an addon that joins while the page is open appears"); ctx.eq(N.CanOpen(), true, "offered"); ctx.eq(N.OpenShared(), true, "opened")
+    N.handle.OpenSettings = nil; ctx.eq(N.CanOpen(), false, "not with a library that lacks it")
 end)
 
 ct.test("on screen: a click on a row that was drawn for another addon changes nothing", strict, function(ctx)
@@ -127,8 +127,8 @@ ct.test("on screen: what other addons and later versions chose stays, and does n
     ctx.eq(field(ctx, "addon.category").control.title:GetText(), "crafting", "its name is shown")
     MissedThatDB.notices.shared.categories.combat = { maximum = "critical" }; MissedThatDB.notices.shared.revision = 1e6; MissedThatDB.notices.shared.changed = 9e9
     N.handle.Release(); N.handle = nil; N.Join(); ctx.ns.Settings.window.Refresh()
-    ctx.eq(N.Get().categories.combat.maximum, "critical", "read"); ctx.eq(N.State("combat"), "With all others", "an unknown level counts as none")
-    ctx.eq(N.Set("category", "combat", { muted = true }), true, "still possible")
+    ctx.eq(N.State("combat"), "With all others", "an unknown level counts as none")
+    ctx.eq(N.Set("category", "combat", { muted = true }), true, "still possible"); ctx.eq(MissedThatDB.notices.shared.categories.combat.maximum, "critical", "and it stays saved")
 end)
 
 ct.test("on screen: nothing can be changed while MissedThat's own settings are from a newer version", { failOnError = true, savedVariables = { MissedThatDB = { version = 9 } } }, function(ctx)

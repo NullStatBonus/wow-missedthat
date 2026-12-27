@@ -29,3 +29,12 @@ ct.test("shared notices: temporary ones, from a notice or a whole source, stay o
   ctx.eq(src.Send({type="stock",title="Low on arrows"}),true,"a real one"); ctx.advance(0.3)
   ctx.eq(#(S.View({hidden=true})),1,"kept"); ctx.eq(ctx.ns.Capture.errors,0,"no errors")
 end)
+
+ct.test("shared notices: private ones stay out of the history, a muted one is saved as muted",{failOnError=true},function(ctx)
+  local lib=LibStub("LibThatThat-1.0"); local S=ctx.ns.Store; ctx.advance(25); ctx.ns.Capture.Scan()
+  local quiet=assert(lib.RegisterNotices("WhisperAddon",{title="Whispers",saved={},private=true})); local src=assert(lib.RegisterNotices("KeepThat",{title="Keep That",saved={},category="loot"}))
+  quiet.Send({type="whisper",title="Hello"}); src.Send({type="whisper",title="Hello again",private=true}); ctx.advance(30)
+  ctx.eq(#(S.View({hidden=true})),0,"none kept")
+  ctx.ns.OnScreen.Set("category","loot",{muted=true}); src.Send({type="kept",title="Kept 4 Runecloth"}); ctx.advance(0.3)
+  local rows=S.View({hidden=true}); ctx.eq(#rows,1,"kept"); ctx.eq(rows[1].entry.result,"muted","as muted"); ctx.eq(#(S.View()),0,"and hidden"); ctx.eq(ctx.ns.Capture.errors,0,"no errors")
+end)

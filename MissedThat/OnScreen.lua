@@ -28,25 +28,12 @@ function N.Get()
     return all
 end
 
-local CALL = { look = "SetLook", display = "SetDisplay", category = "SetCategory", addon = "SetAddon" }
-local WHERE = { display = "displays", category = "categories", addon = "sources" }
+local CALL = { display = "SetDisplay", category = "SetCategory", addon = "SetAddon" }
 -- fields: what changes. false removes a choice.
 function N.Set(kind, id, fields)
-    local all = N.Get()
-    if not all or all.readOnly then return false, L["These settings cannot be changed now."] end
-    local function call(values)
-        if kind == "look" then return N.handle.SetLook(values) end
-        return N.handle[CALL[kind]](id, values)
-    end
-    local values = {}
-    for k, v in pairs(kind == "look" and all or all[WHERE[kind]][id] or {}) do values[k] = v end
-    if kind == "category" and not URGENCY[values.maximum] then values.maximum = nil end -- a level of a later version
-    for k, v in pairs(fields) do values[k] = v end
-    local ok = call(values)
-    if not ok then
-        -- The first test builds of 1.0.21 replace all fields and do not know false. Remove this once 1.0.21 is embedded.
-        for k, v in pairs(values) do if v == false and k ~= "muted" and k ~= "detached" then values[k] = nil end end
-        ok = call(values)
+    local all, ok = N.Get()
+    if all and not all.readOnly then
+        if kind == "look" then ok = N.handle.SetLook(fields) else ok = N.handle[CALL[kind]](id, fields) end
     end
     if not ok then return false, L["These settings cannot be changed now."] end
     return true
@@ -75,7 +62,7 @@ function N.State(category)
         local others = users(all, id, category)
         out[1] = #others > 0 and with(others) or L["Own place"]
     end
-    if URGENCY[mine.maximum] and mine.maximum ~= "emergency" then out[#out + 1] = L["At most: %s"]:format(URGENCY[mine.maximum]) end
+    if mine.maximum and mine.maximum ~= "emergency" then out[#out + 1] = L["At most: %s"]:format(URGENCY[mine.maximum]) end
     return #out > 0 and table.concat(out, ". ") or L["With all others"]
 end
 
@@ -178,7 +165,7 @@ local function categoryItems(items, c)
     add(percent(c .. ".scale", L["Size"], 50, 200, function() return (display() or {}).scale or N.Get().scale end, function(v) return N.Set("display", id(), { scale = v }) end, own))
     add(percent(c .. ".opacity", L["Background"], 0, 100, function() return (display() or {}).opacity or N.Get().opacity end, function(v) return N.Set("display", id(), { opacity = v }) end, own))
     add({ kind = "choice", fieldKey = c .. ".maximum", title = L["Highest urgency"], choices = limits(), visible = shown, disabled = locked,
-        get = function() return URGENCY[mine().maximum] and mine().maximum or "emergency" end, set = function(v) return N.Set("category", c, { maximum = v ~= "emergency" and v or false }) end })
+        get = function() return mine().maximum or "emergency" end, set = function(v) return N.Set("category", c, { maximum = v ~= "emergency" and v or false }) end })
     add({ actions = { { title = L["Move"], disabled = fighting, run = function() N.Move(id()) end } }, visible = placed })
 end
 
@@ -198,13 +185,12 @@ local function addonItems(items)
     local function some() return pick() ~= "*none" end
     -- A row that was drawn for another addon or profile must not write to this one.
     local function scope() return pick() .. "\n" .. tostring(mine().scope) end
-    local function fixed() return locked() or mine().readOnly and L["These settings cannot be changed now."] or nil end
     local function add(item) items[#items + 1] = item end
     add({ heading = L["By addon"], rule = true, visible = some })
     add({ kind = "choice", fieldKey = "addon", title = L["Addon"], choices = addons, visible = some, get = pick, set = function(id) addon = id; refresh() end })
-    add({ kind = "check", fieldKey = "addon.shown", title = L["Show on screen"], visible = some, disabled = fixed, scope = scope,
+    add({ kind = "check", fieldKey = "addon.shown", title = L["Show on screen"], visible = some, disabled = locked, scope = scope,
         get = function() return not mine().muted end, set = function(on) return N.Set("addon", addon, { muted = not on }) end })
-    add({ kind = "choice", fieldKey = "addon.category", title = L["Category"], choices = categories, visible = some, disabled = fixed, scope = scope,
+    add({ kind = "choice", fieldKey = "addon.category", title = L["Category"], choices = categories, visible = some, disabled = locked, scope = scope,
         get = function()
             local sent = mine().defaultCategory
             local list = { { id = "*sent", title = L["As sent (%s)"]:format(CATEGORY[sent] or sent or "") } }
