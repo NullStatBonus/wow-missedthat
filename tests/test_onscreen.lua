@@ -18,17 +18,32 @@ local function field(ctx, key)
     local row = ctx.ns.Settings.window.form.rows[keys[key]]
     return row and row.frame:IsShown() and row or nil
 end
--- What the player picks in a list or types next to a slider.
-local function choose(ctx, key, title)
-    field(ctx, key).control:Click(); ctx.advance(0.1)
-    for _, b in ipairs(field(ctx, key).menu.buttons or field(ctx, key).menu.rows or {}) do
-        if b:IsShown() and b.title:GetText() == title then b:Click(); ctx.advance(0.3); return end
+-- What the player picks in a list.
+local function pick(ctx, button, menu, title)
+    button:Click(); ctx.advance(0.1)
+    for _, b in ipairs(menu.buttons or menu.rows or {}) do
+        if b:IsShown() and b.title:GetText():gsub("^%[.%] ", "") == title then b:Click(); ctx.advance(0.3); return end
     end
-    error("no choice " .. title)
+    local seen = {}
+    for _, b in ipairs(menu.buttons or menu.rows or {}) do seen[#seen + 1] = tostring(b:IsShown()) .. ":" .. tostring(b.title:GetText()) end
+    error("no choice " .. title .. " in " .. table.concat(seen, ", "))
+end
+local function choose(ctx, key, title) local row = field(ctx, key); pick(ctx, row.control, row.menu, title) end
+-- The list and the switch in the row of a category.
+local function group(ctx, c, title) local g = field(ctx, c).group; pick(ctx, g.buttons[1], g.menu, title) end
+local function groupOf(ctx, c) return field(ctx, c).group.buttons[1].title:GetText() end
+local function switch(ctx, c) field(ctx, c).shown.buttons[1]:Click(); ctx.advance(0.3) end
+local function layout(ctx, n) field(ctx, "layouts").buttons[n]:Click(); ctx.advance(0.3) end
+-- The samples that were sent since the last call: [category] = detail.
+local function samples(ctx)
+    local lib, got = LibStub("LibThatThat-1.0"), {}
+    local h = lib.ObserveNotices("Test", function(event, r) if r.type == "sample" and event ~= "cancelled" then got[r.category] = r.detail elseif r.type == "sample" then got[r.category] = nil end end)
+    ctx.advance(0.1); h.Release(); return got
 end
 local function shown(ctx, words)
     for _, row in ipairs(ctx.ns.Settings.window.form.rows) do
-        local text = row.frame:IsShown() and row.frame.GetText and row.frame:GetText()
+        local label = row.title or row.frame
+        local text = row.frame:IsShown() and label.GetText and label:GetText()
         if text and text:find(words, 1, true) then return true end
     end
 end
@@ -45,38 +60,63 @@ ct.test("on screen: the look of all notices is saved for the account", strict, f
     choose(ctx, "grow", "Down"); ctx.eq(N.Get().grow, "down", "by click")
 end)
 
-ct.test("on screen: a category gets its own place, shares one, and goes back", strict, function(ctx)
+ct.test("on screen: a category gets its own group from the closed row, shares one, and goes back", strict, function(ctx)
     local N = open(ctx); join("KeepThat", "loot")
-    ctx.eq(N.State("combat"), "With all others", "at first"); ctx.eq(field(ctx, "combat.where"), nil, "closed")
-    N.Toggle("combat"); ctx.ok(field(ctx, "combat.where"), "open")
-    choose(ctx, "combat.where", "Own place")
+    ctx.eq(groupOf(ctx, "combat"), "With the others", "at first"); ctx.eq(field(ctx, "combat.maximum"), nil, "closed")
+    group(ctx, "combat", "Own toast group")
     local all = N.Get(); local id = all.categories.combat.display
-    ctx.ok(all.displays[id].point, "a free place"); ctx.eq(N.State("combat"), "Own place", "said")
-    N.Toggle("loot"); choose(ctx, "loot.where", "With Combat")
-    ctx.eq(N.Get().categories.loot.display, id, "shared"); ctx.eq(N.State("loot"), "With Combat", "said")
-    choose(ctx, "loot.where", "Own place"); ctx.ok(N.Get().categories.loot.display ~= id, "apart again")
-    choose(ctx, "loot.where", "With all others"); choose(ctx, "combat.where", "With all others")
-    ctx.eq(next(N.Get().displays), nil, "no empty place stays")
+    ctx.ok(all.displays[id].point, "a free place"); ctx.eq(groupOf(ctx, "combat"), "Own toast group", "said")
+    ctx.eq(samples(ctx).combat, "Combat", "a sample shows where"); ctx.eq(N.Place("combat", "*new"), true, "again"); ctx.eq(N.Get().categories.combat.display, id, "keeps its group")
+    group(ctx, "loot", "With Combat")
+    ctx.eq(N.Get().categories.loot.display, id, "shared"); ctx.eq(groupOf(ctx, "loot"), "With Combat", "said"); ctx.ok(shown(ctx, "2 separate, 0 muted"), "counted")
+    group(ctx, "loot", "Own toast group"); ctx.ok(N.Get().categories.loot.display ~= id, "apart again")
+    group(ctx, "loot", "With the others"); group(ctx, "combat", "With the others")
+    ctx.eq(next(N.Get().displays), nil, "no empty group stays")
 end)
 
-ct.test("on screen: a place has its own look, or follows all notices", strict, function(ctx)
-    local N = open(ctx); N.Toggle("combat"); choose(ctx, "combat.where", "Own place")
+ct.test("on screen: a group has its own size, or follows the main one", strict, function(ctx)
+    local N = open(ctx); N.Toggle("combat"); ctx.eq(field(ctx, "combat.scale"), nil, "no size without a group"); group(ctx, "combat", "Own toast group")
     local function display() local all = N.Get(); return all.displays[all.categories.combat.display] end
     local x = display().x
-    ctx.eq(field(ctx, "combat.scale"), nil, "no size of its own"); choose(ctx, "combat.look", "Its own")
-    ctx.eq(display().scale, 1, "starts like the others"); ctx.ok(field(ctx, "combat.scale"), "size")
-    N.Set("look", nil, { opacity = 0.5 }); N.Set("display", N.Get().categories.combat.display, { opacity = false })
-    ctx.eq(field(ctx, "combat.opacity").inputs.value and field(ctx, "combat.opacity").inputs.value:GetText() or select(2, next(field(ctx, "combat.opacity").inputs)):GetText(), "50", "what it follows, when only the size is its own")
-    choose(ctx, "combat.look", "Like all notices"); ctx.eq(display().scale, nil, "follows again"); ctx.eq(display().x, x, "same place")
+    N.Set("look", nil, { scale = 1.5 })
+    ctx.eq(display().scale, nil, "follows"); ctx.eq(select(2, next(field(ctx, "combat.scale").inputs)):GetText(), "150", "and shows what it follows")
+    N.Set("display", N.Get().categories.combat.display, { scale = 0.8 }); ctx.eq(N.Get().scale, 1.5, "only that group")
+    field(ctx, "combat.scale").reset:Click(); ctx.eq(display().scale, nil, "follows again"); ctx.eq(display().x, x, "same place")
 end)
 
-ct.test("on screen: mute and highest urgency", strict, function(ctx)
+ct.test("on screen: mute from the closed row, and the urgency limit", strict, function(ctx)
     local N = open(ctx); local src = join("SellThat", "money")
-    N.Toggle("money"); choose(ctx, "money.maximum", "Low"); ctx.eq(N.Get().categories.money.maximum, "low", "limit"); ctx.eq(N.State("money"), "At most: Low", "said")
-    field(ctx, "money.shown").control:Click(); ctx.eq(N.Get().categories.money.muted, true, "muted"); ctx.eq(N.Get().categories.money.maximum, "low", "the limit stays")
-    ctx.eq(select(2, src.Send({ type = "sold", title = "3 sold" })), "muted", "not shown"); ctx.eq(field(ctx, "money.maximum"), nil, "nothing else to choose"); ctx.eq(N.State("money"), "Muted", "said")
-    field(ctx, "money.shown").control:Click(); ctx.ok(not N.Get().categories.money.muted, "shown again")
-    choose(ctx, "money.maximum", "As sent"); ctx.eq(N.Get().categories.money.maximum, nil, "no limit")
+    N.Toggle("money"); choose(ctx, "money.maximum", "Up to Low"); ctx.eq(N.Get().categories.money.maximum, "low", "limit")
+    N.Toggle("money"); ctx.ok(field(ctx, "money").name.buttons[1].title:GetText():find("Sales and money: Up to Low", 1, true), "said in the closed row")
+    switch(ctx, "money"); ctx.eq(N.Get().categories.money.muted, true, "muted"); ctx.eq(N.Get().categories.money.maximum, "low", "the limit stays")
+    ctx.eq(select(2, src.Send({ type = "sold", title = "3 sold" })), "muted", "not shown"); ctx.ok(shown(ctx, "0 separate, 1 muted"), "counted")
+    switch(ctx, "money"); ctx.ok(not N.Get().categories.money.muted, "shown again")
+    N.Toggle("money"); choose(ctx, "money.maximum", "No limit"); ctx.eq(N.Get().categories.money.maximum, nil, "no limit")
+end)
+
+ct.test("on screen: quick layouts change only the groups, and can be undone", strict, function(ctx)
+    local N = open(ctx); ctx.eq(N.Layout(), "one", "at first")
+    N.Set("category", "loot", { muted = true }); N.Set("category", "combat", { maximum = "high" }); N.Set("look", nil, { point = "TOP", x = 50, y = -90 })
+    group(ctx, "quests", "Own toast group"); local id = N.Get().categories.quests.display; N.Set("display", id, { scale = 1.4 })
+    ctx.eq(N.Layout(), nil, "a layout of the player's own"); ctx.eq(N.CanUndo(), false, "nothing to undo")
+    layout(ctx, 2); local all = N.Get()
+    ctx.eq(N.Layout(), "center", "combat"); ctx.eq(all.displays[all.categories.combat.display].point, "CENTER", "in the center"); ctx.eq((all.categories.quests or {}).display, nil, "the rest together")
+    ctx.eq(all.categories.loot.muted, true, "mutes stay"); ctx.eq(all.categories.combat.maximum, "high", "limits stay"); ctx.eq(all.x, 50, "the main group stays")
+    local got = samples(ctx); ctx.eq(got.combat, "Combat", "a sample for combat"); ctx.eq(got.group, "All other categories", "and one for the rest")
+    N.Undo(); all = N.Get()
+    ctx.eq(all.displays[all.categories.quests.display].scale, 1.4, "the player's group is back"); ctx.eq(all.categories.combat.display, nil, "combat is not apart"); ctx.eq(N.CanUndo(), false, "once")
+    layout(ctx, 3); all = N.Get(); ctx.eq(N.Layout(), "corner", "loot and sales"); ctx.eq(all.categories.loot.display, all.categories.money.display, "together")
+    layout(ctx, 1); ctx.eq(N.Layout(), "one", "one group"); ctx.eq(next(N.Get().displays), nil, "none apart")
+    group(ctx, "combat", "Own toast group"); ctx.eq(N.CanUndo(), false, "a newer choice ends the undo")
+end)
+
+ct.test("on screen: samples are never saved and MissedThat is not one of the addons", strict, function(ctx)
+    local N, S = open(ctx), ctx.ns.Store
+    ctx.advance(25); ctx.ns.Capture.Scan(); local count = #S.View({ hidden = true })
+    ctx.eq(N.Sample(), true, "sent"); ctx.advance(30)
+    ctx.eq(#S.View({ hidden = true }), count, "not saved"); ctx.eq(next(N.Get().sources), nil, "not listed"); ctx.ok(shown(ctx, "None of your addons"), "still says that no addon sends")
+    for _, c in ipairs(ctx.ns.CATEGORIES) do N.Set("category", c, { muted = true }) end
+    ctx.eq(N.Sample(), false, "nothing to show when all is muted")
 end)
 
 ct.test("on screen: another category for one addon, and its mute", strict, function(ctx)
@@ -84,13 +124,12 @@ ct.test("on screen: another category for one addon, and its mute", strict, funct
     ctx.ok(not shown(ctx, "None of your addons"), "somebody sends"); choose(ctx, "addon", "SellThat"); choose(ctx, "addon.category", "Loot")
     ctx.eq(N.Get().sources.SellThat.category, "loot", "moved"); ctx.eq(N.Get().sources.KeepThat.category, nil, "only that one")
     field(ctx, "addon.shown").control:Click(); ctx.eq(N.Get().sources.SellThat.muted, true, "muted"); ctx.eq(N.Get().sources.SellThat.category, "loot", "the category stays")
-    choose(ctx, "addon.category", "As sent (Sales and money)"); ctx.eq(N.Get().sources.SellThat.category, nil, "back")
+    choose(ctx, "addon.category", "Sales and money (chosen by the addon)"); ctx.eq(N.Get().sources.SellThat.category, nil, "back")
 end)
 
-ct.test("on screen: everything back in one place, and moving", strict, function(ctx)
-    local N = open(ctx); N.Toggle("combat"); choose(ctx, "combat.where", "Own place"); N.Set("category", "combat", { maximum = "high" })
+ct.test("on screen: moving a group, but not in a fight", strict, function(ctx)
+    local N = open(ctx); group(ctx, "combat", "Own toast group")
     ctx.eq(N.Move(N.Get().categories.combat.display), true, "a sample to drag"); N.Reset()
-    ctx.eq(next(N.Get().displays), nil, "one place"); ctx.eq(N.Get().categories.combat.maximum, "high", "limits stay")
     local real = InCombatLockdown; InCombatLockdown = function() return true end
     ctx.eq(select(2, N.Move()), "combat", "not in a fight"); InCombatLockdown = real
 end)
@@ -122,17 +161,39 @@ end)
 ct.test("on screen: what other addons and later versions chose stays, and does not break the page", strict, function(ctx)
     local N = open(ctx); join("SellThat", "money")
     N.handle.SetDisplay("pets", {}); N.handle.SetCategory("pets", { display = "pets" }); N.handle.SetAddon("SellThat", { category = "crafting" })
-    N.Toggle("combat"); choose(ctx, "combat.where", "With pets"); choose(ctx, "combat.where", "With all others")
+    group(ctx, "combat", "With pets"); group(ctx, "combat", "With the others")
     ctx.ok(N.Get().displays.pets, "the place of another category stays")
     ctx.eq(field(ctx, "addon.category").control.title:GetText(), "crafting", "its name is shown")
     MissedThatDB.notices.shared.categories.combat = { maximum = "critical" }; MissedThatDB.notices.shared.revision = 1e6; MissedThatDB.notices.shared.changed = 9e9
     N.handle.Release(); N.handle = nil; N.Join(); ctx.ns.Settings.window.Refresh()
-    ctx.eq(N.State("combat"), "With all others", "an unknown level counts as none")
+    ctx.eq(N.Limit("combat"), nil, "an unknown level counts as none")
     ctx.eq(N.Set("category", "combat", { muted = true }), true, "still possible"); ctx.eq(MissedThatDB.notices.shared.categories.combat.maximum, "critical", "and it stays saved")
 end)
 
 ct.test("on screen: nothing can be changed while MissedThat's own settings are from a newer version", { failOnError = true, savedVariables = { MissedThatDB = { version = 9 } } }, function(ctx)
     local N = open(ctx)
     ctx.ok(shown(ctx, "A newer version saved these settings"), "says why"); ctx.eq(N.Set("look", nil, { rows = 5 }), false, "refused")
-    N.Toggle("combat"); ctx.ok(field(ctx, "combat.where"), "still readable"); ctx.eq(N.Place("combat", "*new"), false, "no new place"); ctx.eq(next(N.Get().displays), nil, "none made")
+    ctx.eq(groupOf(ctx, "combat"), "With the others", "still readable"); layout(ctx, 2); ctx.eq(N.Place("combat", "*new"), false, "no new place"); ctx.eq(next(N.Get().displays), nil, "none made")
+end)
+
+ct.test("on screen: undo is only there while nothing else changed the groups", strict, function(ctx)
+    local N, lib = open(ctx), LibStub("LibThatThat-1.0")
+    local src = assert(lib.RegisterNotices("SellThat", { title = "SellThat", saved = {}, category = "money", scope = "A" }))
+    N.handle.SetAddon("SellThat", { detached = true }); layout(ctx, 2); ctx.eq(N.CanUndo(), true, "possible")
+    src.SetScope("B"); ctx.eq(N.CanUndo(), false, "not for another profile"); ctx.eq(N.Undo(), false, "refused"); ctx.ok(not N.Get().sources.SellThat.detached, "that profile is left alone")
+    src.SetScope("A"); N.Undo(); ctx.eq(N.Get().sources.SellThat.detached, true, "back in its own place")
+    layout(ctx, 3); N.handle.SetAddon("SellThat", { detached = true }); ctx.eq(N.CanUndo(), false, "a newer choice in the library's window stays")
+end)
+
+ct.test("on screen: samples yield to real notices, follow no old group, and cover the categories of other addons", strict, function(ctx)
+    local N = open(ctx); local lib, live = LibStub("LibThatThat-1.0"), {}
+    lib.ObserveNotices("Live", function(event, r) if r.type == "sample" then ctx.eq(r.requested, "very_low", "urgency"); live[r.id] = event ~= "cancelled" and event ~= "expired" or nil end end)
+    N.handle.SetDisplay("pets", {}); N.handle.SetCategory("pets", { display = "pets" }); N.Sample(); ctx.eq(samples(ctx).pets, "pets", "a group of another addon")
+    layout(ctx, 2); ctx.advance(0.2); ctx.ok(next(live), "samples show"); N.Undo(); ctx.advance(0.2); ctx.eq(next(live), nil, "gone after undo")
+    group(ctx, "combat", "Own toast group"); ctx.advance(0.2); ctx.ok(next(live), "a sample"); group(ctx, "combat", "With the others"); ctx.advance(0.2); ctx.eq(next(live), nil, "gone with its group")
+end)
+
+ct.test("on screen: in a narrow window the list and the switch go below the name", strict, function(ctx)
+    open(ctx); local row = field(ctx, "world"); local wide = row.Refresh(560); local narrow = row.Refresh(300)
+    ctx.ok(narrow > wide, "a second line"); ctx.ok(row.group.frame:GetWidth() + row.shown.frame:GetWidth() <= 300, "both fit")
 end)

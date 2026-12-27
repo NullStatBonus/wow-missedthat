@@ -56,10 +56,10 @@ ct.test("screens", {}, function(ctx)
     for id, category in pairs({ SellThat = "money", KeepThat = "loot" }) do assert(join(id, { title = id, saved = {}, category = category })) end
     ns.Settings.Open("screen"); ctx.advance(0.3); ctx.capture("settings-screen-top")
     local N = ns.OnScreen
-    N.handle.OpenSettings = function() return true end
     N.handle.SetDisplay("combat", { scale = 1.2 }); N.handle.SetCategory("combat", { display = "combat", maximum = "high" }); N.handle.SetCategory("loot", { muted = true }); N.Toggle("combat"); ctx.advance(0.3)
     local scroll = ns.Settings.window.form.frame
     while scroll and not scroll.SetVerticalScroll do scroll = scroll:GetParent() end
     if scroll then scroll:SetVerticalScroll(330); ctx.advance(0.1); ctx.capture("settings-screen-category"); N.Toggle("combat"); ctx.advance(0.3); scroll:SetVerticalScroll(ns.Settings.window.form.frame:GetHeight() - 330); ctx.advance(0.1); ctx.capture("settings-screen-end") end
+    N.Arrange("corner"); if scroll then scroll:SetVerticalScroll(0) end; ctx.advance(0.5); ctx.capture("settings-screen-quick")
     for _, page in ipairs({ "home", "sources", "appearance", "advanced", "about" }) do ns.Settings.Open(page); ctx.advance(0.3); ctx.capture("settings-" .. page) end
 end)

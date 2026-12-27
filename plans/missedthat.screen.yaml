@@ -64,7 +64,7 @@ sections:
       kind: manual
       text:
       - Press Run to open the On screen page.
-      - Press Move below All notices.
+      - Press Move on screen near the top.
       - Drag the sample notice to another place.
       - Press Cancel next to the sample.
       commands: [/missedthat settings screen]
@@ -74,21 +74,21 @@ sections:
     - { kind: fact, source: facts, addon: MissedThat, key: settings, op: eq, value: screen, label: The On screen page opened }
     notes: Only the player can see the sample follow the mouse.
   - id: mts.s2.2
-    title: Give a category its own place and take it back
+    title: Give a category its own toast group and take it back
     auto: true
     timeout: 180
-    setup: If you already gave categories their own places, skip this step.
+    setup: If you already gave categories their own toast groups, skip this step.
     action:
       kind: manual
       text:
-      - Click Combat below By category.
-      - Choose Own place next to Where.
-      - Scroll down and press Put everything back in one place.
-    expect: Combat says Own place, and then With all others again.
+      - Scroll down to By category.
+      - Open the list next to Combat and choose Own toast group.
+      - Scroll up and click One group below Quick layouts.
+    expect: Combat says Own toast group, and then With the others again.
     verify: [assertions]
     assertions:
-    - { kind: fact, source: facts, addon: MissedThat, key: screen.place, op: eq, value: own, label: Combat got its own place }
-    - { kind: fact, source: facts, addon: MissedThat, key: screen.reset, op: eq, value: true, label: Everything is in one place again }
+    - { kind: fact, source: facts, addon: MissedThat, key: screen.place, op: eq, value: own, label: Combat got its own group }
+    - { kind: fact, source: facts, addon: MissedThat, key: screen.reset, op: eq, value: true, label: Everything is in one group again }
 - id: s3
   title: Errors
   requires: [loaded]
