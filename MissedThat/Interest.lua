@@ -58,7 +58,7 @@ local function meet(key)
 end
 
 local hashes = setmetatable({}, { __mode = "k" })
--- How often lines of this kind came, and how often with each clue: { n, login, red, click, or a category }. Only counts.
+-- How often lines of this kind came, and how often with each clue: { n, login, red, click, notice, or a category }. Only counts.
 function I.Seen(e)
     hashes[e] = hashes[e] or hash(S.Like(e))
     local k = known[hashes[e]]
@@ -70,7 +70,7 @@ local function count(e, clues)
     if not k then return end -- just forgotten, because the list is full
     if not seen then seen = { n = 0 }; k.seen = seen end
     local function one(clue) if clue then seen[clue] = (seen[clue] or 0) + 1 end end
-    one("n"); one(I.login and "login"); one(clues.red and "red"); one(clues.click and "click"); one(clues.topic)
+    one("n"); one(I.login and "login"); one(clues.red and "red"); one(clues.click and "click"); one(clues.notice and "notice"); one(clues.topic)
 end
 
 local function sender(e) return e.addon or e.name end
@@ -85,6 +85,7 @@ end
 -- clues: from Clues.At, when the notice was captured.
 function I.Note(e, keep, clues)
     e.session = S.account.session
+    e.notice = clues and clues.notice or nil -- of the last one: the player can choose another output
     local sessions, often = meet(S.Like(e))
     count(e, clues or {})
     local first

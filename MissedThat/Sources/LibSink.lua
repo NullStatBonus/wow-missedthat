@@ -3,11 +3,19 @@ local _, ns = ...
 local Capture = ns.Capture
 local LIB, OUTPUT = "LibSink-2.0", "MissedThat"
 
+-- Whether the player's output for this addon is the chat, so that the message is nowhere on screen.
+local function onlyChat(sink, object)
+    if not sink then return end
+    local store = (sink.storageForAddon or {})[object]
+    local output = sink.handlers and sink.handlers[sink.override] and sink.override or type(store) == "table" and store.sink20OutputSink
+    return not ns.Protected(output) and output == "ChatFrame" or nil
+end
+
 -- Pour(text) of an addon that embeds the library, or Pour(addon, text) of the library itself.
 local function onPour(replaced, object, text, more)
     if Capture.AnyProtected(object, text, more) then return Capture.Refuse("libsink", LIB) end
     if type(text) == "table" then object, text = text, more end
-    Capture.Record("libsink", replaced, { title = text, name = Capture.ObjectName(object), reply = true }, LIB)
+    Capture.Record("libsink", replaced, { title = text, name = Capture.ObjectName(object), reply = true, notice = onlyChat(Capture.Library(LIB), object) }, LIB)
 end
 
 local known = setmetatable({}, { __mode = "k" }) -- the library's own function

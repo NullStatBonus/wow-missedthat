@@ -70,6 +70,12 @@ function N.Limit(category)
     return maximum == "very_low" and L["Very low only"] or L["Up to %s"]:format(URGENCY[maximum])
 end
 
+-- Whether an addon sends shared notices, and so says itself what is worth a toast.
+function N.Speaks(id)
+    local all = id and N.Get()
+    return all ~= nil and all.sources[id] ~= nil
+end
+
 -- What MissedThat itself sends: samples, and lines that the player wants as toasts. Neither is saved again.
 function N.Source()
     -- Another addon can bring a newer library while we run.
@@ -333,7 +339,7 @@ end
 
 function N.Items()
     N.Join()
-    local about = { description = L["Notices that addons send through LibThatThat show here. A line in chat shows here only where you turned on its toast."] }
+    local about = { description = L["Notices that addons send through LibThatThat show here. Lines from chat show here too, when MissedThat has a clear reason or you turned on their toast."] }
     if not N.Get() then return { about, { description = L["Update LibThatThat to place notices on the screen."] } } end
     local function get(key) return function() return N.Get()[key] end end
     local function set(key) return function(v) return N.Set("look", nil, { [key] = v }) end end
@@ -347,9 +353,13 @@ function N.Items()
             { title = L["Reset position"], disabled = locked, run = function() N.Set("look", nil, { point = false, x = false, y = false }) end } } },
         { description = L["Samples and toasts from chat are muted. Press More choices for each addon and turn off Mute for MissedThat."], visible = function() return N.Get().mutedSamples == true end },
         { heading = L["Lines from chat"], rule = true },
-        { kind = "check", fieldKey = "toasts", title = L["Show the lines I chose as toasts"], disabled = locked,
+        { kind = "check", fieldKey = "toasts", title = L["Show lines from chat as toasts"], disabled = locked,
             get = function() return not S.account.noToasts end, set = function(on) S.account.noToasts = not on or nil; return true end },
-        { description = L["Press Toast beside a line in the history to choose it. Nothing is chosen yet."], visible = function() return N.Chosen() == 0 end },
+        { kind = "check", fieldKey = "toasts.auto", title = L["Choose toasts for me"], visible = function() return not S.account.noToasts end, disabled = locked,
+            get = function() return not S.account.noAutoToasts end, set = function(on) S.account.noAutoToasts = not on or nil; return true end },
+        { description = L["Shows lines that usually come with something in the game, such as loot, a quest or your group, and what an addon says for the first time at login. The same addon and reason show at most once in 5 minutes. Guesses, replies, errors and routine lines stay in the history only."],
+            visible = function() return not S.account.noToasts and not S.account.noAutoToasts end },
+        { description = L["Press Toast beside a line in the history to turn its toast on or off."] },
         { actions = { { title = L["See what I chose"], run = function() ns.Window.Show(); ns.Window.Find({ toast = true }) end } }, visible = function() return N.Chosen() > 0 end },
         { heading = L["Quick layouts"], rule = true },
         { fieldKey = "layouts", create = function(parent)

@@ -8,6 +8,7 @@ ns.Clues = C
 -- What the game does, by the category it stands for. Only that the event came is used, never its values.
 -- Events that also come without a reason the player would know are left out, such as BAG_UPDATE and QUEST_LOG_UPDATE.
 local TOPICS = { "loot", "money", "quests", "skills", "world", "group", "supplies", "combat" }
+C.TOPICS = TOPICS
 local EVENTS = {
     loot = { "LOOT_OPENED", "LOOT_SLOT_CLEARED", "CHAT_MSG_LOOT", "START_LOOT_ROLL" },
     money = { "MAIL_SHOW", "MAIL_INBOX_UPDATE", "MERCHANT_SHOW", "AUCTION_HOUSE_SHOW", "CHAT_MSG_MONEY" },
@@ -67,6 +68,7 @@ function C.At(e)
         if clue == "click" then clues.click = clues.click or at == e.at or nil
         elseif at <= e.at and not clues.topic then clues.topic = clue end
     end
+    clues.notice = e.notice
     clues.red = (e.red or redText(e.title)) and true or nil
     return clues
 end
@@ -85,6 +87,7 @@ local function sort(e)
     if e.method == "libthatthat" and urgency == "normal" then return "alert", "sent" end
     if e.first then return "alert", "first" end
     if e.login and (not seen or most("login")) then return "chat", "login" end
+    if most("notice") then return "alert", "notice" end
     for _, topic in ipairs(TOPICS) do if most(topic) then return "alert", topic end end
     if most("click") then return "reply", "click" end
     if e.title:find("|Hitem:", 1, true) or e.title:find("|Hquest:", 1, true) or e.title:find("|Hspell:", 1, true) then return "alert", "link" end

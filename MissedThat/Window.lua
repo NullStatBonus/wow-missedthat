@@ -32,7 +32,7 @@ local ABOUT = { alert = L["Something happened, or needs you."], error = L["An ad
     guess = L["No clear clue. Move one, and lines like it follow."] }
 local WHY = {
     you = L["You put it here."], typed = L["You typed a command just before."], click = L["It comes right after a click on a window."],
-    sent = L["The addon says so itself."], shown = L["The addon asked, warned or opened a small window."],
+    sent = L["The addon says so itself."], notice = L["The addon sent it as a notice, and it shows only in chat."], shown = L["The addon asked, warned or opened a small window."],
     red = L["It comes in the error color."], area = L["It came as short error text."],
     first = L["This addon has not said this at a login before."], login = L["It comes right after you log in."],
     loot = L["It comes when you loot."], money = L["It comes when you trade, or open your mail."], quests = L["It comes when a quest changes."],
@@ -114,7 +114,7 @@ local function regions(b)
     b.move = control(b, { kind = "button", title = L["Move"], width = 60, minWidth = 40, emphasis = "secondary",
         run = function() openMove(b.move.frame, b.boundRow.row.entry, "like") end })
     b.toast = control(b, { kind = "button", title = L["Toast off"], width = 80, minWidth = 40, emphasis = "secondary",
-        run = function() local e = b.boundRow.row.entry; setToast(e, "like", S.Rule(e, "toast") ~= true) end })
+        run = function() local e = b.boundRow.row.entry; setToast(e, "like", not ns.Toasts.On(e)) end })
     b.missedThat = m
     return m
 end
@@ -189,7 +189,7 @@ local function drawRow(b, row, width)
     m.why:SetText(r.hidden and (S.Rule(e, "hide") and L["Hidden by your rule"] or L["Muted"]) or reason(e, row.where))
     place(m.why, x, 41, room, 12); m.why:Show()
     if ring > 0 then
-        b.toast.SetText(S.Rule(e, "toast") and L["Toast on"] or L["Toast off"])
+        b.toast.SetText(ns.Toasts.On(e) and L["Toast on"] or L["Toast off"])
         b.toast.Refresh(ring); place(b.toast.frame, width - side - ring - 14, 17); b.toast.frame:Show()
     end
     b.move.Refresh(side); place(b.move.frame, width - side - 8, 17); b.move.frame:Show()
@@ -345,14 +345,18 @@ local function move(e, scope, id)
     if id == "hide" then ns.Report("rule.hidden", before - W.found) elseif judged then ns.Report("moved." .. why, id == drawer and "right" or "wrong") end
 end
 
+-- on: true, false, or nil for automatic.
 function setToast(e, scope, on)
-    local default = scope == "like" and S.Chosen(e, "addon", "toast") or false
-    local value -- nil: as it is without a choice
-    if on ~= default then value = on end
-    local old = S.SetRule(e, scope, "toast", value)
-    W.undo = { said = (on and L["%s: also as a toast"] or L["%s: no toast"]):format(scope == "addon" and nameOf(e) or L["Lines like this"]),
-        run = function() S.SetRule(e, scope, "toast", old) end }
-    ns.Report("toast", on)
+    local auto, why = ns.Toasts.Auto(e)
+    local wrong = not S.account.noAutoToasts and S.Rule(e, "toast") == nil and on ~= nil and on ~= auto
+    local old = S.SetRule(e, scope, "toast", on)
+    if wrong then judge("toast." .. why, false, 1) end
+    W.undo = { said = (on and L["%s: also as a toast"] or on == false and L["%s: no toast"] or L["%s: toasts are automatic"]):format(scope == "addon" and nameOf(e) or L["Lines like this"]),
+        run = function()
+            S.SetRule(e, scope, "toast", old)
+            if wrong then judge("toast." .. why, false, -1) end
+        end }
+    ns.Report("toast", ns.Toasts.On(e))
     ns.Changed(true)
 end
 
@@ -455,13 +459,12 @@ local function buildDrawer(body)
         local id = chosenPlace(W.entry, W.scope)
         return id == "hide" and L["Hide"] or DRAWER[id] or L["Automatic (%s)"]:format(DRAWER[(ns.Clues.Drawer(W.entry))])
     end
-    rule.toast = control(body, { kind = "segments", choices = { { id = "on", title = L["Yes"] }, { id = "off", title = L["No"] } },
+    rule.toast = control(body, { kind = "segments", choices = { { id = "auto", title = L["Automatic"] }, { id = "on", title = L["Yes"] }, { id = "off", title = L["No"] } },
         get = function()
             local on = W.entry and S.Chosen(W.entry, W.scope, "toast")
-            if on == nil and W.entry and W.scope == "like" then on = S.Chosen(W.entry, "addon", "toast") end
-            return on and "on" or "off"
+            return on and "on" or on == false and "off" or "auto"
         end,
-        set = function(id) setToast(W.entry, W.scope, id == "on") end })
+        set = function(id) if id == "auto" then setToast(W.entry, W.scope, nil) else setToast(W.entry, W.scope, id == "on") end end })
     rule.group = control(body, { kind = "segments", choices = { { id = "group", title = L["Group"] }, { id = "each", title = L["List each one"] } },
         get = function() return W.entry and not state("group") and "each" or "group" end,
         set = function(id) switch("group", id == "group", L["Rule saved"]) end })

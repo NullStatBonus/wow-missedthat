@@ -7,7 +7,7 @@ Shows players the addon notices they missed, and little else. Clients: Classic E
 - Save, log, compare or search protected ("secret") values.
 - Save player chat or whispers. If unsure whether text is private, drop it.
 - Put character, realm or account names, saved variables or raw logs in Git, issues, PRs or prompts to other tools. Anonymize fixtures.
-- Change, delay or break what another addon shows, or repeat it unless the player turned that on. Hook after the fact and contain our errors.
+- Change, delay or break what another addon shows, or repeat it outside the toasts that `docs/SPEC.md` allows and the player can turn off. Hook after the fact and contain our errors.
 - Merge, tag or release without the owner's explicit approval.
 - Loosen a check, raise a limit or add an exception to get a green run. Ask.
 
