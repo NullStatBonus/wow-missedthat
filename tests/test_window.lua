@@ -280,3 +280,79 @@ ct.test("window: the default of a rule says what it does", strict, function(ctx)
     ctx.eq(p.rule.urgency.GetText(), "As sent (Normal)", "as sent"); pick(ctx, p.rule.urgency, "Emergency")
     p.rule.scope.buttons[2]:Click(); ctx.eq(p.rule.urgency.GetText(), "As for the addon (Emergency)", "from the addon")
 end)
+
+ct.test("window: a second click on a choice closes its menu", strict, function(ctx)
+    local S, W = start(ctx)
+    S.Add(note("DBM", "one")); W.Show()
+    local parts = W.Parts()
+    local first, second = parts.tools.addon.buttons[1], parts.tools.type.buttons[1]
+    first:Click(); ctx.ok(parts.menu.frame:IsShown(), "opens")
+    first:Click(); ctx.ok(not parts.menu.frame:IsShown(), "closes")
+    first:Click(); second:Click(); ctx.ok(parts.menu.frame:IsShown(), "another choice opens its own menu")
+    second:Click(); ctx.ok(not parts.menu.frame:IsShown(), "and closes it")
+end)
+
+ct.test("window: every line of an opened group shows who sent it", strict, function(ctx)
+    local S, W = start(ctx)
+    for _, item in ipairs({ "Pelt", "Fang", "Claw" }) do
+        S.Add(note("Zygor", "Sold |cffffffff|Hitem:1|h[" .. item .. "]|h|r")); ctx.advance(0.1)
+    end
+    W.by = "addon"; W.Show(); shown(ctx)
+    click(ctx, "Sold"); shown(ctx)
+    local parts = 0
+    for _, b in ipairs(W.Parts().list.buttons) do
+        local row, m = b:IsShown() and b.boundRow, b.missedThat
+        if row and row.part then
+            parts = parts + 1
+            ctx.ok(m.pic:IsShown() or m.letter:IsShown() and m.tile:IsShown(), "icon or letter")
+        end
+    end
+    ctx.ok(parts > 0, "the group is open")
+end)
+
+ct.test("window: the exact time is in the details and under the mouse", strict, function(ctx)
+    local S, W, clock = start(ctx)
+    local first = clock.at
+    S.Add(note("DBM", "one")); clock.at = clock.at + 300
+    S.Add(note("DBM", "one")); clock.at = clock.at + 300
+    W.Show(); shown(ctx); click(ctx, "one")
+    local said = W.Parts().text.from:GetText()
+    for _, at in ipairs({ first, first + 300 }) do ctx.ok(said:find(date("%Y-%m-%d %H:%M:%S", at), 1, true), said) end
+    ctx.ok(said:find("5 min ago", 1, true), said)
+    for _, b in ipairs(W.Parts().list.buttons) do
+        if b:IsShown() and b.boundRow and b.boundRow.kind == "notice" then
+            local hover = b.missedThat.hover
+            hover:GetScript("OnEnter")(hover)
+            ctx.ok(GameTooltip:IsShown() and GameTooltip:IsOwned(hover), "tooltip")
+            ctx.eq(GameTooltipTextLeft1:GetText(), date("%Y-%m-%d %H:%M:%S", first + 300), "exact time")
+            hover:GetScript("OnLeave")(hover); ctx.ok(not GameTooltip:IsShown(), "gone")
+            return
+        end
+    end
+    error("no notice row")
+end)
+
+ct.test("window: the time since a notice moves on while the window is open", strict, function(ctx)
+    local S, W, clock = start(ctx)
+    S.Add(note("DBM", "one")); W.Show(); shown(ctx)
+    local function age()
+        for _, b in ipairs(W.Parts().list.buttons) do
+            if b:IsShown() and b.boundRow and b.boundRow.kind == "notice" then return b.missedThat.at:GetText() end
+        end
+    end
+    ctx.eq(age(), "now", "at first")
+    clock.at = clock.at + 120; ctx.advance(31)
+    ctx.eq(age(), "2 min ago", "without a new notice")
+    W.view.Close(); clock.at = clock.at + 600; ctx.advance(31)
+    W.Show(); ctx.eq(age(), "12 min ago", "after reopening")
+end)
+
+ct.test("window: a line another addon prints appears while the window is open, in both lists", strict, function(ctx)
+    local S, W = start(ctx)
+    W.Show()
+    for i, by in ipairs({ "time", "addon" }) do
+        W.by = by; W.Refresh()
+        S.Add(note("DBM", "live " .. (i == 1 and "first" or "second")))
+        ctx.ok(shown(ctx):find("live " .. (i == 1 and "first" or "second"), 1, true), by)
+    end
+end)

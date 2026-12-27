@@ -8,9 +8,10 @@ Promise: see what you missed, and what to do about it, with less guesswork.
 
 In progress, not released. Tested in the simulator on both clients.
 
-- Seen in the game: capture, sender names, history kept after a reload, and the history window opening and keeping its place.
-- Not yet proven in the game: the window in a fight, search, filters, rules and undo, the minimap button, settings, themes, whispers staying out, what is shown first, the game-error filter, and LibThatThat shared notices.
-- `plans/missedthat.yaml` (12 short steps for both clients, passed in the simulator only, not yet run in the game) covers most of those checks.
+- Seen in the game on Classic Era 1.15.9 (2026-12-26): `plans/missedthat.yaml` passed 11 of 12 steps (reload, open from minimap, what is shown first, search and filter, hide and undo, settings, theme, window in a fight, and a whisper staying out). The last step (errors) could not be judged because CheckThat's list of blocked actions was full of older entries; its error and blocked lists do not mention MissedThat.
+- Seen in the game on WoW Forever 1.60.1: capture, sender names, history kept after a reload, and the history window opening and keeping its place. `plans/missedthat.yaml` has not run on WoW Forever yet.
+- Tested in the simulator only: second click closing filter and rule menus, smaller sender icon or letter on lines in an opened group, exact local date and time in details (last five repeats), hovering an age for the exact time, and 30-second age refresh.
+- Not yet proven in the game: the game-error filter and LibThatThat shared notices.
 - Dungeons, long busy chat, and protected text through LibSink and pop-ups are not tested in the game (see [docs/RESEARCH.md](docs/RESEARCH.md)).
 
 ## What it does
@@ -28,7 +29,7 @@ The settings window is built with LibThatThat's `NewSettingsWindow`, with the sa
 
 Closing the history window, or logging out while it is open, marks everything as read. Window place and size (`window`), the minimap button (`minimapAngle`, `noMinimap`), the folding switch (`noFold`), the theme (`theme`), and account-wide familiarity numbers (saved as numbers, never as text) are saved for all characters in `MissedThatDB`.
 
-MissedThat includes an unpublished LibThatThat release candidate for 1.0.21 (minor 21, commit `1d7d662`) for its windows, so you do not need to install LibThatThat separately. It must be replaced by the published 1.0.21 before MissedThat is released. This candidate has shared notices ([wow-libthatthat issue #110](https://github.com/NullStatBonus/wow-libthatthat/issues/110)), so the listener in `MissedThat/Sources/LibThatThat.lua` works with it and its switch is listed under Settings > Sources (tested in the simulator on both clients in `tests/test_shared_notices.lua`, not tested in the game; no released LibThatThat has shared notices yet). The first version does not include per-addon code and does not show notices twice.
+MissedThat includes an unpublished LibThatThat release candidate for 1.0.21 (minor 21, commit `5222a15`) for its windows, so you do not need to install LibThatThat separately. It must be replaced by the published 1.0.21 before MissedThat is released. This candidate has shared notices ([wow-libthatthat issue #110](https://github.com/NullStatBonus/wow-libthatthat/issues/110)), so the listener in `MissedThat/Sources/LibThatThat.lua` works with it and its switch is listed under Settings > Sources (tested in the simulator on both clients in `tests/test_shared_notices.lua`, not tested in the game; no released LibThatThat has shared notices yet). The first version does not include per-addon code and does not show notices twice.
 
 ## Privacy
 
