@@ -26,7 +26,7 @@ local function heard(event, r, off)
         if e.result ~= result then e.result = result; ns.Changed() end
         return
     end
-    if Capture.IsPrivate(r.title, r.detail) then entries[r.id] = e or false; return end
+    if r.temporary or Capture.IsPrivate(r.title, r.detail) then entries[r.id] = e or false; return end
     -- News about a notice takes the place of the old. Each notice has its own entry; the list puts alike ones together.
     if e then S.Remove(e) end
     e = S.Add({ method = METHOD, id = S.account.session .. "." .. tostring(r.id), addon = r.origin or r.source, name = r.originTitle or r.sourceTitle,

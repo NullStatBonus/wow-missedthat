@@ -96,6 +96,7 @@ Behavior (**tested in the simulator**; event notices with urgency and `shown` or
 - Normal or higher urgency is shown first, also at a login. The player's urgency limit from LibThatThat applies.
 - Privacy: skips protected values, text with player links, and anything that arrives in the same frame as player chat or the frame after. Known limit: notices that LibThatThat stored before MissedThat started are only checked for player links, because the bus does not say in which frame they were sent.
 - Has its own switch (`MissedThatDB.off.libthatthat`), like every other source. Notices that arrive while switched off stay out, also when their end comes later.
+- A notice whose record has `temporary` set, such as a demo or sample, is never saved, also when news about it comes later (issue #24; **tested in the simulator** with a stand-in, **not tested in the game**). The embedded LibThatThat candidate has no such field yet; it is requested from LibThatThat. Demos that print to chat carry no flag and are still recorded.
 
 Pending bus release (**not tested in the game**):
 

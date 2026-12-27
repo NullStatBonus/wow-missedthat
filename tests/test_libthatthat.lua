@@ -83,3 +83,11 @@ ct.test("libthatthat: player chat, protected values, odd records and the switch"
     bus.tell("shown", record(6, "capped", { requested = "emergency", urgency = "low" })); ctx.eq(all(S)[1].entry.urgency, "low", "the player's limit"); S.Clear()
     ctx.ns.Protected = function(v) return v == "SECRET" end; bus.tell("shown", record(5, "x", { detail = "SECRET" })); ctx.eq(#all(S), 0, "protected")
 end)
+
+ct.test("libthatthat: a temporary notice, such as a demo, is never kept", function(ctx)
+    local S, bus = start(ctx, { { "shown", record(1, "Stored sample", { temporary = true }) } })
+    bus.tell("shown", record(2, "Sample", { temporary = true })); bus.tell("updated", record(2, "Sample again", { temporary = true }))
+    bus.tell("expired", record(2, "Sample again", { temporary = true }))
+    ctx.eq(#all(S), 0, "none"); ctx.eq(S.Summary().new, 0, "not counted")
+    bus.tell("shown", record(3, "Real", { temporary = false })); ctx.eq(#all(S), 1, "a real one is kept")
+end)
