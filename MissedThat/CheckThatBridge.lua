@@ -18,7 +18,7 @@ frame:SetScript("OnEvent", function(self, event, ...)
         return
     end
     if not CheckThat then return end
-    if CheckThat.Commands then CheckThat.Commands(name, { "/missedthat" }) end
+    if CheckThat.Commands then CheckThat.Commands(name, { "/missedthat", "/mst" }) end
     if CheckThat.Entry then
         -- major*10000 + minor*100 + patch, so that a plan can compare it.
         CheckThat.Entry(name, "version", function()

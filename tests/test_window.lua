@@ -245,6 +245,7 @@ ct.test("minimap: the number of new notices, clicks, and turning it off", strict
     M.button:Click("RightButton"); ctx.eq(ctx.ns.Settings.window.id, "home", "settings")
     S.account.noMinimap = true; M.Refresh(); ctx.ok(not M.button:IsShown(), "off")
     SlashCmdList.MISSEDTHAT(""); ctx.ok(W.IsShown(), "the command works too")
+    ctx.eq(SLASH_MISSEDTHAT1, "/missedthat", "full command"); ctx.eq(SLASH_MISSEDTHAT2, "/mst", "short command")
 end)
 
 ct.test("window: a rule menu does not outlive its notice", strict, function(ctx)

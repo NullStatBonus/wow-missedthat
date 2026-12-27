@@ -42,7 +42,7 @@ frame:SetScript("OnEvent", function(self, event, loaded)
 end)
 ns.Capture.Scan()
 
-SLASH_MISSEDTHAT1 = "/missedthat"
+SLASH_MISSEDTHAT1, SLASH_MISSEDTHAT2 = "/missedthat", "/mst"
 SlashCmdList.MISSEDTHAT = function(text)
     local word, page = strtrim(text or ""):match("^(%S*)%s*(.*)$")
     if strlower(word) == "settings" then ns.Settings.Open(page) else ns.Window.Toggle() end

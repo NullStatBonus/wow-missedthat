@@ -149,8 +149,8 @@ Passive sources write to history only by default. Toasts for captured lines are 
 
 How to open and save (**tested in the simulator**; window opening, saved place, minimap button, settings window, and theme **seen in the game** on both clients):
 
-- Open or close the history window with the minimap button or `/missedthat`.
-- Open the settings window with the gear in the history window, a right-click on the minimap button, `/missedthat settings` or `/missedthat settings <page>`, or from the game's own AddOns settings.
+- Open or close the history window with the minimap button, `/mst`, or `/missedthat`.
+- Open the settings window with the gear in the history window, a right-click on the minimap button, `/mst settings` or `/mst settings <page>`, or from the game's own AddOns settings. The short slash command `/mst` does the same as `/missedthat` (including `/mst settings` and `/mst settings <page>`), and the CLI tab in settings lists `/mst` first and `/missedthat` as "The same as /mst."
 - Window place and size (`window`), the minimap button (`minimapAngle`, `noMinimap`), and the theme (`theme`, black by default) are saved for all characters in `MissedThatDB`.
 
 History view (**tested in the simulator**; search, filter, hide and undo, and opening in a fight **seen in the game** on both clients; drawer sorting **not tested in the game**):

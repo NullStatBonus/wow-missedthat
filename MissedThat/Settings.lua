@@ -46,8 +46,9 @@ function O.AskClear()
 end
 
 O.COMMANDS = {
-    { "/missedthat", L["Open or close the history."] }, { "/missedthat settings", L["Open settings."] },
-    { "/missedthat settings <page>", L["Open one page: home, sources, screen, appearance, advanced or about."] },
+    { "/mst", L["Open or close the history."] }, { "/mst settings", L["Open settings."] },
+    { "/mst settings <page>", L["Open one page: home, sources, screen, appearance, advanced or about."] },
+    { "/missedthat", L["The same as /mst."] },
 }
 
 local function sources()
@@ -93,7 +94,7 @@ local function pages(lib)
                 about = about or assert(lib.NewAbout(body, width, ns.LibThatThatPins, {
                     heading = L["MissedThat · Version %s"]:format(tostring(C_AddOns.GetAddOnMetadata(name, "Version"))),
                     purpose = L["Shows the notices from your addons that you missed."],
-                    gettingStarted = L["Getting started"], guide = L["Click the minimap button, or type /missedthat, to open the history."],
+                    gettingStarted = L["Getting started"], guide = L["Click the minimap button, or type /mst, to open the history."],
                     libraries = L["Libraries"], library = L["Library"], status = L["Status"], libraryHelp = L["Compare the included versions with the ones loaded now."],
                     embedded = L["Embedded"], active = L["Active"], missing = L["Missing"], older = L["Older"], newer = L["Newer"], matching = L["Matching"] }))
                 about.Refresh(width)
