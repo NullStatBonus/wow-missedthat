@@ -78,7 +78,7 @@ ct.test("clues: login lines, links, and what comes all the time", function(ctx)
     ctx.ns.Interest.login = true; local e = say(ctx, "48 guides are loaded"); ctx.ns.Interest.login = nil
     is(ctx, e, "chat", "login", false, "login")
     is(ctx, say(ctx, "Look: |cffffffff|Hitem:25::|h[Worn Shortsword]|h|r"), "alert", "link", false, "item link")
-    e = say(ctx, "Macro updated"); e.known, e.often = 3, 10
+    e = say(ctx, "Macro updated"); S.Look(); e.known, e.often = 3, 10
     is(ctx, e, "chat", "often", true, "often in many sessions")
     e.known = 2; is(ctx, e, "alert", "none", true, "not in many sessions")
 end)
@@ -129,6 +129,53 @@ ct.test("clues: nothing is read from an event or a protected value", function(ct
     local foci = GetMouseFoci; GetMouseFoci = function() return secret end
     ctx.fire("GLOBAL_MOUSE_UP", "LeftButton"); is(ctx, say(ctx, "protected focus"), "alert", "none", true, "no answer")
     GetMouseFoci = foci
-    DEFAULT_CHAT_FRAME:AddMessage("protected color", secret, 0, 0); ctx.advance(1); H.healthy(ctx)
+    local color = setmetatable({}, { __lt = function() error("compared") end, __le = function() error("compared") end, __index = function() error("read") end })
+    secret = color
+    is(ctx, say(ctx, "protected color", color, 0, 0), "alert", "none", true, "kept, without the color"); H.healthy(ctx)
     issecretvalue = real
+end)
+
+ct.test("clues: urgent news about an addon is an alert", function(ctx)
+    local S = start(ctx)
+    is(ctx, S.Add({ addon = "X", method = "libthatthat", title = "stops now", type = "status", urgency = "emergency" }), "alert", "sent", false, "emergency")
+    ctx.eq(S.Summary().urgent, 1, "counted")
+end)
+
+ct.test("clues: an unread alert stays until the player looks", function(ctx)
+    local S = start(ctx)
+    local real = GetMouseFoci; GetMouseFoci = function() return { UIParent } end
+    local e = say(ctx, "Step 1 is done")
+    for i = 2, 6 do ctx.fire("GLOBAL_MOUSE_UP", "LeftButton"); say(ctx, "Step " .. i .. " is done") end
+    for _ = 1, 4 do ctx.fire("GLOBAL_MOUSE_UP", "LeftButton"); say(ctx, "Step 1 is done") end
+    is(ctx, e, "alert", "waits", false, "unread")
+    S.Look(); is(ctx, e, "reply", "click", false, "read")
+    ctx.fire("GLOBAL_MOUSE_UP", "LeftButton"); is(ctx, say(ctx, "Step 1 is done"), "reply", "click", false, "the next one")
+    GetMouseFoci = real
+end)
+
+ct.test("clues: a choice for lines like it wins over the addon, also an older one", function(ctx)
+    local S = start(ctx)
+    local e = say(ctx, "Bank is full")
+    e.addon = e.addon or "X"
+    S.SetRule(e, "like", "hide", false); S.SetRule(e, "addon", "drawer", "chat")
+    is(ctx, e, "alert", "you", false, "always show this line")
+end)
+
+ct.test("clues: a login line from before the counts stays out of Alerts", function(ctx)
+    local S = start(ctx)
+    ctx.ns.Interest.login = true; local e = say(ctx, "hello there"); ctx.ns.Interest.login = nil
+    for _, k in pairs(S.account.known) do k.seen = nil end
+    is(ctx, e, "chat", "login", false, "without counts")
+end)
+
+ct.test("clues: two short lines with almost the same letters are two kinds", function(ctx)
+    start(ctx)
+    for _ = 1, 3 do say(ctx, "Ab", 1, 0.1, 0.1) end
+    is(ctx, say(ctx, "BA"), "alert", "none", true, "not the red one")
+end)
+
+ct.test("clues: an unread line that comes again in a fight counts as one for busy times", function(ctx)
+    local S = start(ctx)
+    say(ctx, "arrows are low"); ctx.combat(true); say(ctx, "arrows are low"); ctx.combat(false); say(ctx, "arrows are low")
+    ctx.eq(#(S.View({ busy = true })), 1, "found")
 end)

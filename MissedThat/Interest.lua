@@ -9,7 +9,7 @@ local known -- [number of a kind of line] = { sessions, last session, times, las
 
 local function hash(s)
     local h = 5381
-    for i = 1, #s do h = (h * 33 + s:byte(i)) % 4294967296 end
+    for i = 1, #s do h = (h * 65599 + s:byte(i)) % 4294967291 end -- stays below 2^53, where numbers are exact
     return h
 end
 
@@ -92,19 +92,22 @@ function I.Note(e, keep, clues)
         local logins, before = meet("login\n" .. sender(e)), meet("login\n" .. S.Like(e))
         first = logins >= 2 and before == 0 or nil
     end
-    if not keep then e.busy = busy() end
+    e.busy = busy() or keep and e.busy or nil
     if not keep then e.known, e.often, e.login, e.first = sessions, often, I.login or nil, first end
+    e.front = nil
+    e.front = (keep or ns.Clues.Drawer(e) == "alert") and true or nil
 end
 
 local function money(e) return e.title:find("|T[^|]*MoneyFrame") end
 
+-- Returns the place, and true when it is only a guess.
 -- focus: in Alerts, and counted. activity: in Alerts, not counted. Else the drawer: error, reply or chat.
 function I.Place(e)
-    local drawer = ns.Clues.Drawer(e)
-    if drawer ~= "alert" then return drawer end
+    local drawer, _, guess = ns.Clues.Drawer(e)
+    if drawer ~= "alert" then return drawer, guess end
     local urgency = S.Urgency(e)
     if S.Rule(e, "drawer") or S.Rule(e, "hide") == false or e.type == "question" or urgency == "high" or urgency == "emergency" then return "focus" end
-    return (money(e) or e.title:find("|Hitem:", 1, true)) and "activity" or "focus"
+    return (money(e) or e.title:find("|Hitem:", 1, true)) and "activity" or "focus", guess
 end
 
 -- Whether a notice counts when it stands alone. One line about an item is news. Several, or a sale, are a receipt.
@@ -119,7 +122,8 @@ function I.Fold(rows)
     local out, heads = { alert = {}, error = {}, reply = {}, chat = {} }, {}
     for _, r in ipairs(rows) do
         local e = r.entry
-        local place, key = I.Place(e), nil
+        local place, guess = I.Place(e)
+        local key
         if r.hidden or r.nth or S.Rule(e, "group") == false then key = nil
         elseif place == "activity" then key = sender(e) and "activity\n" .. sender(e)
         else key = (place == "focus" and e.session or 0) .. "\n" .. S.Urgency(e) .. "\n" .. S.Like(e) end
@@ -130,7 +134,7 @@ function I.Fold(rows)
             table.insert(head.stack, r)
             head.count, head.low = head.count + r.count, r.at
         else
-            head = { row = r, entry = e, at = r.at, count = r.count, new = r.new, hidden = r.hidden, nth = r.nth, place = place, low = r.at }
+            head = { row = r, entry = e, at = r.at, count = r.count, new = r.new, hidden = r.hidden, nth = r.nth, place = place, guess = guess, low = r.at }
             if key then heads[key] = head end
             table.insert(out[place] or out.alert, head)
         end

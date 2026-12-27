@@ -71,11 +71,7 @@ function C.At(e)
     return clues
 end
 
--- Returns the drawer, why, and true when it is only a guess.
-function C.Drawer(e)
-    local rule = S.Rule(e, "drawer")
-    if rule then return rule, "you" end
-    if S.Rule(e, "hide") == false then return "alert", "you" end
+local function sort(e)
     local seen = I.Seen(e)
     local function most(clue) return seen ~= nil and (seen[clue] or 0) >= seen.n * C.MOST end
     if e.type == "error" then return "error", "sent" end
@@ -84,13 +80,28 @@ function C.Drawer(e)
     if e.method == "error" then return "error", "area" end
     local urgency = S.Urgency(e)
     if e.type == "question" or e.method == "raid" or e.method == "libtoast" then return "alert", "shown" end
+    if urgency == "high" or urgency == "emergency" then return "alert", "sent" end
     if e.type == "status" or e.type == "update" then return "chat", "sent" end
-    if urgency == "high" or urgency == "emergency" or e.method == "libthatthat" and urgency == "normal" then return "alert", "sent" end
+    if e.method == "libthatthat" and urgency == "normal" then return "alert", "sent" end
     if e.first then return "alert", "first" end
-    if e.login and most("login") then return "chat", "login" end
+    if e.login and (not seen or most("login")) then return "chat", "login" end
     for _, topic in ipairs(TOPICS) do if most(topic) then return "alert", topic end end
     if most("click") then return "reply", "click" end
     if e.title:find("|Hitem:", 1, true) or e.title:find("|Hquest:", 1, true) or e.title:find("|Hspell:", 1, true) then return "alert", "link" end
     if (e.known or 0) >= 3 and (e.often or 0) >= 10 then return "chat", "often", true end
     return "alert", "none", true
+end
+
+-- Returns the drawer, why, and true when it is only a guess.
+function C.Drawer(e)
+    -- An older choice to always show a line means Alerts.
+    for i = 1, e.addon and 2 or 1 do
+        local scope = i == 1 and "like" or "addon"
+        local rule = S.Chosen(e, scope, "drawer") or S.Chosen(e, scope, "hide") == false and "alert"
+        if rule then return rule, "you" end
+    end
+    local drawer, why, guess = sort(e)
+    -- What was learned since then must not take an unread notice out of Alerts.
+    if drawer ~= "alert" and e.front and S.IsNew(e) then return "alert", "waits" end
+    return drawer, why, guess
 end

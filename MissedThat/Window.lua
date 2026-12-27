@@ -38,7 +38,7 @@ local WHY = {
     loot = L["It comes when you loot."], money = L["It comes when you trade, or open your mail."], quests = L["It comes when a quest changes."],
     skills = L["It comes when a skill, level or reputation changes."], world = L["It comes when you enter an area, or the minimap shows something."],
     group = L["It comes when your group changes."], supplies = L["It comes when your gear wears down."], combat = L["It comes when a fight starts or ends."],
-    link = L["It names an item, a quest or a spell."], often = L["It comes very often."], none = L["No clear clue, so it stays where you see it."],
+    waits = L["It was in Alerts, and you have not looked yet."], link = L["It names an item, a quest or a spell."], often = L["It comes very often."], none = L["No clear clue, so it stays where you see it."],
 }
 -- Why a notice is where it is. where: say also where that is.
 local function reason(e, where)
@@ -219,12 +219,12 @@ local function data(rows, all)
         W.counts[id] = #fold[id]
         for _, r in ipairs(fold[id]) do
             if r.counts then W.front[r.entry] = true end
-            if not r.hidden and select(3, ns.Clues.Drawer(r.entry)) then guesses[#guesses + 1] = r end
+            if not r.hidden and r.guess then guesses[#guesses + 1] = r end
         end
     end
     W.counts.guess = #guesses
     if W.at == "guess" and #guesses == 0 then W.at = "alert" end
-    table.sort(guesses, function(a, b) return a.row.order < b.row.order end)
+    if W.at == "guess" then table.sort(guesses, function(a, b) return a.row.order < b.row.order end) end
     -- Search and filters look into every drawer, and list every line.
     local found = filtered()
     W.where = found or W.at == "guess"

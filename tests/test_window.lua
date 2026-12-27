@@ -303,14 +303,15 @@ end)
 
 ct.test("window: a full history opens, and every size and page draws", strict, function(ctx)
     local S, W = start(ctx)
-    for i = 1, 5000 do S.Add(note("Addon" .. i % 40, "line " .. i, { detail = ("word "):rep(i % 60), type = i % 9 == 0 and "reply" or nil })) end
+    S.Add(note("Quiet", "muted", { result = "muted" }))
+    for i = 1, 4999 do S.Add(note("Addon" .. i % 40, "line " .. i, { detail = ("word "):rep(i % 60), type = i % 9 == 0 and "reply" or nil })) end
     W.Show(); click(ctx, "line 4999")
     for _, size in ipairs({ { 340, 340 }, { 500, 400 }, { 1200, 800 } }) do
         W.view.frame:SetSize(unpack(size)); W.Show(); ctx.advance(0.1)
         local p = W.Parts()
         p.tools.by.buttons[2]:Click(); p.tools.by.buttons[1]:Click()
         ctx.ok(p.list.frame:GetHeight() >= 160, "room for the list at " .. size[1])
-        ctx.ok(p.list.frame:GetBottom() >= p.foot.text:GetTop(), "the list ends above the buttons at " .. size[1])
+        ctx.ok(p.foot.hidden.frame:IsShown() and p.list.frame:GetBottom() >= p.foot.hidden.frame:GetTop(), "the list ends above the buttons at " .. size[1])
         p.list.buttons[2]:Click(); ctx.advance(0.1); ctx.ok(p.drawer.frame:GetHeight() >= 160, "room for details"); p.drawer.Close()
     end
 end)

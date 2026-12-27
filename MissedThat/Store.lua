@@ -150,6 +150,7 @@ local function sound(e)
     if type(e.image) ~= "string" and not number(e.image) then e.image = nil end
     for _, field in ipairs({ "session", "known", "often" }) do if not number(e[field]) then e[field] = nil end end
     e.login, e.first, e.busy = e.login == true or nil, e.first == true or nil, e.busy == true or nil
+    e.front = e.front == true or nil
     local later = type(e.later) == "table" and e.later or {}
     understand(e, later, "type", isType, "event"); understand(e, later, "urgency", rank, "normal")
     e.later = next(later) and later or nil
