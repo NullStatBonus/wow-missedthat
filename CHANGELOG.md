@@ -9,6 +9,7 @@ Not released. Work in progress.
 - New: **Search and filters** find any notice by text, addon, type, urgency, or category.
 - New: **Rules with undo** let you show, hide, group, or re-rank notices for an addon or similar lines.
 - New: **Settings window** lets you pick a theme, toggle sources, and manage history across all characters.
+- New: **On screen page** lets you choose how many shared notices show, where, how large, and by category or addon.
 - New: **Minimap button** opens history on left-click, opens settings on right-click, and shows the unread count.
 - New: **Broad capture** records from chat, error text, raid warnings, pop-up questions, and shared addon libraries.
 - New: **Privacy checks** keep player chat, whispers, and protected values out of your saved history.

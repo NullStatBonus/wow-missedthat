@@ -95,12 +95,17 @@ function N.Place(category, to)
     local left = made
     if ok then left = old ~= to and old or nil end
     if left and #users(N.Get(), left) == 0 then N.handle.SetDisplay(left, nil) end
+    if ok then ns.Report("screen.place", to == "*all" and "shared" or "own") end
     return ok, why
 end
 
 function N.Toggle(category) open[category] = not open[category] or nil; refresh() end
 function N.Move(id) return N.handle.Move(id) end
-function N.Reset() return N.handle.Reset() end
+function N.Reset()
+    local ok, why = N.handle.Reset()
+    if ok then ns.Report("screen.reset", true) end
+    return ok, why
+end
 function N.CanOpen() return N.handle ~= nil and type(N.handle.OpenSettings) == "function" end
 function N.OpenShared() return N.handle.OpenSettings() end
 
