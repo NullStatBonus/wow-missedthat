@@ -84,7 +84,7 @@ local function sort(e)
     if e.type == "status" or e.type == "update" then return "chat", "sent" end
     if e.method == "libthatthat" and urgency == "normal" then return "alert", "sent" end
     if e.first then return "alert", "first" end
-    if e.login and not seen or most("login") and (e.login or seen.n >= 3) then return "chat", "login" end
+    if e.login and (not seen or most("login")) then return "chat", "login" end
     for _, topic in ipairs(TOPICS) do if most(topic) then return "alert", topic end end
     if most("click") then return "reply", "click" end
     if e.title:find("|Hitem:", 1, true) or e.title:find("|Hquest:", 1, true) or e.title:find("|Hspell:", 1, true) then return "alert", "link" end

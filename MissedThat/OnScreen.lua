@@ -8,7 +8,9 @@ ns.OnScreen = N
 
 local ME = "MissedThat"
 local open, addon = {}, nil -- [category] = true: its choices are shown. addon: the one the player picked.
-local sampler, before, after -- before: the groups as they were before the last quick layout. after: a mark of what it made.
+local sampler, samplerLib, before, after
+local samples = {} -- [key] = true: the samples that were sent. Only these are withdrawn, never a real toast.
+-- before: the groups as they were before the last quick layout. after: a mark of what it made.
 -- One group apart from the rest, where the player looks in a fight or far from it.
 local LAYOUTS = {
     center = { categories = { "combat" }, spot = { point = "CENTER", x = 0, y = 150 } },
@@ -70,10 +72,17 @@ end
 
 -- What MissedThat itself sends: samples, and lines that the player wants as toasts. Neither is saved again.
 function N.Source()
-    if sampler then return sampler end
+    -- Another addon can bring a newer library while we run.
     local lib = ns.LTTProvider(21, "RegisterNotices")
+    if sampler and lib == samplerLib then return sampler end
+    samplerLib, samples = lib, {}
     sampler = lib and lib.RegisterNotices(ME, { title = ME, saved = S.account, category = "other", temporary = true }) or nil
     return sampler
+end
+
+local function withdraw()
+    for key in pairs(samples) do sampler.Cancel(key) end
+    samples = {}
 end
 
 -- Shows a sample in each group, or only in the group of one category. MissedThat never saves it.
@@ -81,14 +90,15 @@ function N.Sample(only)
     local all, sent = N.Get(), {}
     local seen = false
     if not N.Source() then return false end
-    sampler.Cancel() -- an old sample would follow its category to another group
+    withdraw() -- an old sample would follow its category to another group
     local list = { unpack(ns.CATEGORIES) }
     for c in pairs(all.categories) do if not CATEGORY[c] and placeOf(all, c) then list[#list + 1] = c end end
     for _, c in ipairs(list) do
         local id = placeOf(all, c) or "*all"
         if not sent[id] and (not only or c == only) and not (all.categories[c] or {}).muted then
             sent[id] = true
-            local ok, muted = sampler.Send({ type = "sample", urgency = "very_low", duration = 8, category = c, title = L["Sample notice"],
+            samples["sample." .. id] = true
+            local ok, muted = sampler.Send({ type = "sample", key = "sample." .. id, urgency = "very_low", duration = 8, category = c, title = L["Sample notice"],
                 detail = id ~= "*all" and table.concat(users(all, id), ", ") or next(all.displays) and L["All other categories"] or L["All categories"] })
             seen = seen or ok and not muted
         end
@@ -114,7 +124,7 @@ function N.Place(category, to)
     if ok then left = old ~= to and old or nil end
     if left and #users(N.Get(), left) == 0 then N.handle.SetDisplay(left, nil) end
     if ok then
-        if sampler then sampler.Cancel() end
+        withdraw()
         ns.Report("screen.place", category .. (to == "*all" and " shared" or " own"))
         if to ~= "*all" then N.Sample(category) end
     end
@@ -183,7 +193,7 @@ function N.Toggle(category) open[category] = not open[category] or nil; refresh(
 function N.Move(id) return N.handle.Move(id) end
 function N.Reset()
     local ok, why = N.handle.Reset()
-    if ok and sampler then sampler.Cancel() end
+    if ok then withdraw() end
     return ok, why
 end
 function N.CanOpen() return N.handle ~= nil and type(N.handle.OpenSettings) == "function" end

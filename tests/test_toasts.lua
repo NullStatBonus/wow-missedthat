@@ -9,7 +9,11 @@ local function start(ctx)
     local sent, source = {}, ctx.ns.OnScreen.Source()
     assert(source, "no shared notices")
     local real = source.Send
-    source.Send = function(n) sent[#sent + 1] = n; return real(n) end
+    source.Send = function(n)
+        local ok, why = real(n)
+        assert(ok and why == nil, "not shown: " .. tostring(why)); sent[#sent + 1] = n
+        return ok, why
+    end
     return ctx.ns.Store, ctx.ns.Toasts, sent
 end
 local function say(ctx, text) ProbeSender.chat(text); ctx.advance(1) end
@@ -57,8 +61,9 @@ end)
 ct.test("toasts: an error in the library does not reach the other addon", strict, function(ctx)
     local S, T, sent = start(ctx)
     say(ctx, "first"); S.SetRule(entry(ctx, "first"), "addon", "toast", true)
-    ctx.ns.OnScreen.Source().Send = function() error("broken") end
-    say(ctx, "second"); ctx.eq(#(S.View({ search = "second" })), 1, "still saved")
+    local calls, before = 0, ctx.ns.Capture.errors
+    ctx.ns.OnScreen.Source().Send = function() calls = calls + 1; error("broken") end
+    say(ctx, "second"); ctx.eq(calls, 1, "tried"); ctx.eq(ctx.ns.Capture.errors, before + 1, "contained"); ctx.eq(#(S.View({ search = "second" })), 1, "still saved")
 end)
 
 ct.test("toasts: turned on from the row and from the details", strict, function(ctx)
@@ -70,4 +75,41 @@ ct.test("toasts: turned on from the row and from the details", strict, function(
     ctx.eq(S.Rule(entry(ctx, "a line"), "toast"), true, "on"); ctx.ok(b.toast.GetText():find("on", 1, true), b.toast.GetText())
     W.Parts().foot.undo.buttons[1]:Click(); ctx.eq(S.Rule(entry(ctx, "a line"), "toast"), nil, "undone"); ctx.advance(0.6)
     b:Click(); ctx.advance(0.1); W.Parts().rule.toast.buttons[1]:Click(); say(ctx, "from this addon"); ctx.eq(#sent, 1, "for the whole addon")
+end)
+
+ct.test("toasts: one that was turned off while it waited does not come", strict, function(ctx)
+    local S, T, sent = start(ctx)
+    say(ctx, "first"); local e = entry(ctx, "first")
+    for _, off in ipairs({ function() S.SetRule(e, "addon", "toast", nil) end, function() S.account.noToasts = true end }) do
+        S.SetRule(e, "addon", "toast", true); ctx.combat(true); say(ctx, "held"); off(); ctx.combat(false); ctx.advance(1)
+        ctx.eq(#sent, 0, "nothing after the fight")
+    end
+end)
+
+ct.test("toasts: the most urgent line of a burst wins, and a held line is not lost to it", strict, function(ctx)
+    local S, T, sent = start(ctx)
+    say(ctx, "first"); S.SetRule(entry(ctx, "first"), "addon", "toast", true)
+    say(ctx, "worst"); say(ctx, "bad"); sent[2], sent[1] = nil, nil
+    S.SetRule(entry(ctx, "worst"), "like", "urgency", "emergency"); S.SetRule(entry(ctx, "bad"), "like", "urgency", "high")
+    ProbeSender.chat("worst"); ProbeSender.chat("bad"); ctx.advance(1); ctx.eq(#sent, 1, "one"); ctx.eq(sent[1].title, "worst", "the emergency")
+    ctx.combat(true); say(ctx, "held"); say(ctx, "worst"); ctx.eq(#sent, 2, "urgent now"); ctx.combat(false); ctx.advance(1)
+    ctx.eq(#sent, 3, "both came"); ctx.eq(sent[3].title, "held", "after the fight")
+end)
+
+ct.test("toasts: samples and new groups leave them alone", strict, function(ctx)
+    local S, T, sent = start(ctx)
+    local N, results = ctx.ns.OnScreen, {}
+    LibStub("LibThatThat-1.0").ObserveNotices("ToastTest", function(event, r) if r.type == "line" then results[#results + 1] = event end end)
+    say(ctx, "first"); S.SetRule(entry(ctx, "first"), "like", "toast", true); say(ctx, "first"); ctx.eq(#sent, 1, "shown")
+    N.Sample(); N.Place("combat", "*new"); N.Arrange("corner"); N.Undo(); ctx.advance(0.2)
+    for _, event in ipairs(results) do ctx.ok(event ~= "cancelled", "not withdrawn") end
+    ctx.ok(#results > 0, "heard")
+end)
+
+ct.test("toasts: a library that was replaced is asked again", strict, function(ctx)
+    local N, real = ctx.ns.OnScreen, ctx.ns.LTTProvider
+    local first = N.Source(); ctx.eq(N.Source(), first, "kept")
+    ctx.ns.LTTProvider = function() return nil, "gone" end; ctx.eq(N.Source(), nil, "gone")
+    local other = {}; ctx.ns.LTTProvider = function() return { RegisterNotices = function() return other end } end
+    ctx.eq(N.Source(), other, "the new one"); ctx.ns.LTTProvider = real
 end)

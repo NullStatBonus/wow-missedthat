@@ -10,9 +10,11 @@ local SHOWN = { raid = true, libtoast = true, libthatthat = true, popup = true }
 -- Whether a toast can be offered for a notice.
 function T.Can(e) return not SHOWN[e.method] and ns.OnScreen.Source() ~= nil end
 
-local waiting, order, running = {}, {}, nil -- [sender] = { entry, lines }
-
-local function urgent(e) local u = S.Urgency(e); return u == "high" or u == "emergency" end
+local waiting, order, running = {}, {}, nil -- [sender] = { entry, lines }. Urgent lines wait apart, because the others stay back in a fight.
+local rank = {}
+for i, id in ipairs(ns.URGENCY) do rank[id] = i end
+local function urgent(e) return rank[S.Urgency(e)] >= rank.high end
+local function wanted(e) return not S.account.noToasts and S.Rule(e, "toast") == true and not S.Hidden(e) end
 
 local function flush()
     running = nil
@@ -23,7 +25,7 @@ local function flush()
         if InCombatLockdown() and not one.urgent then rest[#rest + 1] = key -- comes after the fight
         else
             waiting[key] = nil
-            if source and S.Has(e) and not S.Hidden(e) then
+            if source and S.Has(e) and wanted(e) then -- the player can have changed it meanwhile
                 local who = e.name or e.addon or ns.L["Unknown addon"]
                 ns.Capture.Guarded(source.Send, { type = "line", title = ns.Window.Headline(e), category = S.Category(e), urgency = S.Urgency(e), image = e.image,
                     detail = one.lines > 1 and ns.L["%s, %d lines"]:format(who, one.lines) or who })
@@ -38,15 +40,15 @@ end
 
 -- Called for every line that was captured and saved.
 function T.Offer(e)
-    if S.account.noToasts or S.Rule(e, "toast") ~= true or S.Hidden(e) or not T.Can(e) then return end
+    if not wanted(e) or not T.Can(e) then return end
     -- At a login an addon says much at once. Only a line that the player chose itself shows then.
     if I.login and not S.Chosen(e, "like", "toast") and not urgent(e) then return end
-    local key = e.addon or e.name or ""
+    local key = (e.addon or e.name or "") .. (urgent(e) and "\nurgent" or "")
     local one = waiting[key]
-    if not one then one = { lines = 0 }; waiting[key] = one; order[#order + 1] = key end
-    -- An urgent line is not replaced by a lesser one.
-    if not one.urgent or urgent(e) then one.entry = e end
-    one.lines, one.urgent = one.lines + 1, one.urgent or urgent(e)
+    if not one then one = { lines = 0, urgent = urgent(e) }; waiting[key] = one; order[#order + 1] = key end
+    -- A line does not replace a more urgent one.
+    if not one.entry or rank[S.Urgency(e)] >= rank[S.Urgency(one.entry)] then one.entry = e end
+    one.lines = one.lines + 1
     soon()
 end
 

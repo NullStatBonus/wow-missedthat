@@ -2,7 +2,8 @@
 local _, ns = ...
 local S = ns.Store
 -- login: addons still say what they always say after a login or reload.
-local I = { login = true, loginFor = 20, keep = 30 * 86400, cap = 4000 } -- while playing, a quarter more than the cap
+-- late: some say it a little later. Then only a line that is known from logins counts as one.
+local I = { login = true, loginFor = 20, late = true, lateFor = 120, keep = 30 * 86400, cap = 4000 } -- while playing, a quarter more than the cap
 ns.Interest = I
 
 local known -- [number of a kind of line] = { sessions, last session, times, last time }. The text itself is not kept.
@@ -94,6 +95,8 @@ function I.Note(e, keep, clues)
     end
     e.busy = busy() or keep and e.busy or nil
     if not keep then e.known, e.often, e.login, e.first = sessions, often, I.login or nil, first end
+    local seen = I.late and not keep and I.Seen(e)
+    if seen and seen.n >= 3 and (seen.login or 0) >= seen.n * ns.Clues.MOST then e.login = true end
     e.front = nil
     e.front = (keep or ns.Clues.Drawer(e) == "alert") and true or nil
 end
@@ -151,4 +154,5 @@ frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 frame:SetScript("OnEvent", function(self)
     self:UnregisterEvent("PLAYER_ENTERING_WORLD") -- later ones are loading screens
     C_Timer.After(I.loginFor, function() I.login = nil end)
+    C_Timer.After(I.lateFor, function() I.late = nil end)
 end)

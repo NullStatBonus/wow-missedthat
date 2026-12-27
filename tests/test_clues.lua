@@ -79,6 +79,7 @@ ct.test("clues: login lines, links, and what comes all the time", function(ctx)
     is(ctx, e, "chat", "login", false, "login")
     for i = 1, 3 do ctx.ns.Interest.login = true; say(ctx, "Profile " .. i .. " is in use"); ctx.ns.Interest.login = nil end
     is(ctx, say(ctx, "Profile 4 is in use"), "chat", "login", false, "a login line that comes late")
+    ctx.ns.Interest.late = nil; is(ctx, say(ctx, "Profile 5 is in use"), "alert", "none", true, "long after the login")
     is(ctx, say(ctx, "Look: |cffffffff|Hitem:25::|h[Worn Shortsword]|h|r"), "alert", "link", false, "item link")
     e = say(ctx, "Macro updated"); S.Look(); e.known, e.often = 3, 10
     is(ctx, e, "chat", "often", true, "often in many sessions")
