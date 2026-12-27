@@ -71,6 +71,7 @@ end
 -- Shows a sample in each group, or only in the group of one category. MissedThat never saves it.
 function N.Sample(only)
     local lib, all, sent = ns.LTTProvider(21, "RegisterNotices"), N.Get(), {}
+    local seen = false
     sampler = sampler or lib and lib.RegisterNotices(ME, { title = ME, saved = S.account, category = "other", temporary = true })
     if not sampler then return false end
     sampler.Cancel() -- an old sample would follow its category to another group
@@ -80,11 +81,12 @@ function N.Sample(only)
         local id = placeOf(all, c) or "*all"
         if not sent[id] and (not only or c == only) and not (all.categories[c] or {}).muted then
             sent[id] = true
-            sampler.Send({ type = "sample", urgency = "very_low", duration = 8, category = c, title = L["Sample notice"],
+            local ok, muted = sampler.Send({ type = "sample", urgency = "very_low", duration = 8, category = c, title = L["Sample notice"],
                 detail = id ~= "*all" and table.concat(users(all, id), ", ") or next(all.displays) and L["All other categories"] or L["All categories"] })
+            seen = seen or ok and not muted
         end
     end
-    return next(sent) ~= nil
+    return seen
 end
 
 function N.Place(category, to)
@@ -106,7 +108,7 @@ function N.Place(category, to)
     if left and #users(N.Get(), left) == 0 then N.handle.SetDisplay(left, nil) end
     if ok then
         if sampler then sampler.Cancel() end
-        ns.Report("screen.place", to == "*all" and "shared" or "own")
+        ns.Report("screen.place", category .. (to == "*all" and " shared" or " own"))
         if to ~= "*all" then N.Sample(category) end
     end
     refresh()
@@ -152,6 +154,7 @@ function N.Arrange(name)
         for _, c in ipairs(layout.categories) do N.handle.SetCategory(c, { display = id }) end
     end
     after = mark(N.Get(), before)
+    ns.Report("screen.layout", N.Layout() or "other")
     N.Sample()
     refresh()
     return true
@@ -174,7 +177,6 @@ function N.Move(id) return N.handle.Move(id) end
 function N.Reset()
     local ok, why = N.handle.Reset()
     if ok and sampler then sampler.Cancel() end
-    if ok then ns.Report("screen.reset", true) end
     return ok, why
 end
 function N.CanOpen() return N.handle ~= nil and type(N.handle.OpenSettings) == "function" end

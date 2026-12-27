@@ -123,6 +123,8 @@ ct.test("libthatthat: a bad update, an end while switched off, and two senders w
     bus.tell("shown", record(2, "From B", { origin = "SellThat", originTitle = "Sell That", source = "B", sourceTitle = "B" })); S.SetRule(all(S)[1].entry, "like", "hide", true)
     bus.tell("shown", record(3, "From C", { origin = "SellThat", originTitle = "Sell That", source = "C", sourceTitle = "C" }))
     ctx.ok(not S.Hidden(all(S)[1].entry), "another sender has its own rule"); ctx.ok(S.Hidden(all(S)[2].entry), "the first one stays hidden")
+    bus.tell("shown", record(4, "Its own word", { source = "SellThat", sourceTitle = "Sell That", type = "B:stock" }))
+    ctx.ok(not S.Hidden(all(S)[1].entry), "a word of its own that looks like a sender has its own rule too")
 end)
 
 ct.test("libthatthat: a notice that its sender marks as private is never kept", function(ctx)

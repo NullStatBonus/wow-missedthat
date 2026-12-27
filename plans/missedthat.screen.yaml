@@ -87,8 +87,8 @@ sections:
     expect: Combat says Own toast group, and then With the others again.
     verify: [assertions]
     assertions:
-    - { kind: fact, source: facts, addon: MissedThat, key: screen.place, op: eq, value: own, label: Combat got its own group }
-    - { kind: fact, source: facts, addon: MissedThat, key: screen.reset, op: eq, value: true, label: Everything is in one group again }
+    - { kind: fact, source: facts, addon: MissedThat, key: screen.place, op: eq, value: combat own, label: Combat got its own group }
+    - { kind: fact, source: facts, addon: MissedThat, key: screen.layout, op: eq, value: one, label: Everything is in one group again }
 - id: s3
   title: Errors
   requires: [loaded]

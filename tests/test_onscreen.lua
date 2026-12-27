@@ -197,3 +197,10 @@ ct.test("on screen: in a narrow window the list and the switch go below the name
     open(ctx); local row = field(ctx, "world"); local wide = row.Refresh(560); local narrow = row.Refresh(300)
     ctx.ok(narrow > wide, "a second line"); ctx.ok(row.group.frame:GetWidth() + row.shown.frame:GetWidth() <= 300, "both fit")
 end)
+
+ct.test("on screen: the test plan hears which category moved, which layout came, and whether a sample shows", strict, function(ctx)
+    local N, heard = open(ctx), {}; ctx.ns.Report = function(key, value) heard[key] = value end
+    N.Place("quests", "*new"); ctx.eq(heard["screen.place"], "quests own", "which one"); N.Place("combat", "*new"); ctx.eq(heard["screen.place"], "combat own", "the plan's one")
+    N.Arrange("center"); ctx.eq(heard["screen.layout"], "center", "not one group"); N.Arrange("one"); ctx.eq(heard["screen.layout"], "one", "one group")
+    N.handle.SetAddon("MissedThat", { muted = true }); ctx.eq(N.Sample(), false, "a muted sample is no success")
+end)

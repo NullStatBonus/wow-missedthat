@@ -35,8 +35,8 @@ local function heard(event, r, off, withChat)
         if type(r.title) ~= "string" or not r.title:find("%S") then return end
         S.Remove(e)
     end
-    -- Two addons can use the same word when they send for a third.
-    local kind = r.origin and r.origin ~= r.source and type(r.type) == "string" and tostring(r.source) .. ":" .. r.type or r.type
+    -- Two addons can use the same word when they send for a third. A line break cannot be mistaken for a part of a normal word.
+    local kind = r.origin and r.origin ~= r.source and type(r.type) == "string" and tostring(r.source) .. "\n" .. r.type or r.type
     e = S.Add({ method = METHOD, id = S.account.session .. "." .. tostring(r.id), addon = r.origin or r.source, name = r.originTitle or r.sourceTitle,
         by = r.origin and r.origin ~= r.source and (r.sourceTitle or r.source) or nil, kind = kind, sent = event ~= "updated" and r.at or nil,
         type = r.type, title = r.title, detail = r.detail, image = r.image, urgency = r.urgency or r.requested, category = r.category, result = result })

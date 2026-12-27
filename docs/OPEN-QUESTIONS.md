@@ -74,6 +74,6 @@ Status: in progress. Step A (issue #7: `Store.lua` and `Main.lua`), Step B (issu
 
 ## CurseForge name availability
 
-- **Status**: **not tested**.
-- **Why it matters**: No GitHub repository or addon named MissedThat was found on 2026-12-26, but the CurseForge page check was blocked.
-- **How to answer**: Check CurseForge directly in a browser before publishing there to confirm the name is free.
+- **Status**: a CurseForge search for "missed" on 2026-12-27 showed no addon named MissedThat among the first results. The closest names are MissedTheShip, MissedCasts, and Missed Kick. Wago is not checked.
+- **Why it matters**: The name must be free on each site where MissedThat is published.
+- **How to answer**: Creating the project on each site gives the final answer. Do it only when the owner approves publishing.
