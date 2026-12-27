@@ -14,8 +14,13 @@ for i, id in ipairs(ns.URGENCY) do rank[id] = i end
 for _, id in ipairs(ns.TYPES) do isType[id] = true end
 
 -- Fields a caller can give, and the longest text that is saved.
-local LONGEST = { addon = 100, name = 100, method = 20, sure = 20, type = 20, category = 40,
+-- kind: the sender's own name for this kind of notice. by: who sent it, when that is another addon than the one it is for.
+local LONGEST = { addon = 100, name = 100, by = 100, kind = 200, method = 20, sure = 20, type = 20, category = 40,
     title = 255, detail = 1000, urgency = 20, result = 20, id = 40 }
+local LONGEST_IMAGE = 260 -- half a path shows nothing, so a longer one is left out
+
+-- Which stem() made the keys of the rules for lines alike. When stem() changes, raise this and keep the old one to find older rules.
+local STEM = 1
 
 local db, rules, list, index, trimmed
 local cache = {} -- [entry] = { like, text }: worked out when first needed, emptied by Store.Look
@@ -41,7 +46,7 @@ local function short(text, most)
 end
 
 local function keyOf(e)
-    return table.concat({ e.addon or e.name or "", e.method, e.type, e.category or "", e.title, e.detail or "", e.id or "" }, "\1")
+    return table.concat({ e.addon or e.name or "", e.method, e.later and e.later.type or e.type, e.category or "", e.title, e.detail or "", e.id or "" }, "\1")
 end
 
 local function cached(e)
@@ -67,6 +72,11 @@ local function likeOf(e)
     return c.like
 end
 Store.Like = likeOf
+
+-- What a rule for lines alike is saved under. The sender's own kind does not change with the words or the language.
+local function ruleKey(e)
+    return e.kind and (e.addon or e.name or "") .. "\n" .. e.method .. "\nkind\n" .. e.kind or likeOf(e)
+end
 
 local function forget(e)
     local key = keyOf(e)
@@ -103,11 +113,26 @@ local function allowed(field, value)
     if field == "urgency" then return rank[value] ~= nil end
     return field == "category" and type(value) == "string"
 end
+-- A later version can save choices and words that this one does not know. They stay, and count as not chosen here.
+local function damaged(field, value)
+    if field == "hide" or field == "group" then return type(value) ~= "boolean" end
+    return (field == "urgency" or field == "category") and type(value) ~= "string"
+end
+local function chosen(rule, field)
+    local value = rule and rule[field]
+    if value ~= nil and allowed(field, value) then return value end
+end
+
+-- Puts aside a word that this version does not know, and takes it back once it does.
+local function understand(e, later, field, words, default)
+    if words[later[field]] then e[field], later[field] = later[field], nil
+    elseif not words[e[field]] then later[field], e[field] = e[field], default end
+end
 
 -- A saved entry that another program or a crash damaged is dropped.
 local function sound(e)
     if type(e) ~= "table" or type(e.title) ~= "string" or type(e.method) ~= "string" then return end
-    if not (number(e.at) and number(e.seq) and isType[e.type] and rank[e.urgency]) then return end
+    if not (number(e.at) and number(e.seq) and type(e.type) == "string" and type(e.urgency) == "string") then return end
     for field in pairs(LONGEST) do if not text(e[field]) then return end end
     local times = {}
     for _, at in pairs(type(e.times) == "table" and e.times or {}) do if number(at) then times[#times + 1] = at end end
@@ -122,6 +147,9 @@ local function sound(e)
     if type(e.image) ~= "string" and not number(e.image) then e.image = nil end
     for _, field in ipairs({ "session", "known", "often" }) do if not number(e[field]) then e[field] = nil end end
     e.login, e.first = e.login == true or nil, e.first == true or nil
+    local later = type(e.later) == "table" and e.later or {}
+    understand(e, later, "type", isType, "event"); understand(e, later, "urgency", rank, "normal")
+    e.later = next(later) and later or nil
     return true
 end
 
@@ -137,16 +165,20 @@ function Store.Load()
     local account, save = open(MissedThatDB)
     if save then MissedThatDB = account end
     Store.readOnly = not save
+    Store.newer = not save and "account" or nil -- which saved data came from a newer version
     Store.account = account
     if type(account.rules) ~= "table" then account.rules = {} end
     rules = account.rules
     if type(account.off) ~= "table" then account.off = {} end
     Store.off = account.off -- [capture method] = true: the player turned it off
+    -- What the player turned off cannot be read, so nothing is recorded.
+    if Store.newer then Store.off = setmetatable({}, { __index = function() return true end }) end
+    if not number(rules.stem) then rules.stem = STEM end
     for _, scope in ipairs({ "addon", "like" }) do
         if type(rules[scope]) ~= "table" then rules[scope] = {} end
         for key, rule in pairs(rules[scope]) do
             for field, value in pairs(type(rule) == "table" and rule or {}) do
-                if not allowed(field, value) then rule[field] = nil end
+                if damaged(field, value) then rule[field] = nil end
             end
             if type(rule) ~= "table" or next(rule) == nil then rules[scope][key] = nil end
         end
@@ -155,6 +187,7 @@ function Store.Load()
     db, save = open(MissedThatHistory)
     if save then MissedThatHistory = db end
     Store.readOnly = Store.readOnly or not save
+    Store.newer = Store.newer or not save and "history" or nil
     list, index, cache, trimmed = {}, {}, {}, nil
     local now, last = Store.now(), 0
     for _, e in pairs(type(db.entries) == "table" and db.entries or {}) do
@@ -187,7 +220,8 @@ function Store.Add(notice)
     end
     local image = notice.image
     if ns.Protected(image) then return nil, "protected" end
-    if type(image) == "string" or number(image) then new.image = image end
+    if type(image) == "string" and #image <= LONGEST_IMAGE or number(image) then new.image = image end
+    if ns.Protected(notice.sent) then return nil, "protected" end
     if not new.title or not new.title:find("%S") then return nil, "title" end
     if not new.method then return nil, "method" end
     if not isType[new.type] then new.type = "event" end
@@ -196,8 +230,10 @@ function Store.Add(notice)
     trim()
     -- Times never go backwards, also when the clock does.
     local now, key, last = Store.now(), keyOf(new), list[#list]
+    if number(notice.sent) and notice.sent < now then now = notice.sent end -- it came before we listened
     if last and last.at > now then now = last.at end
     local e = index[key]
+    if e and e.at > now then now = e.at end
     local waits = e and Store.IsNew(e) and ns.Interest.Front(e)
     if e then
         for i = #list, 1, -1 do if list[i] == e then table.remove(list, i); break end end
@@ -207,7 +243,7 @@ function Store.Add(notice)
         e.fresh = Store.IsNew(e) and (e.fresh or 1) + 1 or 1 -- how many came in since the last look
         -- An urgent one that waits unread stays urgent.
         if not (waits and rank[e.urgency] > rank[new.urgency]) then e.urgency = new.urgency end
-        e.count, e.result, e.image = e.count + 1, new.result, new.image
+        e.count, e.result, e.image, e.later = e.count + 1, new.result, new.image, nil
     else
         e, new.count = new, 1
         index[key] = e
@@ -227,18 +263,17 @@ end
 
 -- What the player chose. A choice for lines like this one wins over a choice for the addon.
 function Store.Rule(e, field)
-    local own = next(rules.like) and rules.like[likeOf(e)]
-    if own and own[field] ~= nil then return own[field] end
-    local addon = e.addon and rules.addon[e.addon]
-    if addon then return addon[field] end
+    local own = chosen(next(rules.like) and rules.like[ruleKey(e)], field)
+    if own ~= nil then return own end
+    return chosen(e.addon and rules.addon[e.addon], field)
 end
 
 -- scope is "addon" or "like". field is hide, group, urgency or category. nil removes the choice.
 -- Returns the old choice, so that the player can undo.
 function Store.SetRule(e, scope, field, value)
-    if ns.Protected(value) or value ~= nil and not allowed(field, value) then return end
+    if ns.Protected(value) or value ~= nil and damaged(field, value) then return end -- undo can bring back a choice of a later version
     if not e.addon then scope = "like" end
-    local all, key = rules[scope], scope == "addon" and e.addon or likeOf(e)
+    local all, key = rules[scope], scope == "addon" and e.addon or ruleKey(e)
     local rule = all[key] or {}
     local old = rule[field]
     rule[field] = value
@@ -251,8 +286,7 @@ function Store.Has(e) return index[keyOf(e)] == e end
 
 -- What the player chose for exactly this scope.
 function Store.Chosen(e, scope, field)
-    local rule = rules[scope][scope == "addon" and e.addon or likeOf(e)]
-    return rule and rule[field]
+    return chosen(rules[scope][scope == "addon" and e.addon or ruleKey(e)], field)
 end
 
 function Store.Urgency(e)
