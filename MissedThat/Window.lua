@@ -411,7 +411,7 @@ local function drawDrawer(body, width)
     local seen = {}
     for i = #(e.times or {}), math.max(1, #(e.times or {}) - 4), -1 do seen[#seen + 1] = L["%s (%s)"]:format(exact(e.times[i]), when(e.times[i])) end
     text.from:SetText(table.concat({
-        e.addon and L["From %s."]:format(nameOf(e)) or L["The sender could not be found."],
+        e.addon and (e.by and L["From %s, sent by %s."]:format(nameOf(e), e.by) or L["From %s."]:format(nameOf(e))) or L["The sender could not be found."],
         L["Type: %s. Urgency: %s. Category: %s."]:format(TYPE[e.type], URGENCY[S.Urgency(e)], categoryOf(e)),
         L["Recorded from: %s."]:format(METHOD[e.method] or e.method),
         (e.result and RESULT[e.result] and RESULT[e.result] .. "\n" or "") .. (S.Hidden(e) and L["Now: hidden."] or PLACE[W.place or I.Front(e) and "focus" or I.Place(e)]),
@@ -531,7 +531,7 @@ local function drawMain(width, height, sum)
     assert(list.Render(shown, math.max(100, space), room, at))
     text.none:SetShown(#rows == 0 and (beside or not W.entry)); text.none:SetWidth(math.max(1, space - 40))
     if #rows == 0 then
-        text.none:SetText(filtered() and L["No notices match. Clear the search and filters to see all."]
+        text.none:SetText(S.newer == "account" and ns.NEWER.account or filtered() and L["No notices match. Clear the search and filters to see all."]
             or hidden > 0 and L["Everything recorded is hidden."] or L["Nothing recorded yet. Notices from your addons will appear here. They are kept for 7 days."])
     end
 
