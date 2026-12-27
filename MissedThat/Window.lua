@@ -64,6 +64,7 @@ local function when(at)
     if ago < 86400 then return L["%d h ago"]:format(ago / 3600) end
     return L["%d d ago"]:format(ago / 86400)
 end
+local function exact(at) return date(L["%Y-%m-%d %H:%M:%S"], at) end
 
 -- The list -------------------------------------------------------------------------------------------------
 
@@ -86,6 +87,13 @@ local function regions(b)
     m.back:SetAllPoints(); m.dot:SetSize(7, 7); m.dot:SetColorTexture(1, 0.54, 0.36, 1)
     m.who:SetJustifyH("RIGHT"); m.at:SetJustifyH("RIGHT")
     for _, s in ipairs({ m.title, m.detail, m.who, m.at }) do s:SetWordWrap(false); s:SetMaxLines(1) end
+    -- Over the time only. A click still reaches the row.
+    m.hover = CreateFrame("Frame", nil, b)
+    m.hover:SetAllPoints(m.at); m.hover:SetMouseClickEnabled(false); m.hover:SetMouseMotionEnabled(true)
+    m.hover:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOPRIGHT"); GameTooltip:SetText(exact(self.when)); GameTooltip:Show()
+    end)
+    m.hover:SetScript("OnLeave", function(self) if GameTooltip:IsOwned(self) then GameTooltip:Hide() end end)
     b.missedThat = m
     return m
 end
@@ -128,20 +136,20 @@ local function drawRow(b, row, width)
     local urgency = S.Urgency(e)
     m.bar:SetColorTexture(unpack(BAR[urgency]))
     place(m.bar, 1, 1, (urgency == "high" or urgency == "emergency") and 5 or 3, ROW - 3); m.bar:Show()
-    local pic = iconOf(e)
+    -- The lines of an opened group have a smaller icon than the row above them.
+    local pic, inset, size = iconOf(e), row.part and 5 or 0, row.part and 20 or 30
     if pic then
-        m.pic:SetTexture(pic); m.pic:SetTexCoord(0.07, 0.93, 0.07, 0.93); place(m.pic, 12, 7, 30, 30); m.pic:Show()
+        m.pic:SetTexture(pic); m.pic:SetTexCoord(0.07, 0.93, 0.07, 0.93); place(m.pic, 12 + inset, 7 + inset, size, size); m.pic:Show()
     else
-        m.tile:SetColorTexture(0.2, 0.25, 0.3, 1); place(m.tile, 12, 7, 30, 30); m.tile:Show()
+        m.tile:SetColorTexture(0.2, 0.25, 0.3, 1); place(m.tile, 12 + inset, 7 + inset, size, size); m.tile:Show()
         m.letter:SetText(e.addon and nameOf(e):match("[%z\1-\127\194-\244][\128-\191]*") or "?")
         m.letter:ClearAllPoints(); m.letter:SetPoint("CENTER", m.tile); m.letter:Show()
     end
     local side = math.min(130, math.floor(width * 0.34))
     local x, room = 50, width - 50 - side - 14
-    if row.part then m.pic:Hide(); m.tile:Hide(); m.letter:Hide() end
     local new, receipt = marked(r) and not row.part, r.stack and r.place == "activity"
     if new then place(m.dot, x, 10); m.dot:Show(); m.title:SetTextColor(unpack(NEW)) end
-    local inset = new and 13 or 0
+    inset = new and 13 or 0
     m.title:SetText(headline(e) .. (r.count > 1 and not receipt and "  |cffc4bfb3x" .. r.count .. "|r" or ""))
     place(m.title, x + inset, 7, room - inset, 14); m.title:Show()
     local detail = e.detail and ns.Plain(e.detail) or ""
@@ -153,6 +161,7 @@ local function drawRow(b, row, width)
     m.detail:SetText(detail); place(m.detail, x, 25, room, 12); m.detail:Show()
     m.who:SetText(nameOf(e)); place(m.who, width - side - 8, 8, side); m.who:Show()
     m.at:SetText(when(r.at)); place(m.at, width - side - 8, 25, side); m.at:Show()
+    m.hover.when = r.at; m.hover:Show()
 end
 
 -- A row keeps its ID while others arrive, so that the list stays where the player is reading.
@@ -260,7 +269,9 @@ local function picker(parent, title, entries, set)
     local b
     b = control(parent, { kind = "button", title = title(), width = 120, minWidth = 60, indicator = true, align = "left", emphasis = "secondary",
         run = function()
+            if menu.frame:IsShown() and W.picking == b then return menu.Close() end
             local e, scope = W.entry, W.scope
+            W.picking = b
             menu.Open(b.frame, entries(), function(id)
                 -- A rule is only for the notice whose menu this was.
                 if parent == main or e == W.entry and scope == W.scope then set(id ~= "*" and id or nil) end
@@ -398,13 +409,13 @@ local function drawDrawer(body, width)
     text.detail:SetText(e.detail and ns.Plain(e.detail) or "")
     if e.detail then line(text.detail, 8) else text.detail:Hide() end
     local seen = {}
-    for i = #(e.times or {}), math.max(1, #(e.times or {}) - 4), -1 do seen[#seen + 1] = when(e.times[i]) end
+    for i = #(e.times or {}), math.max(1, #(e.times or {}) - 4), -1 do seen[#seen + 1] = L["%s (%s)"]:format(exact(e.times[i]), when(e.times[i])) end
     text.from:SetText(table.concat({
         e.addon and L["From %s."]:format(nameOf(e)) or L["The sender could not be found."],
         L["Type: %s. Urgency: %s. Category: %s."]:format(TYPE[e.type], URGENCY[S.Urgency(e)], categoryOf(e)),
         L["Recorded from: %s."]:format(METHOD[e.method] or e.method),
         (e.result and RESULT[e.result] and RESULT[e.result] .. "\n" or "") .. (S.Hidden(e) and L["Now: hidden."] or PLACE[W.place or I.Front(e) and "focus" or I.Place(e)]),
-        e.count > 1 and L["Seen %d times: %s."]:format(e.count, table.concat(seen, ", ")) or L["Seen %s."]:format(when(e.at)),
+        e.count > 1 and L["Seen %d times, last at:"]:format(e.count) .. "\n" .. table.concat(seen, "\n") or L["Seen %s (%s)."]:format(exact(e.at), when(e.at)),
     }, "\n"))
     text.from:SetSpacing(3); line(text.from, 18)
     line(text.rules, 8)
@@ -547,6 +558,7 @@ end
 
 -- Closing the window means that the player has seen everything.
 function host.closed()
+    if W.clock then W.clock:Cancel(); W.clock = nil end
     W.entry, W.nth, W.undo, W.hidden = nil, nil, nil, nil
     wipe(W.spread)
     local at = lib.CapturePosition(view.frame, UIParent, "TOPLEFT")
@@ -588,6 +600,8 @@ function W.Show()
     view.scroll:SetVerticalScroll(0)
     view.Open()
     W.Refresh()
+    -- The times since each notice move on, also when nothing new comes in.
+    if W.IsShown() and not W.clock then W.clock = C_Timer.NewTicker(30, function() W.Refresh() end) end
     if W.IsShown() then ns.Report("window", InCombatLockdown() and "in a fight" or "open") end
 end
 function W.Toggle()
