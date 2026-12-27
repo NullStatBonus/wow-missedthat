@@ -73,10 +73,10 @@ sections:
   steps:
   - id: mt.s2.1
     title: Open the history
-    setup: If the letter button is missing, turn on Show the minimap button on the Home page of the settings.
+    setup: If the bell button is missing, turn on Show the minimap button on the Home page of the settings.
     auto: true
     timeout: 120
-    action: { kind: wait-event, text: Click the letter button at the edge of the minimap. }
+    action: { kind: wait-event, text: Click the bell button at the edge of the minimap. }
     expect: The history window opens.
     verify: [assertions]
     assertions:
@@ -126,7 +126,7 @@ sections:
     title: Open the settings from the minimap
     auto: true
     timeout: 120
-    action: { kind: wait-event, text: Right-click the letter button at the edge of the minimap. }
+    action: { kind: wait-event, text: Right-click the bell button at the edge of the minimap. }
     expect: The settings window opens on Home.
     verify: [assertions]
     assertions:
@@ -159,7 +159,7 @@ sections:
       text:
       - Close both MissedThat windows.
       - Attack a weak creature.
-      - Click the letter button while you fight.
+      - Click the bell button while you fight.
     expect: The history opens during the fight.
     verify: [assertions]
     assertions:
