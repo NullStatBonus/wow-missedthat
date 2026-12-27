@@ -16,3 +16,16 @@ ct.test("shared notices: from another addon into the history",{failOnError=true}
   local n=0; for _,r in ipairs(all()) do if r.entry.title:find("^N") then n=n+1 end end; ctx.ok(n>=19,"many: "..n)
   local W=ctx.ns.Window; W.Show(); ctx.advance(0.6); ctx.ok(W.IsShown(),"window with this library"); ctx.eq(ctx.ns.Capture.errors,0,"no errors "..tostring(ctx.ns.Capture.lastError))
 end)
+
+ct.test("shared notices: temporary ones, from a notice or a whole source, stay out of the history",{failOnError=true},function(ctx)
+  local lib=LibStub("LibThatThat-1.0"); local S=ctx.ns.Store
+  local demo=assert(lib.RegisterNotices("DemoAddon",{title="Demo",saved={},temporary=true}))
+  demo.Send({type="demo",title="Before the listener"})
+  ctx.advance(25); ctx.ns.Capture.Scan(); ctx.advance(0.3)
+  local src=assert(lib.RegisterNotices("KeepThat",{title="Keep That",saved={}}))
+  ctx.eq(demo.Send({type="demo",title="Coach",temporary=false}),true,"a demo source"); ctx.eq(src.Send({type="demo",title="Sample",key="a",temporary=true}),true,"one sample")
+  ctx.advance(0.3); src.Send({type="demo",title="Sample again",key="a",temporary=true}); ctx.advance(30)
+  ctx.eq(#(S.View({hidden=true})),0,"none kept")
+  ctx.eq(src.Send({type="stock",title="Low on arrows"}),true,"a real one"); ctx.advance(0.3)
+  ctx.eq(#(S.View({hidden=true})),1,"kept"); ctx.eq(ctx.ns.Capture.errors,0,"no errors")
+end)
