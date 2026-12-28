@@ -75,18 +75,18 @@ sections:
     - { kind: fact, source: facts, addon: MissedThat, key: settings, op: eq, value: appearance, label: The Appearance page opened }
     notes: Only the player can see the sample follow the mouse.
   - id: mts.s2.2
-    title: Give a category its own toast group and take it back
+    title: Give a category its own group and take it back
     auto: true
     timeout: 180
-    setup: If you already gave categories their own toast groups, skip this step.
+    setup: If you already gave categories their own groups, skip this step.
     action:
       kind: manual
       text:
       - Click On screen at the left.
       - Scroll down to By category.
-      - Open the list next to Combat and choose Own toast group.
+      - Open the list next to Combat and choose Own group.
       - Scroll up and click One group below Quick layouts.
-    expect: Combat says Own toast group, and then With the others again.
+    expect: Combat says Own group, and then With the others again.
     verify: [assertions]
     assertions:
     - { kind: fact, source: facts, addon: MissedThat, key: screen.place, op: eq, value: combat own, label: Combat got its own group }

@@ -11,7 +11,7 @@ local CATEGORY = { combat = L["Combat"], group = L["Group"], loot = L["Loot"], m
     world = L["Rares and world events"], skills = L["Skills and reputation"], supplies = L["Supplies and cooldowns"],
     addons = L["Addon messages"], other = L["Other"] }
 local SOURCES = {
-    { "chat", L["Chat lines"], L["Lines that addons print to chat. Never player chat or whispers."] },
+    { "chat", L["Chat lines"], L["Lines that addons print to chat, never player chat or whispers."] },
     { "popup", L["Pop-up questions"], L["Windows from addons that ask you something."] },
     { "aceconsole", L["AceConsole messages"], L["Chat lines that many addons send through a shared library."] },
     { "error", L["Error text"], L["Short lines near the top of the screen."] },
@@ -128,7 +128,7 @@ local function regions(b)
     m.hover:SetScript("OnLeave", function(self) if GameTooltip:IsOwned(self) then GameTooltip:Hide() end end)
     b.move = control(b, { kind = "button", title = L["Move"], width = 60, minWidth = 40, emphasis = "secondary",
         run = function() openMove(b.move.frame, b.boundRow.row.entry, "like") end })
-    b.toast = control(b, { kind = "button", title = L["Toast off"], width = 80, minWidth = 40, emphasis = "secondary",
+    b.toast = control(b, { kind = "button", title = L["Notice off"], width = 80, minWidth = 40, emphasis = "secondary",
         run = function() local e = b.boundRow.row.entry; setToast(e, "like", not ns.Toasts.On(e)) end })
     b.missedThat = m
     return m
@@ -186,7 +186,7 @@ local function drawRow(b, row, width)
     end
     local side = wide(L["Move"], 26, 120)
     -- A narrow list has the toast only in the details.
-    local ring = width >= 420 and ns.Toasts.Can(e) and math.max(wide(L["Toast on"], 26, 120), wide(L["Toast off"], 26, 120)) or 0
+    local ring = width >= 420 and ns.Toasts.Can(e) and math.max(wide(L["Notice on"], 26, 120), wide(L["Notice off"], 26, 120)) or 0
     local x, room = 50, width - 50 - side - 16 - (ring > 0 and ring + 6 or 0)
     local new, receipt = marked(r) and not row.part, r.stack and r.place == "activity"
     if new then place(m.dot, x, 10); m.dot:Show(); ink(m.title, NEW) end
@@ -204,7 +204,7 @@ local function drawRow(b, row, width)
     m.why:SetText(r.hidden and (S.Rule(e, "hide") and L["Hidden by your rule"] or L["Muted"]) or reason(e, row.where))
     place(m.why, x, 41, room, 12); m.why:Show()
     if ring > 0 then
-        b.toast.SetText(ns.Toasts.On(e) and L["Toast on"] or L["Toast off"])
+        b.toast.SetText(ns.Toasts.On(e) and L["Notice on"] or L["Notice off"])
         b.toast.Refresh(ring); place(b.toast.frame, width - side - ring - 14, 17); b.toast.frame:Show()
     end
     b.move.Refresh(side); place(b.move.frame, width - side - 8, 17); b.move.frame:Show()
@@ -366,7 +366,7 @@ function setToast(e, scope, on)
     local wrong = not S.account.noAutoToasts and S.Rule(e, "toast") == nil and on ~= nil and on ~= auto
     local old = S.SetRule(e, scope, "toast", on)
     if wrong then judge("toast." .. why, false, 1) end
-    W.undo = { said = (on and L["%s: also as a toast"] or on == false and L["%s: no toast"] or L["%s: toasts are automatic"]):format(scope == "addon" and nameOf(e) or L["Lines like this"]),
+    W.undo = { said = (on and L["%s: also as a notice"] or on == false and L["%s: no notice"] or L["%s: notices are automatic"]):format(scope == "addon" and nameOf(e) or L["Lines like this"]),
         run = function()
             S.SetRule(e, scope, "toast", old)
             if wrong then judge("toast." .. why, false, -1) end
@@ -463,7 +463,7 @@ local function buildDrawer(body)
     text.toast = label(body, "GameFontHighlightSmall", INK)
     text.group, text.urgency = label(body, "GameFontHighlightSmall", INK), label(body, "GameFontHighlightSmall", INK)
     text.category, text.unknown = label(body, "GameFontHighlightSmall", INK), label(body, "GameFontHighlightSmall", DIM)
-    for key, title in pairs({ rules = L["Your rules"], hide = L["Where it goes"], toast = L["Also show it as a toast"], group = L["Repeats"], urgency = L["Urgency"],
+    for key, title in pairs({ rules = L["Your rules"], hide = L["Where it goes"], toast = L["Also show it as a notice"], group = L["Repeats"], urgency = L["Urgency"],
         category = L["Category"], unknown = L["These apply to lines like this one, because the sender is unknown."] }) do text[key]:SetText(title) end
     rule.scope = control(body, { kind = "radio", get = function() return W.scope end, set = function(id) menu.Close(); W.scope = id; W.Refresh() end,
         choices = { { id = "addon", title = L["Everything from this addon"] }, { id = "like", title = L["Only lines like this"] } } })

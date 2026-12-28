@@ -102,7 +102,7 @@ local function appearance(lib)
     if ns.OnScreen.Tunable() then
         tabs[2] = assert(ns.OnScreen.Source().SettingsTab({ id = "notices", strings = L, sample = function() ns.OnScreen.Sample() end, after = {
             { heading = L["Groups on screen"] },
-            { description = L["Give a category its own toast group, or choose a quick layout."] },
+            { description = L["Give a category its own group, or choose a quick layout."] },
             { actions = { { title = L["Groups and layouts"], run = function() O.Open("screen") end } } },
         } }))
     end
@@ -139,6 +139,7 @@ local function pages(lib)
         } })),
         assert(lib.NewTabbedPage({ id = "about", title = L["About"], group = L["Addon"], help = HELP.about, tabs = {
             { id = "summary", title = L["About"], render = function(body, width)
+                width = math.min(width, 600) -- as wide as the rows of a form page
                 about = about or assert(lib.NewAbout(body, width, ns.LibThatThatPins, {
                     heading = L["MissedThat · Version %s"]:format(tostring(C_AddOns.GetAddOnMetadata(name, "Version"))),
                     purpose = L["Shows the notices from your addons that you missed."],

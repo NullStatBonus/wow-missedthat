@@ -55,6 +55,42 @@ ct.test("settings: pages and headings follow the settings standard", strict, fun
     ctx.eq(seen.screen, "Setup", "On screen is a feature page"); ctx.eq(seen.appearance, "Display", "Appearance"); ctx.eq(seen.advanced, "Addon", "Advanced")
 end)
 
+ct.test("settings: the summary in About is as wide as the rows of every page", strict, function(ctx)
+    local O, lib, seen = ctx.ns.Settings, LibStub("LibThatThat-1.0"), {}
+    local make = lib.NewAbout
+    lib.NewAbout = function(body, width, ...)
+        seen[#seen + 1] = width
+        local about = assert(make(body, width, ...)); local refresh = about.Refresh
+        about.Refresh = function(w) seen[#seen + 1] = w; return refresh(w) end
+        return about
+    end
+    O.Open("about"); ctx.advance(0.1); ctx.ok(#seen >= 2, "drawn")
+    for _, width in ipairs(seen) do ctx.eq(width, 600, "width") end
+end)
+
+ct.test("settings: a help text is one sentence, and what shows on the screen is called a notice", strict, function(ctx)
+    local O, S, lib = ctx.ns.Settings, ctx.ns.Store, LibStub("LibThatThat-1.0")
+    local make = lib.NewFormPage
+    lib.NewFormPage = function(host)
+        for _, item in ipairs(host.items) do ctx.ok(not (item.help or ""):find("[.!?]%s"), host.id .. ": " .. tostring(item.help)) end
+        return make(host)
+    end
+    -- LibToast is the name of a library.
+    local function read(f, where)
+        for _, r in ipairs({ f:GetRegions() }) do
+            local text = r:GetObjectType() == "FontString" and r:IsVisible() and r:GetText()
+            if text then ctx.ok(not tostring(text):gsub("LibToast", ""):lower():find("toast"), where .. ": " .. text) end
+        end
+        for _, c in ipairs({ f:GetChildren() }) do if c:IsVisible() then read(c, where) end end
+    end
+    for _, page in ipairs({ "home", "sources", "screen", "advanced", "about" }) do O.Open(page); ctx.advance(0.3); read(O.window.frame, page) end
+    ctx.ns.OnScreen.OpenNotices(); ctx.advance(0.3); read(O.window.frame, "notices"); O.window.frame:Hide()
+    require("capture_helpers").senders(); ctx.advance(1); ctx.ns.Interest.login = nil; S.Clear(); ProbeSender.chat("one"); ctx.advance(1); local W = ctx.ns.Window
+    W.Show(); ctx.advance(0.6)
+    local b = W.Parts().list.buttons[1]; ctx.ok(b.toast.frame:IsShown(), "the button is offered"); b.toast.buttons[1]:Click(); ctx.advance(0.6); read(W.view.frame, "history")
+    b:Click(); ctx.advance(0.3); ctx.ok(W.Parts().rule.toast.frame:IsVisible(), "the rule is offered"); read(W.Parts().drawer.frame, "details")
+end)
+
 -- The tabs of a page, in order: [n] = { id, title }.
 local function tabs(ctx)
     local out = {}

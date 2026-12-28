@@ -262,7 +262,7 @@ local function groups(places, c)
     end
     table.sort(list, function(a, b) return a.title < b.title end)
     table.insert(list, 1, { id = "*all", title = L["With the others"] })
-    table.insert(list, 2, { id = "*new", title = L["Own toast group"] })
+    table.insert(list, 2, { id = "*new", title = L["Own group"] })
     fill(places, list)
     return alone and "*new" or now or "*all"
 end
@@ -275,7 +275,7 @@ local function categoryRow(parent, c)
     local now = groups(places, c)
     local name = { kind = "disclosure", title = CATEGORY[c], get = function() return open[c] == true end, set = function() N.Toggle(c) end }
     local row = { frame = frame, name = assert(make(frame, name)),
-        group = assert(make(frame, { kind = "dropdown", title = L["Toast group"], choices = places, disabled = locked,
+        group = assert(make(frame, { kind = "dropdown", title = L["Group"], choices = places, disabled = locked,
             get = function() return now end, set = function(to) N.Place(c, to) end })),
         shown = assert(assert(ns.LTTProvider(20, "NewFieldRow")).NewFieldRow(frame, { kind = "check", title = L["Show on screen"], disabled = locked,
             get = function() return not (N.Get().categories[c] or {}).muted end, set = function(on) N.Set("category", c, { muted = not on }); refresh() end })) }
@@ -384,7 +384,7 @@ function N.OpenNotices() ns.Settings.Open("appearance", "notices") end
 
 function N.Items()
     N.Join()
-    local about = { description = L["Notices that addons send through LibThatThat show here. Lines from chat show here too, when MissedThat has a clear reason or you turned on their toast."] }
+    local about = { description = L["Notices that addons send through LibThatThat show here. Lines from chat show here too, when MissedThat has a clear reason or you turned them on."] }
     if not N.Get() then return { about, { description = L["Update LibThatThat to place notices on the screen."] } } end
     local items = {
         about,
@@ -392,15 +392,15 @@ function N.Items()
         { description = L["A newer version saved these settings. You can see them here, but not change them. Update MissedThat to change them."],
             visible = function() return N.Get().readOnly end },
         { actions = { { title = L["Open notice settings"], run = N.OpenNotices } }, visible = N.Tunable },
-        { description = L["Samples and toasts from chat are muted. Press More choices for each addon and turn off Mute for MissedThat."], visible = function() return N.Get().mutedSamples == true end },
+        { description = L["Samples and lines from chat are muted. Press More choices for each addon and turn off Mute for MissedThat."], visible = function() return N.Get().mutedSamples == true end },
         { heading = L["Lines from chat"] },
-        { kind = "check", fieldKey = "toasts", title = L["Show lines from chat as toasts"], disabled = locked,
+        { kind = "check", fieldKey = "toasts", title = L["Show lines from chat as notices"], disabled = locked,
             get = function() return not S.account.noToasts end, set = function(on) S.account.noToasts = not on or nil; return true end },
-        { kind = "check", fieldKey = "toasts.auto", title = L["Choose toasts for me"], help = L["Shows a line that comes with something in the game, such as loot, a quest or your group."], visible = function() return not S.account.noToasts end, disabled = locked,
+        { kind = "check", fieldKey = "toasts.auto", title = L["Choose notices for me"], help = L["Shows a line that comes with something in the game, such as loot, a quest or your group."], visible = function() return not S.account.noToasts end, disabled = locked,
             get = function() return not S.account.noAutoToasts end, set = function(on) S.account.noAutoToasts = not on or nil; return true end },
         { description = L["The same addon and reason show at most once in 5 minutes. Guesses, replies, errors and routine lines stay in the history only."],
             visible = function() return not S.account.noToasts and not S.account.noAutoToasts end },
-        { description = L["Press Toast beside a line in the history to turn its toast on or off."] },
+        { description = L["Press Notice on or Notice off beside a line in the history to change it."] },
         { actions = { { title = L["See what I chose"], run = function() ns.Window.Show(); ns.Window.Find({ toast = true }) end } }, visible = function() return N.Chosen() > 0 end },
         { heading = L["Quick layouts"] },
         { fieldKey = "layouts", create = function(parent)
