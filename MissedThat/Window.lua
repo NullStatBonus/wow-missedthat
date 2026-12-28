@@ -116,7 +116,9 @@ local function regions(b)
         dot = b:CreateTexture(nil, "OVERLAY"), letter = b:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge"),
         title = label(b, "GameFontHighlight", INK), detail = label(b, "GameFontHighlightSmall", DIM), why = label(b, "GameFontHighlightSmall", DIM),
         who = label(b, "GameFontHighlightSmall", DIM), at = label(b, "GameFontHighlightSmall", DIM) }
-    for _, r in ipairs({ m.pic, m.tile, m.letter }) do mine(r, "iconOpacity") end
+    b.fold = lib.NewGlyph and assert(lib.NewGlyph(b, "chevron-down", 16)) or nil
+    m.fold = b.fold and b.fold.frame
+    for _, r in ipairs({ m.pic, m.tile, m.letter, m.fold }) do mine(r, "iconOpacity") end
     m.back:SetAllPoints(); m.dot:SetSize(7, 7); m.dot:SetColorTexture(1, 0.54, 0.36, 1)
     for _, s in ipairs({ m.title, m.detail, m.why, m.who, m.at }) do s:SetWordWrap(false); s:SetMaxLines(1) end
     -- Over the time only. A click still reaches the row.
@@ -162,7 +164,9 @@ local function drawRow(b, row, width)
     if row.kind ~= "notice" then
         m.back:SetColorTexture(0.07, 0.085, 0.1, 1); m.back:Show()
         ink(m.title, GOLD); m.title:SetText(row.text); m.title:Show()
-        if row.kind == "group" then
+        if row.kind == "group" and m.fold then
+            b.fold.Set(row.shut and "chevron-right" or "chevron-down"); place(m.fold, 8, 6); m.fold:Show()
+        elseif row.kind == "group" then
             m.pic:SetTexture(row.shut and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up")
             m.pic:SetTexCoord(0, 1, 0, 1); place(m.pic, 8, 6, 16, 16); m.pic:Show()
         else
@@ -191,7 +195,7 @@ local function drawRow(b, row, width)
     local new, receipt = marked(r) and not row.part, r.stack and r.place == "activity"
     if new then place(m.dot, x, 10); m.dot:Show(); ink(m.title, NEW) end
     inset = new and 13 or 0
-    m.title:SetText(headline(e) .. (r.count > 1 and not receipt and "  |cffc4bfb3x" .. r.count .. "|r" or ""))
+    m.title:SetText(ns.Literal(headline(e)) .. (r.count > 1 and not receipt and "  |cffc4bfb3x" .. r.count .. "|r" or ""))
     place(m.title, x + inset, 7, room - inset, 14); m.title:Show()
     local function follow(s, said, left)
         s:SetText(said)
@@ -199,7 +203,7 @@ local function drawRow(b, row, width)
         place(s, left, 25, w, 12); s:SetShown(left < x + room)
         return left + w + 5
     end
-    local detail = receipt and L["%d lines together"]:format(r.count) or e.detail and ns.Plain(e.detail) or ""
+    local detail = receipt and L["%d lines together"]:format(r.count) or e.detail and ns.Literal(ns.Plain(e.detail)) or ""
     follow(m.detail, detail, follow(m.at, when(r.at), follow(m.who, nameOf(e), x)))
     m.why:SetText(r.hidden and (S.Rule(e, "hide") and L["Hidden by your rule"] or L["Muted"]) or reason(e, row.where))
     place(m.why, x, 41, room, 12); m.why:Show()
@@ -514,8 +518,8 @@ local function drawDrawer(body, width)
         s:SetWidth(width); place(s, 0, y); s:Show()
         y = y + s:GetStringHeight() + gap
     end
-    text.title:SetText(ns.Plain(e.title)); line(text.title, 6)
-    text.detail:SetText(e.detail and ns.Plain(e.detail) or "")
+    text.title:SetText(ns.Literal(ns.Plain(e.title))); line(text.title, 6)
+    text.detail:SetText(e.detail and ns.Literal(ns.Plain(e.detail)) or "")
     if e.detail then line(text.detail, 8) else text.detail:Hide() end
     local seen = {}
     for i = #(e.times or {}), math.max(1, #(e.times or {}) - 4), -1 do seen[#seen + 1] = L["%s (%s)"]:format(exact(e.times[i]), when(e.times[i])) end
@@ -708,6 +712,7 @@ local function drawMain(width, height, sum)
 end
 
 local host = { width = 800, height = 620, minHeight = 340 }
+host.controls = { settings = function() ns.Settings.Open() end, titles = { settings = L["Settings"] } }
 function host.render(body, width, _, height)
     if not main then buildMain(body) end
     return drawMain(width, height, W.sum)
@@ -718,8 +723,10 @@ function host.closed()
     if W.clock then W.clock:Cancel(); W.clock = nil end
     W.entry, W.nth, W.undo, W.hidden, W.busyOnly, W.at = nil, nil, nil, nil, nil, "alert"
     wipe(W.spread)
+    -- Above 100% LibThatThat can make the frame smaller to fit the screen. That is not a size that the player chose.
+    if math.max((ns.Settings.Look() or {}).scale or 1, view.frame:GetScale()) <= 1 then host.width, host.height = view.frame:GetSize() end
     local at = lib.CapturePosition(view.frame, UIParent, "TOPLEFT")
-    if at then at.width, at.height = view.frame:GetSize(); S.account.window = at end
+    if at then at.width, at.height = host.width, host.height; S.account.window = at end
     S.Look()
     ns.Changed(true)
 end
@@ -734,9 +741,16 @@ local function build()
     if saved and type(saved.width) == "number" and type(saved.height) == "number" then host.width, host.height = saved.width, saved.height end
     view = assert(lib.NewWindow(ns.Settings.Dress(host)))
     W.view = view
-    W.gear = control(view.frame, { kind = "icon", icon = "Interface\\Buttons\\UI-OptionsButton", width = 24, tip = L["Settings"],
-        run = function() ns.Settings.Open() end })
-    W.gear.Refresh(24); W.gear.frame:SetPoint("RIGHT", view.close, "LEFT", -4, 0)
+    -- The player pulls the corner: this size counts at every scale.
+    local sizing
+    hooksecurefunc(view.frame, "StartSizing", function() sizing = true end)
+    hooksecurefunc(view.frame, "StopMovingOrSizing", function(f)
+        if sizing then sizing = nil; host.width, host.height = f:GetSize() end
+    end)
+    if not view.controls then -- another addon brought a library that does not know them
+        W.gear = control(view.frame, { kind = "icon", icon = "Interface\\Buttons\\UI-OptionsButton", width = 24, tip = L["Settings"], run = host.controls.settings })
+        W.gear.Refresh(24); W.gear.frame:SetPoint("RIGHT", view.close, "LEFT", -4, 0)
+    end
     local at = saved and lib.FitPosition(view.frame, UIParent, { point = "TOPLEFT", x = saved.x, y = saved.y })
     if at then view.frame:ClearAllPoints(); view.frame:SetPoint(at.point, UIParent, at.point, at.x, at.y) end
     return true

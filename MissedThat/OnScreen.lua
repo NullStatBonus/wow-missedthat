@@ -7,6 +7,7 @@ local N = {}
 ns.OnScreen = N
 
 local ME = "MissedThat"
+ns.ICON = "Interface\\AddOns\\MissedThat\\Media\\icon.tga" -- also for the settings window and the minimap button
 local open, addon = {}, nil -- [category] = true: its choices are shown. addon: the one the player picked.
 local sampler, samplerLib, before, after
 local samples = {} -- [key] = true: the samples that were sent. Only these are withdrawn, never a real toast.
@@ -82,7 +83,7 @@ function N.Source()
     local lib = ns.LTTProvider(21, "RegisterNotices")
     if sampler and lib == samplerLib then return sampler end
     samplerLib, samples = lib, {}
-    sampler = lib and lib.RegisterNotices(ME, { title = ME, saved = S.account, category = "other", temporary = true }) or nil
+    sampler = lib and lib.RegisterNotices(ME, { title = ME, icon = ns.ICON, saved = S.account, category = "other", temporary = true }) or nil
     return sampler
 end
 
@@ -153,9 +154,13 @@ function N.Layout()
     end
 end
 
--- Says which groups there are, and which profile each addon that had its own place uses.
+-- Says which groups there are and all that the player can change in them, and which profile each addon that had its own place uses.
 local function mark(all, old)
     local out = {}
+    for id, display in pairs(all.displays) do
+        out[#out + 1] = id
+        for key, v in pairs(display) do out[#out + 1] = id .. "." .. key .. "=" .. (type(v) == "table" and table.concat(v, ",") or tostring(v)) end
+    end
     for c, mine in pairs(all.categories) do if mine.display then out[#out + 1] = c .. "=" .. mine.display end end
     for id, source in pairs(all.sources) do if source.detached then out[#out + 1] = id end end
     for id, source in pairs(old.sources) do

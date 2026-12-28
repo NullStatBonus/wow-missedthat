@@ -78,9 +78,9 @@ Limit: this was an earlier text-search sample, later followed by the 268-addon s
 ### LibThatThat shared-notice bus (`NullStatBonus/wow-libthatthat#110`)
 
 - Moved into version 1 on 2026-12-26 (**decided**).
-- The bus is not in a LibThatThat release yet. Until it ships, it can only be tested against a development copy (**not tested in the game**).
-- On the unreleased development branch, the listener receives `callback(result, record)` with fields `id`, `sequence`, `source`, `sourceTitle`, `type`, `key`, `title`, `detail`, `image`, `urgency`, `requested`, `at`, `count`, and `result`; `category` is planned. No sender detection is needed. A new listener receives up to 100 stored events during the `ObserveNotices` call.
-- Gap: `category` is planned but not yet in a release, and each addon chooses its own `type` names, which do not match MissedThat's decided types.
+- The bus was not in a LibThatThat release at the time of this research. LibThatThat 1.0.21 has it.
+- The listener receives `callback(result, record)` with fields `id`, `sequence`, `source`, `sourceTitle`, `type`, `key`, `title`, `detail`, `image`, `urgency`, `requested`, `at`, `count`, `result`, and (since the 1.0.21 release) `category`, `origin`, `originTitle`, `temporary`, and `private`. No sender detection is needed. A new listener receives up to 100 stored events during the `ObserveNotices` call.
+- Gap: each addon chooses its own `type` names, which do not match MissedThat's decided types.
 
 ### LibToast-1.0
 

@@ -215,6 +215,20 @@ ct.test("on screen: undo is only there while nothing else changed the groups", s
     layout(ctx, 3); N.handle.SetAddon("SellThat", { detached = true }); ctx.eq(N.CanUndo(), false, "a newer choice in the library's window stays")
 end)
 
+ct.test("on screen: undo does not lose a newer place, look or lock of a group", strict, function(ctx)
+    local N = open(ctx)
+    for what, fields in pairs({ place = { point = "TOPLEFT", x = 30, y = -40 }, color = { color = { 0.1, 0.2, 0.3 } }, size = { scale = 1.3 }, lock = { locked = true } }) do
+        layout(ctx, 1); layout(ctx, 2); ctx.eq(N.CanUndo(), true, what .. ": possible")
+        ctx.ok(N.Set("look", nil, { scale = N.Get().scale == 1 and 1.1 or 1 })); ctx.eq(N.CanUndo(), true, what .. ": undo leaves the main group alone")
+        local id = N.Get().categories.combat.display
+        ctx.ok(N.Set("display", id, fields), what .. ": changed"); ctx.eq(N.CanUndo(), false, what .. ": not offered"); ctx.eq(N.Undo(), false, what .. ": refused")
+        local mine = N.Get().displays[id]
+        for key, v in pairs(fields) do
+            if type(v) == "table" then ctx.eq(mine[key][3], v[3], what .. ": stays") else ctx.eq(mine[key], v, what .. ": stays") end
+        end
+    end
+end)
+
 ct.test("on screen: samples yield to real notices, follow no old group, and cover the categories of other addons", strict, function(ctx)
     local N = open(ctx); local lib, live = LibStub("LibThatThat-1.0"), {}
     lib.ObserveNotices("Live", function(event, r) if r.type == "sample" then ctx.eq(r.requested, "very_low", "urgency"); live[r.id] = event ~= "cancelled" and event ~= "expired" or nil end end)
@@ -296,4 +310,11 @@ ct.test("on screen: the group of one addon can be sampled, moved, locked and put
     ctx.ok(find(field(ctx, "addon.look"), "Lock position"), "offered"); ctx.eq(N.Set("addon", "SellThat", { locked = true }), true, "locked"); ctx.advance(0.3); ctx.eq(mine().locked, true, "said")
     press(ctx, "addon.look", "Move"); press(ctx, "addon.look", "Reset position"); ctx.eq(moved, 0, "locked: does not move"); ctx.eq(reset, 1, "nor go back"); ctx.eq(select(2, real("SellThat")), "locked", "why")
     N.Set("addon", "SellThat", { locked = false }); ctx.advance(0.3); press(ctx, "addon.look", "Move"); ctx.eq(moved, 1, "moves again")
+end)
+
+ct.test("on screen: the icon of MissedThat is known to the library, the same one as on its windows", strict, function(ctx)
+    local N, O = open(ctx)
+    ctx.ok(N.Source(), "joined")
+    local icon = "Interface\\AddOns\\MissedThat\\Media\\icon.tga"
+    ctx.eq(N.handle.Get().sources.MissedThat.icon, icon, "notices"); ctx.eq(ctx.ns.Minimap.button.icon:GetTexture(), icon, "minimap button")
 end)

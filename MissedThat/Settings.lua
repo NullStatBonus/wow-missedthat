@@ -170,7 +170,7 @@ local function build()
     O.ids = {}
     for i, page in ipairs(all) do O.ids[i] = page.id end
     O.window = assert(lib.NewSettingsWindow(O.Dress({ app = name, title = L["MissedThat"], addonTitle = L["Addon"], native = true,
-        icon = "Interface\\AddOns\\MissedThat\\Media\\icon.tga", formLayout = { headings = "rule", actions = "flow", maxWidth = 600 }, pages = all })))
+        closeStyle = lib.NewGlyph and "glyph" or nil, icon = ns.ICON, formLayout = { headings = "rule", actions = "flow", maxWidth = 600 }, pages = all })))
     return true
 end
 

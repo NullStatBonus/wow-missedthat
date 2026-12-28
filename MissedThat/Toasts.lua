@@ -54,8 +54,10 @@ local function flush()
             waiting[key] = nil
             if source and S.Has(e) and wanted(e) then -- the player can have changed it meanwhile
                 local who = e.name or e.addon or ns.L["Unknown addon"]
-                local notice = { type = "line", title = ns.Window.Headline(e), category = S.Category(e), urgency = S.Urgency(e), image = e.image,
-                    detail = one.lines > 1 and ns.L["%s, %d lines"]:format(who, one.lines) or who }
+                local notice = { type = "line", title = ns.Literal(ns.Window.Headline(e)), category = S.Category(e), urgency = S.Urgency(e), image = e.image,
+                    detail = ns.Literal(one.lines > 1 and ns.L["%s, %d lines"]:format(who, one.lines) or who),
+                    -- With this LibThatThat can show the sender's icon, and obeys its mute and highest level. Only for a certain sender.
+                    origin = e.addon and e.sure == "known" and { id = e.addon, title = who } or nil }
                 ns.Capture.Guarded(function()
                     if source.Send(notice) and S.Rule(e, "toast") == nil then shown[about(e, select(2, T.Auto(e)))] = GetTime() end
                 end)

@@ -14,6 +14,19 @@ ct.test("toasts: nothing shows until the player asks, then lines like it do", st
     S.SetRule(entry(ctx, "Step 1 done"), "like", "toast", nil); say(ctx, "Step 3 done"); ctx.eq(#sent, 1, "off again")
 end)
 
+ct.test("toasts: a written bar stays a bar, and the history keeps the line once", strict, function(ctx)
+    local S, T, sent = start(ctx)
+    say(ctx, "first"); S.SetRule(entry(ctx, "first"), "addon", "toast", true)
+    -- In a text of the game, two bars are one written bar. LibThatThat puts the title and the detail on the screen as they are.
+    for i, text in ipairs({ "a ||cffff0000x", "b ||Hitem:1" }) do
+        say(ctx, text); ctx.eq(#sent, i, "a toast"); ctx.eq(sent[i].title, text, "the title is the same text")
+        ctx.eq(entry(ctx, text).title, text, "the history has the line as it came")
+    end
+    ctx.eq(#S.View({ hidden = true }), 3, "the toasts are not saved again")
+    local e = S.Add({ addon = entry(ctx, "first").addon, name = "One|Two", method = "chat", title = "c" })
+    T.Offer(e); ctx.advance(1); ctx.eq(sent[3].detail, "One||Two", "a sender's name with a bar")
+end)
+
 ct.test("toasts: many lines at once are one toast", strict, function(ctx)
     local S, T, sent = start(ctx)
     say(ctx, "first"); S.SetRule(entry(ctx, "first"), "addon", "toast", true)
@@ -74,4 +87,42 @@ ct.test("toasts: a held line that was turned off does not block the next one", s
     say(ctx, "chosen"); local e = entry(ctx, "chosen"); S.SetRule(e, "like", "toast", true)
     ctx.combat(true); ctx.advance(1); say(ctx, "chosen"); S.SetRule(e, "like", "toast", false); quest(ctx, "Quest 1 done"); ctx.combat(false); ctx.advance(1)
     ctx.eq(#sent, 1, "one"); ctx.eq(sent[1].title, "Quest 1 done", "the one that is still wanted")
+end)
+
+ct.test("toasts: the icon of the sender can show, but only when the sender is certain", strict, function(ctx)
+    local S, T, sent = start(ctx)
+    say(ctx, "first"); local e = entry(ctx, "first"); S.SetRule(e, "addon", "toast", true)
+    ctx.eq(e.sure, "known", "certain")
+    say(ctx, "second"); ctx.eq(#sent, 1, "one"); ctx.eq((sent[1].origin or {}).id, "ProbeSender", "its id"); ctx.eq(sent[1].origin.title, e.name, "its name")
+    local likely = entry(ctx, "second"); likely.sure = "likely"
+    T.Offer(likely); ctx.advance(1); ctx.eq(#sent, 2, "still shows"); ctx.eq(sent[2].origin, nil, "a likely sender is not passed on")
+end)
+
+ct.test("toasts: the icon of the sender comes with its mute in the shared notice settings", strict, function(ctx)
+    local N = ctx.ns.OnScreen
+    local source, why = N.Source(), nil
+    local real = source.Send
+    local S = start(ctx)
+    assert(LibStub("LibThatThat-1.0").RegisterNotices("ProbeSender", { title = "ProbeSender", saved = {} }))
+    source.Send = function(n) local ok, reason = real(n); why = reason or "shown"; return ok, reason end
+    say(ctx, "first"); S.SetRule(entry(ctx, "first"), "addon", "toast", true)
+    say(ctx, "second"); ctx.eq(why, "shown", "not muted")
+    ctx.ok(N.Set("addon", "ProbeSender", { muted = true }), "muted by the player")
+    say(ctx, "third"); ctx.eq(why, "muted", "kept off the screen"); ctx.eq(#(S.View({ search = "third" })), 1, "still in the history")
+end)
+
+ct.test("toasts: a notice without a picture draws the icon of its sender, or that of MissedThat", strict, function(ctx)
+    local S, T = start(ctx)
+    local lib = LibStub("LibThatThat-1.0")
+    assert(lib.RegisterNotices("ProbeSender", { title = "ProbeSender", icon = 134400, saved = {} }))
+    say(ctx, "first"); S.SetRule(entry(ctx, "first"), "addon", "toast", true)
+    local function drawn(title)
+        for _, place in pairs(lib.notices.root.places) do
+            for _, row in ipairs(place.rows) do if row:IsShown() and row.notice and row.notice.title == title then return row.icon:IsShown() and row.icon:GetTexture() end end
+        end
+        error("not drawn: " .. title)
+    end
+    say(ctx, "second"); ctx.eq(drawn("second"), 134400, "the sender")
+    local e = entry(ctx, "first"); e.sure = "likely"; T.Offer(e); ctx.advance(1)
+    ctx.eq(drawn("first"), ctx.ns.ICON, "a sender that is not certain")
 end)

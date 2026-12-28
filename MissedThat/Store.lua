@@ -30,11 +30,13 @@ local cache = {} -- [entry] = { like, text }: worked out when first needed, empt
 -- WoW Forever can mark a value as protected. Nothing may compare, search or save one.
 function ns.Protected(value) return issecretvalue ~= nil and issecretvalue(value) or false end
 
--- The words of a text, without colors, links and pictures.
+-- The words of a text, without colors, links and pictures. Two bars are one written bar, and start no code.
 function ns.Plain(text)
-    return (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn.-:", ""):gsub("|r", "")
-        :gsub("|H.-|h(.-)|h", "%1"):gsub("|T.-|t", ""):gsub("|A.-|a", ""):gsub("|n", " "):gsub("||", "|"))
+    return (text:gsub("||", "\1"):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn.-:", ""):gsub("|r", "")
+        :gsub("|H.-|h(.-)|h", "%1"):gsub("|T.-|t", ""):gsub("|A.-|a", ""):gsub("|n", " "):gsub("\1", "|"))
 end
+-- Plain words for a text on the screen, where one bar starts a code.
+function ns.Literal(text) return (text:gsub("|", "||")) end
 
 -- A long text loses its links and colors first, because half a link breaks the line that shows it.
 local function short(text, most)

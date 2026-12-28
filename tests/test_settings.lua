@@ -173,13 +173,12 @@ ct.test("settings: a look that was reset stays reset", strict, function(ctx)
     O.Open("appearance"); ctx.eq(O.themes.Look().opacity, nil, "gone"); ctx.eq(O.themes.Look().scale, nil, "size too"); ctx.eq(O.themes.Selected(), "classic", "the theme stays")
 end)
 
-ct.test("settings: another addon with the shared theme changes nothing here until the player joins", strict, function(ctx)
+ct.test("settings: Classic without a look of its own follows the shared theme, until the player goes back", strict, function(ctx)
     local lib = LibStub("LibThatThat-1.0")
     local function other(id) local db = { look = {} }; return assert(lib.NewThemes({ id = id, addon = id, saved = db, look = function() return db.look end, get = function() return db.theme end, set = function(v) db.theme = v; return true end })) end
     local first = other("AAA"); local O = ctx.ns.Settings; O.Open("appearance"); ctx.advance(0.3); local last = other("ZZZ")
     first.Join(true); last.Join(true); first.SelectShared("frostguard"); first.SetLook({ opacity = 0.4 }, true); ctx.advance(1)
-    ctx.eq(O.themes.Selected(), "classic", "still its own"); ctx.eq(O.themes.Look().opacity, nil, "and as solid as before"); ctx.eq(last.Selected(), "frostguard", "the others share")
-    O.themes.Join(true); ctx.advance(1); ctx.eq(O.themes.Selected(), "frostguard", "joined"); ctx.eq(O.themes.Look().opacity, 0.4, "with its look")
+    ctx.eq(last.Selected(), "frostguard", "the others share"); ctx.eq(O.themes.Selected(), "frostguard", "and MissedThat follows"); ctx.eq(O.themes.Look().opacity, 0.4, "with its look")
     O.themes.Join(false); ctx.advance(1); ctx.eq(O.themes.Selected(), "classic", "and back"); ctx.eq(ctx.ns.Store.account.theme, "classic", "never saved over")
 end)
 
