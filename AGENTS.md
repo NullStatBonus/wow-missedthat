@@ -2,6 +2,7 @@
 
 Shows players the addon notices they missed, and little else. Clients: Classic Era (11509) and WoW Forever (16001).
 `docs/SPEC.md` states current behavior. Change it, and any other doc it affects, together with the code.
+Never log character names or chat text.
 
 ## Never
 - Save, log, compare or search protected ("secret") values.
@@ -27,11 +28,18 @@ Shows players the addon notices they missed, and little else. Clients: Classic E
 - Request missing shared controls in the LibThatThat repository. Do not patch or copy them here.
 
 ## Evidence
-- A fix needs a test that failed first for the right reason. Test player flows on both clients.
+- A fix needs a test that failed first for the right reason. Test affected player flows on simulated Era and Forever.
 - The simulator is not the game. Label results as simulated, seen in the game, or documented elsewhere.
 - Before asking for play testing, use saved data and earlier runs. Ask only for what they cannot show, one action per step.
 - If two fixes fail, stop guessing: report the likely cause and what would prove it.
-- Run focused tests while editing. Run full suites on linux-build, not on the owner's computer.
+- During edits, run only affected cases. Maintainers use linux-build. For privacy changes start with the capture path.
+  Set `CT_BIN` to the pinned `tools/ct` executable. For whispers run
+  `make stage && "${CT_BIN:?}" test build/stage/MissedThat --tests tests --client both --name "player chat and whispers"`.
+- Confirm a match on both clients. After a failure, rerun just the failed and affected cases.
+- Stage fresh. Time staging separately from one named test after a test edit and an addon edit before proposing reuse.
+- Save the test exit code before printing log excerpts. Wait on the existing job. Keep missing results pending.
+- Once the change is complete and focused tests pass, run `make check test plan CT="${CT_BIN:?}"` once.
+  Repeat only on request or for a required gate. Keep live evidence separate.
 
 ## Work
 - Track each piece of work in a GitHub issue and link its PR.
