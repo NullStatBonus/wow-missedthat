@@ -4,11 +4,18 @@ local L, S = ns.L, ns.Store
 local O = {}
 ns.Settings = O
 
--- Every window follows the player's theme. Black is the default. The same choices as in the sibling addons.
+-- What the player changed on top of the theme: opacity, size and color. LibThatThat fills it.
+local function look()
+    if type(S.account.look) ~= "table" then S.account.look = {} end
+    return S.account.look
+end
+
+-- Every window follows the player's theme. A new player starts with Classic. The same choices as in the sibling addons.
 local function themes()
     if O.themes == nil then
         local lib = ns.LTTProvider(20, "NewThemes")
-        O.themes = lib and lib.NewThemes({ get = function() return S.account.theme or "black" end, set = function(id) S.account.theme = id; ns.Report("theme", id); return true end,
+        O.themes = lib and lib.NewThemes({ id = name, addon = L["MissedThat"], saved = S.account, look = look, applied = function(style) ns.Window.Paint(style.look) end,
+            get = function() return S.account.theme or "classic" end, set = function(id) S.account.theme = id; ns.Report("theme", id); return true end,
             themes = { { id = "black", title = L["Black"], style = { ["surface.panel.fill"] = { 0, 0, 0 }, ["toast.panel.fill"] = { 0, 0, 0 } } } },
             strings = { title = L["Theme"], help = L["Changes the colors of every MissedThat window."], classic = L["Classic"], applying = L["Applying theme"] } }) or false
     end
@@ -17,26 +24,34 @@ end
 -- Adds the window colors to the options of a window.
 function O.Dress(options)
     local all = themes()
-    if all then options.style = all.Style() else options.rgb, options.popupRgb = { 0, 0, 0 }, { 0, 0, 0 } end
+    if all then options.style = all.Style() end
     return options
+end
+
+-- The opacity that the player chose for windows, or nil. An older LibThatThat has none.
+function O.Look()
+    local all = themes()
+    return all and all.Style().look
 end
 
 local function check(key, title, help, get, set)
     return { kind = "check", fieldKey = key, title = title, help = help, get = get, set = set }
 end
 -- A sentence that reports the current state.
-local function live(say)
-    return { create = function(parent)
+local function live(say, visible)
+    return { visible = visible, create = function(parent)
         local f = CreateFrame("Frame", nil, parent)
         local s = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         s:SetPoint("TOPLEFT"); s:SetJustifyH("LEFT"); s:SetWordWrap(true)
         return { frame = f, Refresh = function(width)
             s:SetWidth(width); s:SetText(say())
-            f:SetSize(width, s:GetStringHeight() + 6)
+            f:SetSize(width, s:GetStringHeight())
             return f:GetHeight()
         end }
     end }
 end
+
+O.Live = live
 
 function O.AskClear()
     O.ask = O.ask or assert(ns.LTTProvider(20, "NewConfirmation").NewConfirmation(UIParent, O.Dress({})))
@@ -45,13 +60,13 @@ function O.AskClear()
         confirm = function() S.Clear(); ns.Changed(true); O.Refresh() end })
 end
 
+-- The rows of the CLI tab and of /mst help. /missedthat is another spelling and needs no row.
 O.COMMANDS = {
-    { "/missedthat", L["Open or close the history."] }, { "/missedthat settings", L["Open settings."] },
-    { "/missedthat settings <page>", L["Open one page: home, sources, appearance, advanced or about."] },
+    { "/mst", L["Open or close the history."] }, { "/mst settings <page>", L["Open a settings page."] }, { "/mst help", L["List the commands."] },
 }
 
 local function sources()
-    local items = { { heading = L["What to record"], rule = true } }
+    local items = { { heading = L["What to record"] } }
     for _, source in ipairs(ns.Window.SOURCES) do
         local id = source[1]
         local item = check(id, source[2], source[3], function() return not S.off[id] end, function(on) S.off[id] = not on or nil end)
@@ -63,48 +78,81 @@ local function sources()
     return items
 end
 
+local HELP = {
+    home = L["Open the history and choose how to reach it."],
+    sources = L["Choose which notices MissedThat records."],
+    screen = L["Choose what shows on the screen, and which categories and addons get their own group."],
+    appearance = L["Change the theme, and the place and look of notices."],
+    advanced = L["See how much is kept, and delete the history of this character."],
+    about = L["See the version, the included libraries and the chat commands."],
+}
+
+-- The two tabs that every addon with LibThatThat has. Another addon can bring an older copy without them.
+local function appearance(lib)
+    local all = themes()
+    if not all or not all.SettingsTab then
+        return assert(lib.NewFormPage({ id = "appearance", title = L["Appearance"], group = L["Display"], help = HELP.appearance, items = {
+            { heading = L["Theme"] },
+            all and all.Field() or { description = L["Update LibThatThat to choose a theme."] },
+        } }))
+    end
+    local tabs = { assert(all.SettingsTab({ id = "theme", strings = L })) }
+    -- That tab can change other addons, so it follows the lock of the page "On screen".
+    if ns.OnScreen.Tunable() then
+        tabs[2] = assert(ns.OnScreen.Source().SettingsTab({ id = "notices", strings = L, sample = function() ns.OnScreen.Sample() end, after = {
+            { heading = L["Groups on screen"] },
+            { description = L["Give a category its own group, or choose a quick layout."] },
+            { actions = { { title = L["Groups and layouts"], run = function() O.Open("screen") end } } },
+        } }))
+    end
+    local page = assert(lib.NewTabbedPage({ id = "appearance", title = L["Appearance"], group = L["Display"], help = HELP.appearance, tabs = tabs,
+        get = function() return O.tab and tabs[2] and O.tab or "theme" end, set = function(id) O.tab = id; O.window.Refresh() end }))
+    -- The page starts with its first tab again, as on the other pages.
+    local render = page.render
+    local function leave() O.tab = nil end
+    function page.render(body, width, window, height) window.OnLeave(leave); return render(body, width, window, height) end
+    return page
+end
+
 local function pages(lib)
-    local about, list
+    local about
     return {
-        assert(lib.NewFormPage({ id = "home", title = L["Home"], group = L["Setup"], items = {
-            { heading = L["History"], rule = true },
+        assert(lib.NewFormPage({ id = "home", title = L["Home"], group = L["Setup"], help = HELP.home, items = {
+            { heading = L["History"] },
             live(function()
                 local new = S.Summary().new
                 return new > 0 and L["%d new"]:format(new) or L["Nothing new since you last looked"]
             end),
             { actions = { { title = L["Open the history"], run = function() ns.Window.Show() end } } },
-            { heading = L["What to show first"], rule = true },
-            check("fold", L["Fold login and routine lines"], L["They stay one click away, and search always finds them."],
-                function() return not S.account.noFold end, function(on) S.account.noFold = not on or nil; ns.Changed(true) end),
-            { heading = L["Minimap"], rule = true },
+            { heading = L["Minimap"] },
             check("minimap", L["Show the minimap button"], L["Click it to open the history, right-click for settings."],
                 function() return not S.account.noMinimap end, function(on) S.account.noMinimap = not on or nil; ns.Minimap.Refresh() end),
         } })),
-        assert(lib.NewFormPage({ id = "sources", title = L["Sources"], group = L["Setup"], items = sources() })),
-        assert(lib.NewFormPage({ id = "appearance", title = L["Appearance"], group = L["Display"], items = {
-            { heading = L["Theme"], rule = true },
-            themes() and themes().Field() or { description = L["Update LibThatThat to choose a theme."] },
-        } })),
-        assert(lib.NewFormPage({ id = "advanced", title = L["Advanced"], group = L["Addon"], items = {
-            { heading = L["Kept on this computer"], rule = true },
+        assert(lib.NewFormPage({ id = "sources", title = L["Sources"], group = L["Setup"], help = HELP.sources, items = sources() })),
+        assert(lib.NewFormPage({ id = "screen", title = L["On screen"], group = L["Setup"], help = HELP.screen, items = ns.OnScreen.Items() })),
+        appearance(lib),
+        assert(lib.NewFormPage({ id = "advanced", title = L["Advanced"], group = L["Addon"], help = HELP.advanced, items = {
+            { heading = L["Kept on this computer"] },
             live(function() return L["%d of %d notices. Those older than %d days are removed."]:format(S.Summary().total, S.cap, S.keep / 86400) end),
             { actions = { { title = L["Delete history for this character"], run = O.AskClear } } },
         } })),
-        assert(lib.NewTabbedPage({ id = "about", title = L["About"], group = L["Addon"], tabs = {
+        assert(lib.NewTabbedPage({ id = "about", title = L["About"], group = L["Addon"], help = HELP.about, tabs = {
             { id = "summary", title = L["About"], render = function(body, width)
+                width = math.min(width, 600) -- as wide as the rows of a form page
                 about = about or assert(lib.NewAbout(body, width, ns.LibThatThatPins, {
                     heading = L["MissedThat · Version %s"]:format(tostring(C_AddOns.GetAddOnMetadata(name, "Version"))),
                     purpose = L["Shows the notices from your addons that you missed."],
-                    gettingStarted = L["Getting started"], guide = L["Click the minimap button, or type /missedthat, to open the history."],
-                    libraries = L["Libraries"], library = L["Library"], status = L["Status"], libraryHelp = L["Compare the included versions with the ones loaded now."],
+                    gettingStarted = L["Getting started"], guide = L["Click the minimap button, or type /mst, to open the history."],
+                    libraries = L["Libraries"], library = L["Library"], status = L["Status"], libraryHelp = L["Compare the included versions with the ones loaded for this session."],
                     embedded = L["Embedded"], active = L["Active"], missing = L["Missing"], older = L["Older"], newer = L["Newer"], matching = L["Matching"] }))
                 about.Refresh(width)
                 return about.height
             end },
-            { id = "cli", title = L["CLI"], render = function(body, width)
-                if not list then list = assert(lib.NewCommandList(body, O.COMMANDS)); list.frame:SetPoint("TOPLEFT") end
-                return assert(list.Refresh(width))
-            end },
+            assert(lib.NewFormPage({ id = "cli", title = L["CLI"], items = {
+                { heading = L["Commands"] },
+                { description = L["Enter commands in chat. Replace text in angle brackets with your own value."] },
+                { create = function(parent) return assert(lib.NewCommandList(parent, O.COMMANDS)) end },
+            } })),
         } })),
     }
 end
@@ -114,22 +162,39 @@ function O.Refresh()
     if O.window and O.window.frame:IsShown() and (O.window.id == "home" or O.window.id == "advanced") then O.window.Refresh() end
 end
 
-function O.Open(page)
-    if not O.window then
-        local lib, why = ns.LTTProvider(20, "NewSettingsWindow", "NewFormPage", "NewTabbedPage", "NewAbout", "NewCommandList", "NewConfirmation")
-        if not lib then print("MissedThat: " .. L["The window cannot open: %s"]:format(tostring(why))); return end
-        O.window = assert(lib.NewSettingsWindow(O.Dress({ app = name, title = L["MissedThat"], addonTitle = L["Addon"], native = true, width = 760, height = 520,
-            icon = "Interface\\AddOns\\MissedThat\\Media\\icon.tga", formLayout = { headings = "rule", actions = "flow", maxWidth = 600 }, pages = pages(lib) })))
-    end
+local function build()
+    if O.window then return true end
+    local lib, why = ns.LTTProvider(20, "NewSettingsWindow", "NewFormPage", "NewTabbedPage", "NewAbout", "NewCommandList", "NewConfirmation")
+    if not lib then ns.Say(L["The window cannot open: %s"]:format(tostring(why))); return end
+    local all = pages(lib)
+    O.ids = {}
+    for i, page in ipairs(all) do O.ids[i] = page.id end
+    O.window = assert(lib.NewSettingsWindow(O.Dress({ app = name, title = L["MissedThat"], addonTitle = L["Addon"], native = true,
+        closeStyle = lib.NewGlyph and "glyph" or nil, icon = ns.ICON, formLayout = { headings = "rule", actions = "flow", maxWidth = 600 }, pages = all })))
+    return true
+end
+
+-- tab: "notices" opens that tab of the page Appearance.
+function O.Open(page, tab)
+    if not build() then return end
     page = strlower(strtrim(page or ""))
     O.window.Open(O.window.HasPage(page) and page or "home")
+    if tab then O.tab = tab; O.window.Refresh() end
     ns.Report("settings", O.window.id)
+end
+
+-- What the player typed after "/mst settings".
+function O.Command(page)
+    if not build() then return end
+    if page ~= "" and not O.window.HasPage(strlower(page)) then return ns.Say(L["Unknown page. Pages: %s"]:format(table.concat(O.ids, ", "))) end
+    O.Open(page)
 end
 
 -- The entry in the game's own settings. It cannot be added in combat.
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("PLAYER_LOGIN"); frame:RegisterEvent("PLAYER_REGEN_ENABLED")
 frame:SetScript("OnEvent", function(self)
+    themes() -- other addons can need the shared theme that we saved
     if InCombatLockdown() then return end
     local lib = ns.LTTProvider(20, "NewSettingsLauncher")
     O.launcher = lib and lib.NewSettingsLauncher({ Open = O.Open, HasPage = function(id) return id == "home" end },

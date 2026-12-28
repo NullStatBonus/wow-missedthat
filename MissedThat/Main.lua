@@ -1,5 +1,14 @@
 local name, ns = ...
 
+-- Writes a line to chat. The chat hook leaves it out of the history while ns.saying is set.
+function ns.Say(text)
+    local lib = ns.LTTProvider(20, "FormatChatLine")
+    local line = lib and lib.FormatChatLine(ns.L["MissedThat"], text) or "[MissedThat] " .. text
+    ns.saying = true
+    xpcall(function() print(line) end, geterrorhandler()) -- another addon's error must not leave it set
+    ns.saying = nil
+end
+
 -- Many notices can come at once, so the count and the window follow at most twice a second.
 local waiting
 local function show()
@@ -30,19 +39,24 @@ frame:SetScript("OnEvent", function(self, event, loaded)
         return
     end
     if event == "PLAYER_LOGIN" then
-        if ns.Store.newer then print("MissedThat: " .. ns.NEWER[ns.Store.newer]) end
+        if ns.Store.newer then ns.Say(ns.NEWER[ns.Store.newer]) end
         return
     end
     if loaded ~= name then return end
     self:UnregisterEvent("ADDON_LOADED")
     ns.Store.Load()
+    ns.OnScreen.Join()
     ns.Store.added = ns.Changed
     ns.Minimap.Refresh()
 end)
 ns.Capture.Scan()
 
-SLASH_MISSEDTHAT1 = "/missedthat"
+SLASH_MISSEDTHAT1, SLASH_MISSEDTHAT2 = "/missedthat", "/mst"
 SlashCmdList.MISSEDTHAT = function(text)
     local word, page = strtrim(text or ""):match("^(%S*)%s*(.*)$")
-    if strlower(word) == "settings" then ns.Settings.Open(page) else ns.Window.Toggle() end
+    word = strlower(word)
+    if word == "" then ns.Window.Toggle()
+    elseif word == "settings" then ns.Settings.Command(page)
+    elseif word == "help" then for _, row in ipairs(ns.Settings.COMMANDS) do ns.Say(row[1] .. "  " .. row[2]) end
+    else ns.Say(ns.L["Unknown command. Type /mst help."]) end
 end

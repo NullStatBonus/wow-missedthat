@@ -1,0 +1,107 @@
+ct: 1
+kind: plan
+purpose: feature
+addon: MissedThat
+title: MissedThat On screen page
+preamble: Play any character of any level. No addon has to send notices, because MissedThat shows a sample.
+handoff: "Type |cff99ccff/reload|r so the game saves the run."
+commands: [/missedthat]
+logs:
+  facts:
+    global: CheckThatDB
+    path: global.facts
+    format: strings
+    cap: 300
+  errors:
+    global: CheckThatDB
+    path: global.errors
+    format: strings
+    quiet: true
+    cap: 100
+  blocked:
+    global: CheckThatDB
+    path: global.blocked
+    format: strings
+    quiet: true
+    cap: 50
+requirements:
+  loaded:
+    text: MissedThat is loaded
+    probe: addon-loaded
+    name: MissedThat
+offline:
+  level: 9
+  toc: MissedThat/MissedThat_Vanilla.toc
+  tocs:
+    era: MissedThat/MissedThat_Vanilla.toc
+    forever: MissedThat/MissedThat_Camelot.toc
+  steps:
+  - label: The version can be compared
+    call: { addon: MissedThat, entry: version }
+    returns: [100]
+sections:
+- id: s1
+  title: Setup
+  requires: [loaded]
+  steps:
+  - id: mts.s1.1
+    title: Check the MissedThat version
+    auto: true
+    action: { kind: manual, text: Check the installed version. }
+    expect: MissedThat is 0.1.0 or newer.
+    verify: [assertions]
+    call: { addon: MissedThat, entry: version }
+    timeout: 30
+    assertions:
+    - { kind: fact, source: facts, addon: MissedThat, key: entry.version, op: ge, value: 100, label: MissedThat is 0.1.0 or newer }
+- id: s2
+  title: The On screen page
+  requires: [loaded]
+  steps:
+  - id: mts.s2.1
+    title: Move where notices show
+    action:
+      kind: manual
+      text:
+      - Press Run to open the Appearance page.
+      - Click Notices at the top.
+      - Press Move below the settings.
+      - Drag the sample notice to another place.
+      - Press Cancel next to the sample.
+      commands: [/missedthat settings appearance]
+    expect: A sample notice appears, follows your mouse and disappears. Press Pass.
+    verify: [player, assertions]
+    assertions:
+    - { kind: fact, source: facts, addon: MissedThat, key: settings, op: eq, value: appearance, label: The Appearance page opened }
+    notes: Only the player can see the sample follow the mouse.
+  - id: mts.s2.2
+    title: Give a category its own group and take it back
+    auto: true
+    timeout: 180
+    setup: If you already gave categories their own groups, skip this step.
+    action:
+      kind: manual
+      text:
+      - Click On screen at the left.
+      - Scroll down to By category.
+      - Open the list next to Combat and choose Own group.
+      - Scroll up and click One group below Quick layouts.
+    expect: Combat says Own group, and then With the others again.
+    verify: [assertions]
+    assertions:
+    - { kind: fact, source: facts, addon: MissedThat, key: screen.place, op: eq, value: combat own, label: Combat got its own group }
+    - { kind: fact, source: facts, addon: MissedThat, key: screen.layout, op: eq, value: one, label: Everything is in one group again }
+- id: s3
+  title: Errors
+  requires: [loaded]
+  steps:
+  - id: mts.s3.1
+    title: Check for errors
+    auto: true
+    timeout: 15
+    action: { kind: manual, text: Wait a few seconds for the last check. }
+    expect: MissedThat raised no Lua error and blocked no action.
+    verify: [assertions]
+    assertions:
+    - { kind: log, source: errors, contains: "[MissedThat]", absent: true, scope: run, label: No Lua error }
+    - { kind: log, source: blocked, contains: "MissedThat", absent: true, scope: session, label: No blocked action }

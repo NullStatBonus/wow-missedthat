@@ -1,15 +1,24 @@
 local ct = ...
 
--- A bus as the design describes it: stored events come during the call, later ones when they happen.
+-- The embedded library already has shared notices. These tests use a stand-in, so they start the listener afresh.
+local function fresh(ctx)
+    LibStub("LibThatThat-1.0").ObserveNotices = nil
+    local sources = ctx.ns.Capture.sources
+    for i = #sources, 1, -1 do if sources[i].id == "libthatthat" then table.remove(sources, i) end end
+    assert(loadfile(package.path:match("^(.-)/%?%.lua") .. "/../MissedThat/Sources/LibThatThat.lua"))("MissedThat", ctx.ns)
+end
+
+-- A bus as the design describes it: stored events come on the next update, later ones when they happen.
 local function start(ctx, stored)
     local ns, bus, clock = ctx.ns, { ids = {} }, { at = 1000000000 }
+    fresh(ctx)
     ns.Store.now = function() return clock.at end
     ns.Interest.login = nil
     ns.Store.Load(); ns.Store.Clear()
     LibStub("LibThatThat-1.0").ObserveNotices = function(id, callback)
         bus.ids[#bus.ids + 1] = id
         bus.tell = function(event, r) callback(event, r); if not bus.hold then ctx.advance(0.1) end end
-        for _, s in ipairs(stored or {}) do callback(s[1], s[2]) end
+        C_Timer.After(0, function() for _, s in ipairs(stored or {}) do callback(s[1], s[2]) end end)
         return { Release = function() end }
     end
     ctx.advance(1); ns.Capture.Scan(); ctx.advance(0.1)
@@ -23,7 +32,7 @@ end
 local function all(S) return (S.View({ hidden = true })) end
 
 ct.test("libthatthat: nothing happens without shared notices, and one listener with them", function(ctx)
-    ctx.ns.Capture.Scan(); ctx.eq(ctx.ns.Capture.errors, 0, "no bus")
+    fresh(ctx); ctx.ns.Capture.Scan(); ctx.eq(ctx.ns.Capture.errors, 0, "no bus")
     local S, bus = start(ctx); ctx.ns.Capture.Scan()
     ctx.eq(#bus.ids, 1, "once"); ctx.eq(bus.ids[1], "MissedThat", "name")
 end)
@@ -42,9 +51,9 @@ ct.test("libthatthat: news about a notice takes its place, and repeats count", f
     ctx.eq(#all(S), 1, "one"); ctx.eq(all(S)[1].entry.title, "5 sold", "the newest"); ctx.eq(all(S)[1].entry.result, "shown", "still shown")
     ctx.eq(all(S)[1].count, 2, "count from the sender")
     bus.tell("waited", record(2, "5 sold")); bus.tell("expired", record(1, "5 sold")); ctx.eq(#all(S), 2, "another with the same words")
-    ctx.eq(all(S)[1].entry.result, "waited", "its own result"); ctx.eq(#ctx.ns.Interest.Fold(all(S)).stream, 1, "one row in the list")
+    ctx.eq(all(S)[1].entry.result, "waited", "its own result"); ctx.eq(#ctx.ns.Interest.Fold(all(S)).alert, 1, "one row in the list")
     bus.tell("shown", record(2, "5 sold")); bus.tell("waited", record(2, "5 sold")); bus.tell("cancelled", record(2, "5 sold")); ctx.eq(all(S)[1].entry.result, "shown", "it was seen")
-    S.SetRule(all(S)[2].entry, "addon", "group", false); ctx.eq(all(S)[2].count, 2, "listed each, with its count"); ctx.eq(#ctx.ns.Interest.Fold(all(S)).stream, 2, "and on its own row"); S.SetRule(all(S)[2].entry, "addon", "group", nil)
+    S.SetRule(all(S)[2].entry, "addon", "group", false); ctx.eq(all(S)[2].count, 2, "listed each, with its count"); ctx.eq(#ctx.ns.Interest.Fold(all(S)).alert, 2, "and on its own row"); S.SetRule(all(S)[2].entry, "addon", "group", nil)
     S.Load(); ctx.eq(all(S)[2].count, 2, "the count stays after a reload")
 end)
 
@@ -75,13 +84,21 @@ ct.test("libthatthat: player chat, protected values, odd records and the switch"
     ctx.ns.Protected = function(v) return v == "SECRET" end; bus.tell("shown", record(5, "x", { detail = "SECRET" })); ctx.eq(#all(S), 0, "protected")
 end)
 
+ct.test("libthatthat: a temporary notice, such as a demo, is never kept", function(ctx)
+    local S, bus = start(ctx, { { "shown", record(1, "Stored sample", { temporary = true }) } })
+    bus.tell("shown", record(2, "Sample", { temporary = true })); bus.tell("updated", record(2, "Sample again", { temporary = true }))
+    bus.tell("expired", record(2, "Sample again", { temporary = true }))
+    ctx.eq(#all(S), 0, "none"); ctx.eq(S.Summary().new, 0, "not counted")
+    bus.tell("shown", record(3, "Real", { temporary = false })); ctx.eq(#all(S), 1, "a real one is kept")
+end)
+
 ct.test("libthatthat: a rule for lines like it follows the sender's own kind, not the words", function(ctx)
     local S, bus = start(ctx)
     bus.tell("shown", record(1, "Low on arrows")); local e = all(S)[1].entry
     ctx.eq(e.kind, "stock", "kept as sent"); S.SetRule(e, "like", "hide", true)
     bus.tell("shown", record(2, "Pfeile gehen aus")); ctx.ok(S.Hidden(all(S)[1].entry), "other words, same kind")
     bus.tell("shown", record(3, "Low on arrows", { type = "bank" })); ctx.ok(not S.Hidden(all(S)[1].entry), "same words, other kind")
-    ctx.eq(#ctx.ns.Interest.Fold(all(S)).stream, 3, "other words keep their own row")
+    ctx.eq(#ctx.ns.Interest.Fold(all(S)).alert, 3, "other words keep their own row")
     S.Load(); ctx.ok(S.Hidden(all(S)[2].entry), "also after a reload")
 end)
 
@@ -106,4 +123,42 @@ ct.test("libthatthat: a bad update, an end while switched off, and two senders w
     bus.tell("shown", record(2, "From B", { origin = "SellThat", originTitle = "Sell That", source = "B", sourceTitle = "B" })); S.SetRule(all(S)[1].entry, "like", "hide", true)
     bus.tell("shown", record(3, "From C", { origin = "SellThat", originTitle = "Sell That", source = "C", sourceTitle = "C" }))
     ctx.ok(not S.Hidden(all(S)[1].entry), "another sender has its own rule"); ctx.ok(S.Hidden(all(S)[2].entry), "the first one stays hidden")
+    bus.tell("shown", record(4, "Its own word", { source = "SellThat", sourceTitle = "Sell That", type = "B:stock" }))
+    ctx.ok(not S.Hidden(all(S)[1].entry), "a word of its own that looks like a sender has its own rule too")
+end)
+
+ct.test("libthatthat: a notice that its sender marks as private is never kept", function(ctx)
+    local S, bus = start(ctx, { { "shown", record(1, "Stored secret", { private = true }) } })
+    bus.tell("shown", record(2, "Secret", { private = true })); bus.tell("updated", record(2, "Secret again", { private = true })); bus.tell("expired", record(2, "Secret again", { private = true }))
+    ctx.eq(#all(S), 0, "none"); ctx.eq(S.Summary().new, 0, "not counted")
+    bus.tell("shown", record(3, "Open")); bus.tell("updated", record(3, "Now secret", { private = true }))
+    ctx.eq(#all(S), 1, "one"); ctx.eq(all(S)[1].entry.title, "Open", "private news about it stays out")
+end)
+
+ct.test("libthatthat: only chat from the frame a notice can be from keeps it out", function(ctx)
+    local function whisper(n) ctx.state({ incomingChat = { distribution = "WHISPER", name = "Scout", guid = "Player-1-2", lineID = n, text = "private" } }) end
+    local S, bus = start(ctx); bus.hold = true
+    C_Timer.After(0, function() -- the simulator runs this with the clock of the frame before
+        local real = GetTime; GetTime = function() return real() + 0.02 end; whisper(500); GetTime = real
+    end); bus.tell("shown", record(1, "Before the chat")); ctx.advance(1)
+    ctx.eq(#all(S), 1, "chat one frame later has nothing to do with it")
+    whisper(501); bus.tell("shown", record(2, "Same frame")); ctx.advance(1); ctx.eq(#all(S), 1, "chat before it in the frame")
+    bus.tell("shown", record(3, "Same frame")); whisper(502); ctx.advance(1); ctx.eq(#all(S), 1, "chat after it in the frame")
+    whisper(503); C_Timer.After(0, function() bus.tell("shown", record(4, "A frame later")) end); ctx.advance(1); ctx.eq(#all(S), 1, "sent with the chat, told a frame later")
+end)
+
+ct.test("libthatthat: chat while we start says nothing about notices from before", function(ctx)
+    local real = time
+    fresh(ctx)
+    ctx.ns.Store.now = function() return real() end; ctx.ns.Interest.login = nil; ctx.ns.Store.Load(); ctx.ns.Store.Clear()
+    LibStub("LibThatThat-1.0").ObserveNotices = function(_, callback)
+        C_Timer.After(0, function()
+            ctx.state({ incomingChat = { distribution = "WHISPER", name = "Scout", guid = "Player-1-2", lineID = 600, text = "private" } })
+            callback("shown", record(1, "A minute ago", { at = real() - 60 })); callback("shown", record(2, "Just now", { at = real() }))
+            callback("updated", record(1, "Changed with the chat", { at = real() - 60 }))
+        end)
+        return { Release = function() end }
+    end
+    ctx.ns.Capture.Scan(); ctx.advance(1)
+    ctx.eq(#all(ctx.ns.Store), 1, "one"); ctx.eq(all(ctx.ns.Store)[1].entry.title, "A minute ago", "the old one stays, what is new may belong to the chat")
 end)

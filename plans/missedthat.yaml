@@ -84,7 +84,7 @@ sections:
     - { kind: fact, source: facts, addon: MissedThat, key: window, op: eq, value: open, label: The window opened }
   - id: mt.s2.2
     title: Judge what is shown first
-    action: { kind: manual, text: "Read the lines at the top of the list, outside the folds At login and Routine." }
+    action: { kind: manual, text: "Read the lines in the Alerts drawer." }
     expect: Most of these lines are worth your attention. Press Pass, also when there are none and you agree. Press Fail and write which lines are noise.
     verify: [player]
     notes: Only the player knows which lines matter.
@@ -111,7 +111,7 @@ sections:
       kind: manual
       text:
       - Click any notice in the list.
-      - Press Never under Show this.
+      - Press the button under Where it goes, then press Hide.
       - Press Undo at the bottom of the window.
     expect: The notices of that addon disappear and come back.
     verify: [assertions]

@@ -31,7 +31,7 @@ ct.test("screens", {}, function(ctx)
     for _, l in ipairs({ "Profile in use: Default.", "414 guides are loaded.", "Type /guide for help." }) do add(0, "RestedXP Guides", "chat", l) end
     ns.Interest.login = nil
     W.Show(); ctx.advance(0.3); ctx.capture("list")
-    W.open.login = true; W.Refresh(); ctx.advance(0.3); ctx.capture("fold"); W.open.login = nil; W.Refresh(); ctx.advance(0.3)
+    for _, id in ipairs({ "chat", "guess" }) do W.Go(id); ctx.advance(0.3); ctx.capture("drawer-" .. id) end; W.Go("alert"); ctx.advance(0.3)
     local p = W.Parts()
     local function open(title)
         for _, b in ipairs(p.list.buttons) do
@@ -52,5 +52,23 @@ ct.test("screens", {}, function(ctx)
     for i = 1, 3 do add(0, "RestedXP Guides", "chat", "RestedXP Guides: Targeting macro updated with: " .. ({ "Dink", "Khara", "Harick" })[i]) end
     W.hidden = nil; W.Refresh(); ctx.advance(0.3); W.Parts().list.buttons[1]:Click(); ctx.advance(0.3); ctx.capture("stack"); W.Parts().list.buttons[1]:Click(); ctx.advance(0.3)
     W.view.Close()
+    local join = LibStub("LibThatThat-1.0").RegisterNotices
+    for id, category in pairs({ SellThat = "money", KeepThat = "loot" }) do assert(join(id, { title = id, saved = {}, category = category })) end
+    ns.Settings.Open("screen"); ctx.advance(0.3); ctx.capture("settings-screen-top")
+    local N = ns.OnScreen
+    N.handle.SetDisplay("combat", { scale = 1.2 }); N.handle.SetCategory("combat", { display = "combat", maximum = "high" }); N.handle.SetCategory("loot", { muted = true }); N.Toggle("combat"); ctx.advance(0.3)
+    local scroll = ns.Settings.window.form.frame
+    while scroll and not scroll.SetVerticalScroll do scroll = scroll:GetParent() end
+    if scroll then scroll:SetVerticalScroll(330); ctx.advance(0.1); ctx.capture("settings-screen-category"); N.Toggle("combat"); ctx.advance(0.3); scroll:SetVerticalScroll(ns.Settings.window.form.frame:GetHeight() - 330); ctx.advance(0.1); ctx.capture("settings-screen-end") end
+    N.handle.SetAddon("KeepThat", { detached = true, scale = 1.2 }); ctx.advance(0.3)
+    if scroll then scroll:SetVerticalScroll(ns.Settings.window.form.frame:GetHeight() - 330); ctx.advance(0.1); ctx.capture("settings-screen-addon") end
+    N.handle.SetAddon("KeepThat", { detached = false, scale = false })
+    for _, page in ipairs({ "home", "sources", "advanced", "about" }) do ns.Settings.Open(page); ctx.advance(0.3); ctx.capture("settings-" .. page) end
+    ns.Settings.window.tabs.buttons[2]:Click(); ctx.advance(0.3); ctx.capture("settings-cli"); ns.Settings.Open("screen"); ctx.advance(0.3)
+    N.Arrange("corner"); if scroll then scroll:SetVerticalScroll(0) end; ctx.advance(0.5); ctx.capture("settings-screen-quick")
     for _, page in ipairs({ "home", "sources", "appearance", "advanced", "about" }) do ns.Settings.Open(page); ctx.advance(0.3); ctx.capture("settings-" .. page) end
+    ns.Settings.Open("appearance"); ctx.advance(0.3); ns.Settings.window.tabs.buttons[2]:Click(); ctx.advance(0.3); ctx.capture("settings-appearance-notices")
+    scroll = ns.Settings.window.form.frame
+    while scroll and not scroll.SetVerticalScroll do scroll = scroll:GetParent() end
+    if scroll then scroll:SetVerticalScroll(400); ctx.advance(0.1); ctx.capture("settings-appearance-notices-end"); scroll:SetVerticalScroll(0) end
 end)

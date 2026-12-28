@@ -35,7 +35,7 @@ local function build()
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp"); b:RegisterForDrag("LeftButton")
     b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
     b.icon = b:CreateTexture(nil, "BACKGROUND")
-    b.icon:SetSize(20, 20); b.icon:SetPoint("CENTER", 0, 1); b.icon:SetTexture("Interface\\AddOns\\MissedThat\\Media\\icon.tga")
+    b.icon:SetSize(20, 20); b.icon:SetPoint("CENTER", 0, 1); b.icon:SetTexture(ns.ICON)
     b.icon:SetTexCoord(0.18, 0.84, 0.2, 0.86) -- the bell without its ring and name: the button has a ring of its own
     local border = b:CreateTexture(nil, "ARTWORK")
     border:SetSize(53, 53); border:SetPoint("TOPLEFT"); border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")

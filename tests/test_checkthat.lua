@@ -23,7 +23,9 @@ ct.test("checkthat: what the player does is reported as counts and choices", str
     box:SetFocus(); ctx.type(box, "khara"); ctx.advance(0.5); ctx.eq(facts["filter.search"], true, "search")
     p.tools.clear.buttons[1]:Click(); ctx.advance(0.5)
     for _, b in ipairs(p.list.buttons) do if b:IsShown() and b.boundRow.kind == "notice" then b:Click(); break end end
-    ctx.advance(0.1); p.rule.hide.buttons[3]:Click(); ctx.eq(facts["rule.hidden"], 1, "rule")
+    ctx.advance(0.1); p.rule.hide.buttons[1]:Click(); ctx.advance(0.1)
+    for _, b in ipairs(p.menu.buttons) do if b:IsShown() and b.title:GetText():find("Hide", 1, true) then b:Click(); break end end
+    ctx.eq(facts["rule.hidden"], 1, "rule")
     p.foot.undo.buttons[1]:Click(); ctx.eq(facts.undo, 1, "undo")
     ctx.ns.Minimap.button:GetScript("OnClick")(ctx.ns.Minimap.button, "RightButton"); ctx.eq(facts.minimap, "right", "right-click"); ctx.eq(facts.settings, "home", "settings")
     O.Open("appearance"); O.themes.Select("frostguard"); ctx.eq(facts.theme, "frostguard", "theme")

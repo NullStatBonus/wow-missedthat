@@ -2,14 +2,15 @@
 local _, ns = ...
 local S = ns.Store
 -- login: addons still say what they always say after a login or reload.
-local I = { login = true, loginFor = 20, keep = 30 * 86400, cap = 4000 } -- while playing, a quarter more than the cap
+-- late: some say it a little later. Then only a line that is known from logins counts as one.
+local I = { login = true, loginFor = 20, late = true, lateFor = 120, keep = 30 * 86400, cap = 4000 } -- while playing, a quarter more than the cap
 ns.Interest = I
 
 local known -- [number of a kind of line] = { sessions, last session, times, last time }. The text itself is not kept.
 
 local function hash(s)
     local h = 5381
-    for i = 1, #s do h = (h * 33 + s:byte(i)) % 4294967296 end
+    for i = 1, #s do h = (h * 65599 + s:byte(i)) % 4294967291 end -- stays below 2^53, where numbers are exact
     return h
 end
 
@@ -35,7 +36,12 @@ function I.Load()
     for h, k in pairs(known) do
         local good = type(h) == "number" and type(k) == "table"
         for i = 1, 4 do good = good and whole(k[i]) end
-        if not good then known[h] = nil end
+        if not good then known[h] = nil
+        elseif k.seen ~= nil then
+            good = type(k.seen) == "table" and whole(k.seen.n) and k.seen.n > 0
+            for _, n in pairs(good and k.seen or {}) do good = good and whole(n) end
+            if not good then k.seen = nil end
+        end
     end
     prune()
 end
@@ -51,34 +57,61 @@ local function meet(key)
     return k[1] - 1, k[3]
 end
 
+local hashes = setmetatable({}, { __mode = "k" })
+-- How often lines of this kind came, and how often with each clue: { n, login, red, click, notice, or a category }. Only counts.
+function I.Seen(e)
+    hashes[e] = hashes[e] or hash(S.Like(e))
+    local k = known[hashes[e]]
+    return k and k.seen, k
+end
+
+local function count(e, clues)
+    local seen, k = I.Seen(e)
+    if not k then return end -- just forgotten, because the list is full
+    if not seen then seen = { n = 0 }; k.seen = seen end
+    local function one(clue) if clue then seen[clue] = (seen[clue] or 0) + 1 end end
+    one("n"); one(I.login and "login"); one(clues.red and "red"); one(clues.click and "click"); one(clues.notice and "notice"); one(clues.topic)
+end
+
 local function sender(e) return e.addon or e.name end
 
 -- Called for every notice that is saved, also for a repeat. keep: it waits unread in front, so it stays there.
-function I.Note(e, keep)
+-- Whether the player had no eyes for chat: in a fight, or away.
+local function busy()
+    local fight, away = UnitAffectingCombat("player"), UnitIsAFK("player")
+    return not ns.Protected(fight) and fight or not ns.Protected(away) and away and true or nil
+end
+
+-- clues: from Clues.At, when the notice was captured.
+function I.Note(e, keep, clues)
     e.session = S.account.session
+    e.notice = clues and clues.notice or nil -- of the last one: the player can choose another output
     local sessions, often = meet(S.Like(e))
+    count(e, clues or {})
     local first
     if I.login and sender(e) then
         -- What is new at a login is a line that this addon has not said at a login before.
         local logins, before = meet("login\n" .. sender(e)), meet("login\n" .. S.Like(e))
         first = logins >= 2 and before == 0 or nil
     end
+    e.busy = busy() or keep and e.busy or nil
     if not keep then e.known, e.often, e.login, e.first = sessions, often, I.login or nil, first end
+    local seen = I.late and not keep and I.Seen(e)
+    if seen and seen.n >= 3 and (seen.login or 0) >= seen.n * ns.Clues.MOST then e.login = true end
+    e.front = nil
+    e.front = (keep or ns.Clues.Drawer(e) == "alert") and true or nil
 end
 
 local function money(e) return e.title:find("|T[^|]*MoneyFrame") end
 
--- focus: shown first and counted. activity: shown, not counted. login, routine: folded.
+-- Returns the place, and true when it is only a guess.
+-- focus: in Alerts, and counted. activity: in Alerts, not counted. Else the drawer: error, reply or chat.
 function I.Place(e)
-    if S.Rule(e, "hide") == false or S.account.noFold then return "focus" end
+    local drawer, _, guess = ns.Clues.Drawer(e)
+    if drawer ~= "alert" then return drawer, guess end
     local urgency = S.Urgency(e)
-    if e.type == "question" or e.method == "libtoast" or urgency == "high" or urgency == "emergency" then return "focus" end
-    if e.method == "error" then return "routine" end
-    -- An addon that sends a notice, and does not call it minor, means it for the player.
-    if e.method == "libthatthat" and urgency == "normal" then return "focus" end
-    if e.login then return e.first and "focus" or "login" end
-    if money(e) or e.title:find("|Hitem:", 1, true) then return "activity" end
-    return (e.known or 0) >= 3 and (e.often or 0) >= 10 and "routine" or "focus"
+    if S.Rule(e, "drawer") or S.Rule(e, "hide") == false or e.type == "question" or urgency == "high" or urgency == "emergency" then return "focus" end
+    return (money(e) or e.title:find("|Hitem:", 1, true)) and "activity" or "focus", guess
 end
 
 -- Whether a notice counts when it stands alone. One line about an item is news. Several, or a sale, are a receipt.
@@ -87,16 +120,17 @@ function I.Front(e)
     return place == "focus" or place == "activity" and not money(e)
 end
 
--- Sorts rows, newest first, into what is shown and what is folded. Rows of one kind become one row with a stack.
+-- Sorts rows, newest first, into the drawers. Rows of one kind become one row with a stack.
 -- What is new and what is read never share a row. The rows that came in are not changed.
 function I.Fold(rows)
-    local out, heads = { all = {}, stream = {}, login = {}, routine = {} }, {}
+    local out, heads = { alert = {}, error = {}, reply = {}, chat = {} }, {}
     for _, r in ipairs(rows) do
         local e = r.entry
-        local place, key = r.hidden and "focus" or I.Place(e), nil
-        if r.hidden or r.nth or S.account.noFold or S.Rule(e, "group") == false then key = nil
+        local place, guess = I.Place(e)
+        local key
+        if r.hidden or r.nth or S.Rule(e, "group") == false then key = nil
         elseif place == "activity" then key = sender(e) and "activity\n" .. sender(e)
-        else key = (place ~= "login" and e.session or 0) .. "\n" .. S.Urgency(e) .. "\n" .. S.Like(e) end
+        else key = (place == "focus" and e.session or 0) .. "\n" .. S.Urgency(e) .. "\n" .. S.Like(e) end
         key = key and place .. tostring(r.new) .. key
         local head = key and heads[key]
         if head and (place ~= "activity" or head.low - r.at <= 60) then
@@ -104,12 +138,12 @@ function I.Fold(rows)
             table.insert(head.stack, r)
             head.count, head.low = head.count + r.count, r.at
         else
-            head = { row = r, entry = e, at = r.at, count = r.count, new = r.new, hidden = r.hidden, nth = r.nth, place = place, low = r.at }
+            head = { row = r, entry = e, at = r.at, count = r.count, new = r.new, hidden = r.hidden, nth = r.nth, place = place, guess = guess, low = r.at }
             if key then heads[key] = head end
-            table.insert(out.all, head); table.insert(out[place] or out.stream, head)
+            table.insert(out[place] or out.alert, head)
         end
     end
-    for _, r in ipairs(out.stream) do
+    for _, r in ipairs(out.alert) do
         if r.place == "activity" and not r.stack and I.Front(r.entry) then r.place = "focus" end
         r.counts = r.new and r.place == "focus" and not r.hidden
     end
@@ -121,4 +155,5 @@ frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 frame:SetScript("OnEvent", function(self)
     self:UnregisterEvent("PLAYER_ENTERING_WORLD") -- later ones are loading screens
     C_Timer.After(I.loginFor, function() I.login = nil end)
+    C_Timer.After(I.lateFor, function() I.late = nil end)
 end)

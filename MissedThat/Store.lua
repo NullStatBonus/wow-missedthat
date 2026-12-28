@@ -7,11 +7,13 @@ ns.Store = Store
 
 ns.URGENCY = { "very_low", "low", "normal", "high", "emergency" }
 ns.CATEGORIES = { "combat", "group", "loot", "money", "quests", "world", "skills", "supplies", "addons", "other" }
+ns.DRAWERS = { "alert", "error", "reply", "chat" }
 ns.TYPES = { "event", "question", "error", "status", "update", "reply" }
 
-local rank, isType = {}, {}
+local rank, isType, isDrawer = {}, {}, {}
 for i, id in ipairs(ns.URGENCY) do rank[id] = i end
 for _, id in ipairs(ns.TYPES) do isType[id] = true end
+for _, id in ipairs(ns.DRAWERS) do isDrawer[id] = true end
 
 -- Fields a caller can give, and the longest text that is saved.
 -- kind: the sender's own name for this kind of notice. by: who sent it, when that is another addon than the one it is for.
@@ -28,11 +30,13 @@ local cache = {} -- [entry] = { like, text }: worked out when first needed, empt
 -- WoW Forever can mark a value as protected. Nothing may compare, search or save one.
 function ns.Protected(value) return issecretvalue ~= nil and issecretvalue(value) or false end
 
--- The words of a text, without colors, links and pictures.
+-- The words of a text, without colors, links and pictures. Two bars are one written bar, and start no code.
 function ns.Plain(text)
-    return (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn.-:", ""):gsub("|r", "")
-        :gsub("|H.-|h(.-)|h", "%1"):gsub("|T.-|t", ""):gsub("|A.-|a", ""):gsub("|n", " "):gsub("||", "|"))
+    return (text:gsub("||", "\1"):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn.-:", ""):gsub("|r", "")
+        :gsub("|H.-|h(.-)|h", "%1"):gsub("|T.-|t", ""):gsub("|A.-|a", ""):gsub("|n", " "):gsub("\1", "|"))
 end
+-- Plain words for a text on the screen, where one bar starts a code.
+function ns.Literal(text) return (text:gsub("|", "||")) end
 
 -- A long text loses its links and colors first, because half a link breaks the line that shows it.
 local function short(text, most)
@@ -109,14 +113,15 @@ local function text(v) return v == nil or type(v) == "string" end
 
 local function allowed(field, value)
     if ns.Protected(value) then return end
-    if field == "hide" or field == "group" then return type(value) == "boolean" end
+    if field == "hide" or field == "group" or field == "toast" then return type(value) == "boolean" end
     if field == "urgency" then return rank[value] ~= nil end
+    if field == "drawer" then return isDrawer[value] == true end
     return field == "category" and type(value) == "string"
 end
 -- A later version can save choices and words that this one does not know. They stay, and count as not chosen here.
 local function damaged(field, value)
-    if field == "hide" or field == "group" then return type(value) ~= "boolean" end
-    return (field == "urgency" or field == "category") and type(value) ~= "string"
+    if field == "hide" or field == "group" or field == "toast" then return type(value) ~= "boolean" end
+    return (field == "urgency" or field == "category" or field == "drawer") and type(value) ~= "string"
 end
 local function chosen(rule, field)
     local value = rule and rule[field]
@@ -146,7 +151,8 @@ local function sound(e)
     if not number(e.fresh) then e.fresh = nil end
     if type(e.image) ~= "string" and not number(e.image) then e.image = nil end
     for _, field in ipairs({ "session", "known", "often" }) do if not number(e[field]) then e[field] = nil end end
-    e.login, e.first = e.login == true or nil, e.first == true or nil
+    e.login, e.first, e.busy = e.login == true or nil, e.first == true or nil, e.busy == true or nil
+    e.front = e.front == true or nil
     local later = type(e.later) == "table" and e.later or {}
     understand(e, later, "type", isType, "event"); understand(e, later, "urgency", rank, "normal")
     e.later = next(later) and later or nil
@@ -162,7 +168,10 @@ local function open(saved)
 end
 
 function Store.Load()
+    local known = type(MissedThatDB) == "table"
     local account, save = open(MissedThatDB)
+    -- A player from before Classic became the first look keeps Black, which was never saved as a choice.
+    if account.theme == nil then account.theme = known and "black" or "classic" end
     if save then MissedThatDB = account end
     Store.readOnly = not save
     Store.newer = not save and "account" or nil -- which saved data came from a newer version
@@ -250,7 +259,7 @@ function Store.Add(notice)
     end
     db.seq = db.seq + 1
     e.at, e.seq = now, db.seq
-    ns.Interest.Note(e, waits)
+    ns.Interest.Note(e, waits, notice.clues)
     list[#list + 1] = e
     while #list > Store.cap do forget(table.remove(list, 1)) end
     if Store.added then Store.added() end
@@ -268,7 +277,7 @@ function Store.Rule(e, field)
     return chosen(e.addon and rules.addon[e.addon], field)
 end
 
--- scope is "addon" or "like". field is hide, group, urgency or category. nil removes the choice.
+-- scope is "addon" or "like". field is hide, group, urgency, category, drawer or toast. nil removes the choice.
 -- Returns the old choice, so that the player can undo.
 function Store.SetRule(e, scope, field, value)
     if ns.Protected(value) or value ~= nil and damaged(field, value) then return end -- undo can bring back a choice of a later version
@@ -295,12 +304,14 @@ end
 function Store.Category(e) return Store.Rule(e, "category") or e.category or "other" end
 function Store.Hidden(e)
     local hide = Store.Rule(e, "hide")
-    if hide == nil then return e.type == "reply" or e.result == "muted" end
+    if hide == nil then return e.result == "muted" end
     return hide
 end
 function Store.IsNew(e) return e.seq > db.seen end
 
 local function matches(e, filter, words)
+    if filter.busy and not e.busy then return end
+    if filter.toast and Store.Rule(e, "toast") ~= true then return end
     if filter.type and e.type ~= filter.type then return end
     if filter.addon and (e.addon or "") ~= filter.addon then return end
     if filter.urgency and rank[Store.Urgency(e)] < rank[filter.urgency] then return end
@@ -353,11 +364,11 @@ function Store.View(filter)
     return rows, hidden
 end
 
--- What came in since the player last looked. Hidden and folded notices do not count, and notices of one kind count once.
+-- What came in since the player last looked. Only Alerts count, without hidden ones, and notices of one kind count once.
 function Store.Summary()
     trim()
     local sum, addons = { new = 0, urgent = 0, questions = 0, addons = 0, lookedAt = db.lookedAt, total = #list }, {}
-    for _, r in ipairs(ns.Interest.Fold((Store.View({ new = true }))).stream) do
+    for _, r in ipairs(ns.Interest.Fold((Store.View({ new = true }))).alert) do
         local e = r.entry
         if r.counts then
             sum.new = sum.new + 1

@@ -1,7 +1,7 @@
 -- The history window. LibThatThat draws it. This file decides what it says.
 local _, ns = ...
 local L, S, I = ns.L, ns.Store, ns.Interest
-local W = { by = "time", filter = {}, shut = {}, open = {}, spread = setmetatable({}, { __mode = "k" }), scope = "addon" }
+local W = { at = "alert", by = "time", filter = {}, shut = {}, spread = setmetatable({}, { __mode = "k" }), scope = "addon" }
 ns.Window = W
 
 local URGENCY = { very_low = L["Very low"], low = L["Low"], normal = L["Normal"], high = L["High"], emergency = L["Emergency"] }
@@ -11,7 +11,7 @@ local CATEGORY = { combat = L["Combat"], group = L["Group"], loot = L["Loot"], m
     world = L["Rares and world events"], skills = L["Skills and reputation"], supplies = L["Supplies and cooldowns"],
     addons = L["Addon messages"], other = L["Other"] }
 local SOURCES = {
-    { "chat", L["Chat lines"], L["Lines that addons print to chat. Never player chat or whispers."] },
+    { "chat", L["Chat lines"], L["Lines that addons print to chat, never player chat or whispers."] },
     { "popup", L["Pop-up questions"], L["Windows from addons that ask you something."] },
     { "aceconsole", L["AceConsole messages"], L["Chat lines that many addons send through a shared library."] },
     { "error", L["Error text"], L["Short lines near the top of the screen."] },
@@ -22,24 +22,56 @@ local SOURCES = {
 }
 local RESULT = { shown = L["It was shown on screen."], waited = L["It waited to be shown."], skipped = L["It was not shown: there was no room."],
     muted = L["It was not shown: you muted it."], cancelled = L["It was withdrawn before it was shown."] }
-W.SOURCES = SOURCES
+W.SOURCES, W.CATEGORY, W.URGENCY = SOURCES, CATEGORY, URGENCY
 local METHOD = {}
 for _, source in ipairs(SOURCES) do METHOD[source[1]] = source[2] end
 
-local PLACE = { focus = L["Now: shown first."], activity = L["Now: shown, not counted as new."], login = L["Now: folded, because addons say much at login."],
-    routine = L["Now: folded, because it is routine."] }
+local DRAWER = { alert = L["Alerts"], error = L["Errors"], reply = L["Replies"], chat = L["Chatter"] }
+local ABOUT = { alert = L["Something happened, or needs you."], error = L["An addon could not do something."],
+    reply = L["You typed or clicked something just before."], chat = L["Addons about themselves, and routine lines."],
+    guess = L["No clear clue. Move one, and lines like it follow."] }
+local WHY = {
+    you = L["You put it here."], typed = L["You typed a command just before."], click = L["It comes right after a click on a window."],
+    sent = L["The addon says so itself."], notice = L["The addon sent it as a notice, and it shows only in chat."], shown = L["The addon asked, warned or opened a small window."],
+    red = L["It comes in the error color."], area = L["It came as short error text."],
+    first = L["This addon has not said this at a login before."], login = L["It comes right after you log in."],
+    loot = L["It comes when you loot."], money = L["It comes when you trade, or open your mail."], quests = L["It comes when a quest changes."],
+    skills = L["It comes when a skill, level or reputation changes."], world = L["It comes when you enter an area, or the minimap shows something."],
+    group = L["It comes when your group changes."], supplies = L["It comes when your gear wears down."], combat = L["It comes when a fight starts or ends."],
+    waits = L["It was in Alerts, and you have not looked yet."], link = L["It names an item, a quest or a spell."], often = L["It comes very often."], none = L["No clear clue, so it stays where you see it."],
+}
+-- Why a notice is where it is. where: say also where that is.
+local function reason(e, where)
+    local drawer, why, guess = ns.Clues.Drawer(e)
+    return (where and L["In %s."]:format(DRAWER[drawer]) .. " " or "") .. (guess and L["Guess."] .. " " or "") .. WHY[why]
+end
 
 local BAR = { very_low = { 0.45, 0.48, 0.53 }, low = { 0.35, 0.66, 0.9 }, normal = { 0.89, 0.9, 0.92 },
     high = { 0.94, 0.63, 0.19 }, emergency = { 1, 0.29, 0.26 } }
 local INK, DIM, GOLD, NEW = { 1, 0.94, 0.81 }, { 0.77, 0.75, 0.7 }, { 0.96, 0.76, 0.39 }, { 1, 0.89, 0.63 }
-local ROW, HEAD = 46, 28
+local ROW, HEAD, RAIL = 62, 28, 150
 
-local lib, view, main, area, list, drawer, menu, probe
+local lib, view, main, area, rail, list, drawer, menu, probe
+local openMove, setToast
 local tools, foot, rule, text = {}, {}, {}, {}
 
+-- LibThatThat applies the player's opacity to its own controls. These are ours: [region] = the choice it follows.
+local ours, look = {}, nil
+local function paint(region) region:SetAlpha(look[ours[region]] or 1) end
+local function mine(region, key)
+    look = look or ns.Settings.Look() or {}
+    ours[region] = key; paint(region)
+    return region
+end
+-- A new text color also sets the opacity back.
+local function ink(s, color) s:SetTextColor(unpack(color)); paint(s) end
+function W.Paint(new)
+    look = new or {}
+    for region in pairs(ours) do paint(region) end
+end
 local function label(parent, font, color)
-    local s = parent:CreateFontString(nil, "OVERLAY", font)
-    s:SetJustifyH("LEFT"); s:SetTextColor(unpack(color))
+    local s = mine(parent:CreateFontString(nil, "OVERLAY", font), "textOpacity")
+    s:SetJustifyH("LEFT"); ink(s, color)
     return s
 end
 local function place(region, x, y, width, height)
@@ -82,11 +114,13 @@ local function regions(b)
     if m then return m end
     m = { back = b:CreateTexture(nil, "ARTWORK", nil, -8), tile = b:CreateTexture(nil, "ARTWORK"), bar = b:CreateTexture(nil, "ARTWORK"), pic = b:CreateTexture(nil, "ARTWORK"),
         dot = b:CreateTexture(nil, "OVERLAY"), letter = b:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge"),
-        title = label(b, "GameFontHighlight", INK), detail = label(b, "GameFontHighlightSmall", DIM),
+        title = label(b, "GameFontHighlight", INK), detail = label(b, "GameFontHighlightSmall", DIM), why = label(b, "GameFontHighlightSmall", DIM),
         who = label(b, "GameFontHighlightSmall", DIM), at = label(b, "GameFontHighlightSmall", DIM) }
+    b.fold = lib.NewGlyph and assert(lib.NewGlyph(b, "chevron-down", 16)) or nil
+    m.fold = b.fold and b.fold.frame
+    for _, r in ipairs({ m.pic, m.tile, m.letter, m.fold }) do mine(r, "iconOpacity") end
     m.back:SetAllPoints(); m.dot:SetSize(7, 7); m.dot:SetColorTexture(1, 0.54, 0.36, 1)
-    m.who:SetJustifyH("RIGHT"); m.at:SetJustifyH("RIGHT")
-    for _, s in ipairs({ m.title, m.detail, m.who, m.at }) do s:SetWordWrap(false); s:SetMaxLines(1) end
+    for _, s in ipairs({ m.title, m.detail, m.why, m.who, m.at }) do s:SetWordWrap(false); s:SetMaxLines(1) end
     -- Over the time only. A click still reaches the row.
     m.hover = CreateFrame("Frame", nil, b)
     m.hover:SetAllPoints(m.at); m.hover:SetMouseClickEnabled(false); m.hover:SetMouseMotionEnabled(true)
@@ -94,6 +128,10 @@ local function regions(b)
         GameTooltip:SetOwner(self, "ANCHOR_TOPRIGHT"); GameTooltip:SetText(exact(self.when)); GameTooltip:Show()
     end)
     m.hover:SetScript("OnLeave", function(self) if GameTooltip:IsOwned(self) then GameTooltip:Hide() end end)
+    b.move = control(b, { kind = "button", title = L["Move"], width = 60, minWidth = 40, emphasis = "secondary",
+        run = function() openMove(b.move.frame, b.boundRow.row.entry, "like") end })
+    b.toast = control(b, { kind = "button", title = L["Notice off"], width = 80, minWidth = 40, emphasis = "secondary",
+        run = function() local e = b.boundRow.row.entry; setToast(e, "like", not ns.Toasts.On(e)) end })
     b.missedThat = m
     return m
 end
@@ -110,6 +148,8 @@ local function headline(e)
     return s
 end
 
+W.Headline = headline
+
 -- Only what counts is marked as new.
 local function marked(r)
     if r.place then return r.counts end
@@ -119,11 +159,14 @@ end
 local function drawRow(b, row, width)
     local m = regions(b)
     for _, region in pairs(m) do region:Hide() end
-    m.title:SetTextColor(unpack(INK))
+    b.move.frame:Hide(); b.toast.frame:Hide()
+    ink(m.title, INK)
     if row.kind ~= "notice" then
         m.back:SetColorTexture(0.07, 0.085, 0.1, 1); m.back:Show()
-        m.title:SetTextColor(unpack(GOLD)); m.title:SetText(row.text); m.title:Show()
-        if row.kind == "group" then
+        ink(m.title, GOLD); m.title:SetText(row.text); m.title:Show()
+        if row.kind == "group" and m.fold then
+            b.fold.Set(row.shut and "chevron-right" or "chevron-down"); place(m.fold, 8, 6); m.fold:Show()
+        elseif row.kind == "group" then
             m.pic:SetTexture(row.shut and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up")
             m.pic:SetTexCoord(0, 1, 0, 1); place(m.pic, 8, 6, 16, 16); m.pic:Show()
         else
@@ -145,22 +188,30 @@ local function drawRow(b, row, width)
         m.letter:SetText(e.addon and nameOf(e):match("[%z\1-\127\194-\244][\128-\191]*") or "?")
         m.letter:ClearAllPoints(); m.letter:SetPoint("CENTER", m.tile); m.letter:Show()
     end
-    local side = math.min(130, math.floor(width * 0.34))
-    local x, room = 50, width - 50 - side - 14
+    local side = wide(L["Move"], 26, 120)
+    -- A narrow list has the toast only in the details.
+    local ring = width >= 420 and ns.Toasts.Can(e) and math.max(wide(L["Notice on"], 26, 120), wide(L["Notice off"], 26, 120)) or 0
+    local x, room = 50, width - 50 - side - 16 - (ring > 0 and ring + 6 or 0)
     local new, receipt = marked(r) and not row.part, r.stack and r.place == "activity"
-    if new then place(m.dot, x, 10); m.dot:Show(); m.title:SetTextColor(unpack(NEW)) end
+    if new then place(m.dot, x, 10); m.dot:Show(); ink(m.title, NEW) end
     inset = new and 13 or 0
-    m.title:SetText(headline(e) .. (r.count > 1 and not receipt and "  |cffc4bfb3x" .. r.count .. "|r" or ""))
+    m.title:SetText(ns.Literal(headline(e)) .. (r.count > 1 and not receipt and "  |cffc4bfb3x" .. r.count .. "|r" or ""))
     place(m.title, x + inset, 7, room - inset, 14); m.title:Show()
-    local detail = e.detail and ns.Plain(e.detail) or ""
-    if r.hidden then
-        local why = S.Rule(e, "hide") and L["Hidden by your rule"] or e.type == "reply" and L["Command reply"] or L["Muted"]
-        detail = detail ~= "" and why .. " · " .. detail or why
+    local function follow(s, said, left)
+        s:SetText(said)
+        local w = math.max(1, math.min(math.ceil(s:GetUnboundedStringWidth() * 1.1) + 8, x + room - left))
+        place(s, left, 25, w, 12); s:SetShown(left < x + room)
+        return left + w + 5
     end
-    if receipt then detail = L["%d lines together"]:format(r.count) end
-    m.detail:SetText(detail); place(m.detail, x, 25, room, 12); m.detail:Show()
-    m.who:SetText(nameOf(e)); place(m.who, width - side - 8, 8, side); m.who:Show()
-    m.at:SetText(when(r.at)); place(m.at, width - side - 8, 25, side); m.at:Show()
+    local detail = receipt and L["%d lines together"]:format(r.count) or e.detail and ns.Literal(ns.Plain(e.detail)) or ""
+    follow(m.detail, detail, follow(m.at, when(r.at), follow(m.who, nameOf(e), x)))
+    m.why:SetText(r.hidden and (S.Rule(e, "hide") and L["Hidden by your rule"] or L["Muted"]) or reason(e, row.where))
+    place(m.why, x, 41, room, 12); m.why:Show()
+    if ring > 0 then
+        b.toast.SetText(ns.Toasts.On(e) and L["Notice on"] or L["Notice off"])
+        b.toast.Refresh(ring); place(b.toast.frame, width - side - ring - 14, 17); b.toast.frame:Show()
+    end
+    b.move.Refresh(side); place(b.move.frame, width - side - 8, 17); b.move.frame:Show()
     m.hover.when = r.at; m.hover:Show()
 end
 
@@ -171,7 +222,7 @@ local function notice(r, place)
     if not ids[e] then last = last + 1; ids[e] = last end
     local id = "n" .. ids[e] .. (r.nth and "." .. r.nth or "")
     if e == W.entry and not W.selected and (not r.nth or not W.nth or r.nth == W.nth) then W.selected, W.place = id, place end
-    return { id = id, kind = "notice", row = r }
+    return { id = id, kind = "notice", row = r, where = W.where }
 end
 
 -- A row that stands for several can be opened. The others then follow it, each with its own details and rules.
@@ -188,18 +239,28 @@ local function add(out, r)
 end
 
 local function filtered() return next(W.filter) ~= nil end
-local function data(rows)
+local function data(rows, all)
     local out = {}
     W.selected, W.place = nil, nil
-    -- Search and filters cover everything, so nothing is folded then.
-    local fold = not filtered() and I.Fold(rows)
-    W.front = {} -- what the badge counts, for the marks in a list that is not folded
-    for _, r in ipairs(fold and {} or I.Fold((S.View({ new = true }))).stream) do
-        if r.counts then W.front[r.entry] = true end
+    W.front, W.counts = {}, { guess = 0 } -- front: what the badge counts, for the marks in a search
+    local fold, guesses = I.Fold(all), {}
+    for _, id in ipairs(ns.DRAWERS) do
+        W.counts[id] = #fold[id]
+        for _, r in ipairs(fold[id]) do
+            if r.counts then W.front[r.entry] = true end
+            if not r.hidden and r.guess then guesses[#guesses + 1] = r end
+        end
     end
+    W.counts.guess = #guesses
+    if W.at == "guess" and #guesses == 0 then W.at = "alert" end
+    if W.at == "guess" then table.sort(guesses, function(a, b) return a.row.order < b.row.order end) end
+    -- Search and filters look into every drawer, and list every line.
+    local found = filtered()
+    W.where = found or W.at == "guess"
+    if not found then rows = W.at == "guess" and guesses or fold[W.at] end
     if W.by == "addon" then
         local groups, order = {}, {}
-        for _, r in ipairs(fold and fold.all or rows) do
+        for _, r in ipairs(rows) do
             local key = r.entry.addon or r.entry.name or ""
             local g = groups[key]
             if not g then g = { key = key, title = nameOf(r.entry), new = 0 }; groups[key] = g; order[#order + 1] = g end
@@ -213,31 +274,18 @@ local function data(rows)
         end
         return out
     end
-    local function folds()
-        for _, f in ipairs(fold and { { "login", L["At login (%d)"] }, { "routine", L["Routine (%d)"] } } or {}) do
-            local all = fold[f[1]]
-            if #all > 0 then
-                out[#out + 1] = { id = "fold:" .. f[1], kind = "group", fold = f[1], text = f[2]:format(#all), shut = not W.open[f[1]] }
-                if W.open[f[1]] then for _, r in ipairs(all) do add(out, r) end end
-            end
-        end
-        fold = nil
-    end
     local cut
-    for i, r in ipairs(fold and fold.stream or rows) do
+    for i, r in ipairs(rows) do
         if not cut and not r.new then
             cut = true
-            folds()
             out[#out + 1] = { id = "cut", kind = "cut", text = i > 1 and L["You last looked here"] or L["Nothing new since you last looked"] }
         end
         add(out, r)
     end
-    folds()
     return out
 end
 
 local function choose(_, row)
-    if row.fold then W.open[row.fold] = not W.open[row.fold] or nil; return W.Refresh() end
     if row.kind == "group" then W.shut[row.key] = not W.shut[row.key] or nil; return W.Refresh() end
     local e, again = row.row.entry, W.selected == row.id
     for _, one in ipairs(row.row.stack or {}) do W.spread[one.entry] = not again or nil end
@@ -279,6 +327,71 @@ local function picker(parent, title, entries, set)
         end })
     b.title = title
     return b
+end
+
+-- The drawer of a notice ---------------------------------------------------------------------------------------
+
+-- What the player chose for this scope: a drawer, "hide", or nil. An older rule to always show it means Alerts.
+local function chosenPlace(e, scope)
+    local hide = S.Chosen(e, scope, "hide")
+    return hide and "hide" or S.Chosen(e, scope, "drawer") or hide == false and "alert" or nil
+end
+
+-- How often the player agreed with each clue, and how often not. Only counts, on this computer.
+local function judge(why, right, by)
+    local a = S.account
+    if type(a.judged) ~= "table" then a.judged = {} end
+    local key = why .. (right and ".right" or ".wrong")
+    local n = a.judged[key]
+    a.judged[key] = math.max(0, (type(n) == "number" and n or 0) + by)
+end
+
+local function move(e, scope, id)
+    local drawer, why = ns.Clues.Drawer(e)
+    local judged = id and why ~= "you" and not S.Hidden(e)
+    local before, hide = W.found, nil
+    if id then hide = id == "hide" end
+    local oldDrawer = S.SetRule(e, scope, "drawer", id ~= "hide" and id or nil)
+    local oldHide = S.SetRule(e, scope, "hide", hide)
+    if judged then judge(why, id == drawer, 1) end
+    local whose = scope == "addon" and nameOf(e) or L["Lines like this"]
+    W.undo = { said = (id == "hide" and L["%s: hidden from the history"] or id and L["%s: now in %s"] or L["%s: sorted automatically"]):format(whose, DRAWER[id]),
+        run = function()
+            S.SetRule(e, scope, "drawer", oldDrawer); S.SetRule(e, scope, "hide", oldHide)
+            if judged then judge(why, id == drawer, -1) end
+        end }
+    ns.Changed(true)
+    if id == "hide" then ns.Report("rule.hidden", before - W.found) elseif judged then ns.Report("moved." .. why, id == drawer and "right" or "wrong") end
+end
+
+-- on: true, false, or nil for automatic.
+function setToast(e, scope, on)
+    local auto, why = ns.Toasts.Auto(e)
+    local wrong = not S.account.noAutoToasts and S.Rule(e, "toast") == nil and on ~= nil and on ~= auto
+    local old = S.SetRule(e, scope, "toast", on)
+    if wrong then judge("toast." .. why, false, 1) end
+    W.undo = { said = (on and L["%s: also as a notice"] or on == false and L["%s: no notice"] or L["%s: notices are automatic"]):format(scope == "addon" and nameOf(e) or L["Lines like this"]),
+        run = function()
+            S.SetRule(e, scope, "toast", old)
+            if wrong then judge("toast." .. why, false, -1) end
+        end }
+    ns.Report("toast", ns.Toasts.On(e))
+    ns.Changed(true)
+end
+
+local function places()
+    local out = {}
+    for i, id in ipairs(ns.DRAWERS) do out[i] = { id, DRAWER[id] } end
+    out[#out + 1] = { "hide", L["Hide"] }
+    return out
+end
+
+function openMove(anchor, e, scope)
+    if menu.frame:IsShown() and W.picking == anchor then return menu.Close() end
+    W.picking = anchor
+    menu.Open(anchor, options(L["Automatic"], places(), chosenPlace(e, scope)), function(id)
+        if S.Has(e) then move(e, scope, id ~= "*" and id or nil) end
+    end, 200)
 end
 
 local function addons()
@@ -330,9 +443,7 @@ local function save(field, value, said)
     local e, scope = W.entry, W.scope
     local old = S.SetRule(e, scope, field, value)
     W.undo = { said = said or L["Rule saved"], run = function() S.SetRule(e, scope, field, old) end }
-    local before = W.found
     ns.Changed(true)
-    if field == "hide" then ns.Report("rule.hidden", before - W.found) end -- how many rows went away
 end
 -- Whether repeats are grouped, as this scope says it.
 local function state(field)
@@ -348,29 +459,31 @@ local function switch(field, want, said)
     W.undo = { said = said, run = function() S.SetRule(e, scope, field, old) end }
     ns.Changed(true)
 end
-local function who() return W.scope == "addon" and nameOf(W.entry) or L["Lines like this"] end
 
 local function buildDrawer(body)
     text.title, text.detail = label(body, "GameFontNormalLarge", INK), label(body, "GameFontHighlight", INK)
     text.from = label(body, "GameFontHighlightSmall", DIM)
     text.rules, text.hide = label(body, "GameFontNormalLarge", GOLD), label(body, "GameFontHighlightSmall", INK)
+    text.toast = label(body, "GameFontHighlightSmall", INK)
     text.group, text.urgency = label(body, "GameFontHighlightSmall", INK), label(body, "GameFontHighlightSmall", INK)
     text.category, text.unknown = label(body, "GameFontHighlightSmall", INK), label(body, "GameFontHighlightSmall", DIM)
-    for key, title in pairs({ rules = L["Your rules"], hide = L["Show this"], group = L["Repeats"], urgency = L["Urgency"],
+    for key, title in pairs({ rules = L["Your rules"], hide = L["Where it goes"], toast = L["Also show it as a notice"], group = L["Repeats"], urgency = L["Urgency"],
         category = L["Category"], unknown = L["These apply to lines like this one, because the sender is unknown."] }) do text[key]:SetText(title) end
     rule.scope = control(body, { kind = "radio", get = function() return W.scope end, set = function(id) menu.Close(); W.scope = id; W.Refresh() end,
         choices = { { id = "addon", title = L["Everything from this addon"] }, { id = "like", title = L["Only lines like this"] } } })
-    rule.hide = control(body, { kind = "segments", choices = { { id = "auto", title = L["Automatic"] }, { id = "show", title = L["Always"] }, { id = "hide", title = L["Never"] } },
+    rule.hide = control(body, { kind = "button", title = L["Automatic"], width = 120, minWidth = 60, indicator = true, align = "left", emphasis = "secondary",
+        run = function() openMove(rule.hide.frame, W.entry, W.scope) end })
+    rule.hide.title = function()
+        if not W.entry then return " - " end
+        local id = chosenPlace(W.entry, W.scope)
+        return id == "hide" and L["Hide"] or DRAWER[id] or L["Automatic (%s)"]:format(DRAWER[(ns.Clues.Drawer(W.entry))])
+    end
+    rule.toast = control(body, { kind = "segments", choices = { { id = "auto", title = L["Automatic"] }, { id = "on", title = L["Yes"] }, { id = "off", title = L["No"] } },
         get = function()
-            local hide = W.entry and S.Chosen(W.entry, W.scope, "hide")
-            return hide and "hide" or hide == false and "show" or "auto"
+            local on = W.entry and S.Chosen(W.entry, W.scope, "toast")
+            return on and "on" or on == false and "off" or "auto"
         end,
-        set = function(id)
-            local said = id == "hide" and L["%s: hidden from the history"] or id == "show" and L["%s: always shown first"] or L["%s: shown automatically"]
-            local value -- nil: automatic
-            if id ~= "auto" then value = id == "hide" end
-            save("hide", value, said:format(who()))
-        end })
+        set = function(id) if id == "auto" then setToast(W.entry, W.scope, nil) else setToast(W.entry, W.scope, id == "on") end end })
     rule.group = control(body, { kind = "segments", choices = { { id = "group", title = L["Group"] }, { id = "each", title = L["List each one"] } },
         get = function() return W.entry and not state("group") and "each" or "group" end,
         set = function(id) switch("group", id == "group", L["Rule saved"]) end })
@@ -405,8 +518,8 @@ local function drawDrawer(body, width)
         s:SetWidth(width); place(s, 0, y); s:Show()
         y = y + s:GetStringHeight() + gap
     end
-    text.title:SetText(ns.Plain(e.title)); line(text.title, 6)
-    text.detail:SetText(e.detail and ns.Plain(e.detail) or "")
+    text.title:SetText(ns.Literal(ns.Plain(e.title))); line(text.title, 6)
+    text.detail:SetText(e.detail and ns.Literal(ns.Plain(e.detail)) or "")
     if e.detail then line(text.detail, 8) else text.detail:Hide() end
     local seen = {}
     for i = #(e.times or {}), math.max(1, #(e.times or {}) - 4), -1 do seen[#seen + 1] = L["%s (%s)"]:format(exact(e.times[i]), when(e.times[i])) end
@@ -414,7 +527,7 @@ local function drawDrawer(body, width)
         e.addon and (e.by and L["From %s, sent by %s."]:format(nameOf(e), e.by) or L["From %s."]:format(nameOf(e))) or L["The sender could not be found."],
         L["Type: %s. Urgency: %s. Category: %s."]:format(TYPE[e.type], URGENCY[S.Urgency(e)], categoryOf(e)),
         L["Recorded from: %s."]:format(METHOD[e.method] or e.method),
-        (e.result and RESULT[e.result] and RESULT[e.result] .. "\n" or "") .. (S.Hidden(e) and L["Now: hidden."] or PLACE[W.place or I.Front(e) and "focus" or I.Place(e)]),
+        (e.result and RESULT[e.result] and RESULT[e.result] .. "\n" or "") .. (S.Hidden(e) and L["Now: hidden."] or reason(e, true) .. ((W.place or I.Front(e) and "focus" or I.Place(e)) == "activity" and " " .. L["Not counted as new."] or "")),
         e.count > 1 and L["Seen %d times, last at:"]:format(e.count) .. "\n" .. table.concat(seen, "\n") or L["Seen %s (%s)."]:format(exact(e.at), when(e.at)),
     }, "\n"))
     text.from:SetSpacing(3); line(text.from, 18)
@@ -424,10 +537,12 @@ local function drawDrawer(body, width)
     else
         rule.scope.frame:Hide(); line(text.unknown, 10)
     end
-    for _, key in ipairs({ "hide", "group", "urgency", "category" }) do
+    for _, key in ipairs({ "hide", "toast", "group", "urgency", "category" }) do
+        if key == "toast" and not ns.Toasts.Can(e) then text.toast:Hide(); rule.toast.frame:Hide() else
         line(text[key], 4)
         if rule[key].title then rule[key].SetText(rule[key].title()) end
         put(rule[key], 0, y, width); y = y + rule[key].frame:GetHeight() + 10
+        end
     end
     return y
 end
@@ -444,7 +559,15 @@ local function buildMain(body)
     list = assert(lib.NewList(area, { alternating = true, measure = function(row) return row.kind == "notice" and ROW or HEAD end,
         bind = drawRow, select = choose, selected = function() return W.selected end }))
     list.frame:SetPoint("TOPLEFT")
-    drawer = assert(lib.NewDrawer(area, { back = L["Back to list"], sideWidth = 310, minListWidth = 300, minHeight = 160, render = drawDrawer,
+    rail = assert(lib.NewList(main, { measure = function() return 34 end, selected = function() return not filtered() and W.at or nil end,
+        select = function(_, row) W.Go(row.id) end,
+        bind = function(b, row, width)
+            local m = b.missedThat
+            if not m then m = { name = label(b, "GameFontHighlight", INK), count = label(b, "GameFontHighlight", DIM) }; b.missedThat = m; m.count:SetJustifyH("RIGHT") end
+            m.name:SetWordWrap(false); m.name:SetText(row.name); place(m.name, 10, 10, width - 56, 14)
+            m.count:SetText(row.count); place(m.count, width - 46, 10, 38, 14)
+        end }))
+    drawer = assert(lib.NewDrawer(area, { back = L["Back to list"], sideWidth = 290, minListWidth = 280, minHeight = 160, render = drawDrawer,
         closed = function() menu.Close(); W.entry, W.nth = nil, nil; if not W.busy then W.Refresh() end end }))
 
     tools.search = control(main, { kind = "search", tip = L["Search"], searchDelay = 0.2, get = function() return W.filter.search or "" end,
@@ -459,6 +582,17 @@ local function buildMain(body)
                 setFilter(field)(id)
             end)
     end
+    tools.busy = control(main, { kind = "button", title = L["While I was busy"], tip = L["Only what came during a fight or while you were away"], width = 120, minWidth = 60, emphasis = "secondary",
+        run = function() W.busyOnly = not W.busyOnly or nil; W.top = true; W.Refresh() end })
+    tools.place = control(main, { kind = "button", title = L["Alerts"], width = 120, minWidth = 60, indicator = true, align = "left", emphasis = "secondary",
+        run = function()
+            if menu.frame:IsShown() and W.picking == tools.place then return menu.Close() end
+            W.picking = tools.place
+            local out = {}
+            for i, row in ipairs(W.Rail()) do out[i] = { id = row.id, title = L["%s (%d)"]:format(row.name, row.count), mark = "radio", checked = row.id == W.at } end
+            menu.Open(tools.place.frame, out, W.Go, 200)
+        end })
+    text.place = label(main, "GameFontHighlightSmall", DIM)
     tools.clear = control(main, { kind = "button", title = L["Clear"], tip = L["Clear search and filters"], width = 60, minWidth = 40, run = function()
         W.filter = {}; W.top = true
         tools.search.Clear(); W.Refresh()
@@ -473,6 +607,22 @@ local function buildMain(body)
         ns.Changed(true)
         ns.Report("undo", W.found - before) -- how many rows came back
     end })
+end
+
+-- The drawers with their number of rows, for the list on the left or the menu of a narrow window.
+function W.Rail()
+    local out = {}
+    for i, id in ipairs(ns.DRAWERS) do out[i] = { id = id, name = DRAWER[id], count = W.counts[id] } end
+    if W.counts.guess > 0 then out[#out + 1] = { id = "guess", name = L["Guesses"], count = W.counts.guess } end
+    return out
+end
+function W.Find(filter)
+    W.Go("alert"); W.filter = filter; W.Refresh()
+end
+function W.Go(id)
+    W.at, W.top, W.filter = id, true, {}
+    tools.search.Clear(); W.busy = true; drawer.Close(); W.busy = nil
+    W.Refresh()
 end
 
 local function summary(sum)
@@ -505,34 +655,45 @@ local function drawMain(width, height, sum)
         if x > 0 and x + w > width then x, y = 0, y + 32 end
         put(c, x, y, w); x = x + w + 6
     end
+    local left = width >= 640 and RAIL + 10 or 0
+    if left == 0 then
+        local title = W.at == "guess" and L["Guesses"] or DRAWER[W.at]
+        tools.place.SetText(title); flow(tools.place, wide(title, 40))
+    else tools.place.frame:Hide() end
     for _, f in ipairs(FILTERS) do
         local c = tools[f[1]]
         c.SetText(c.title()); flow(c, wide(c.title(), 40, 190))
     end
-    if filtered() then flow(tools.clear, wide(L["Clear"], 26)) else tools.clear.frame:Hide() end
-    y = y + 36
-
-    local filter = { hidden = W.hidden }
+    tools.busy.SetText(W.busyOnly and L["Everything"] or L["While I was busy"]); flow(tools.busy, wide(L["While I was busy"], 30))
+    local filter = { hidden = W.hidden, busy = W.busyOnly }
+    local all, hidden = S.View(filter)
     for k, v in pairs(W.filter) do filter[k] = v end
     if filter.addon == "?" then filter.addon = "" end
-    local rows, hidden = S.View(filter)
+    local rows = filtered() and S.View(filter) or all
     W.found = #rows
+    local shown = data(rows, all)
+    if filtered() then flow(tools.clear, wide(L["Clear"], 26)) else tools.clear.frame:Hide() end
+    y = y + 36
+    text.place:SetText(filtered() and L["Found in all drawers: %d"]:format(#rows) or ABOUT[W.at])
+    place(text.place, left + 2, y, width - left - 4); y = y + text.place:GetStringHeight() + 8
+
     -- In a very small window the page scrolls, so that the list and the details stay usable.
     local room = math.max(160, height - y - 34)
     height = y + room + 34
     main:SetSize(width, height)
-    place(area, 0, y, width, room)
-    local shown = data(rows)
+    place(area, left, y, width - left, room)
+    rail.frame:SetShown(left > 0)
+    if left > 0 then place(rail.frame, 0, y); assert(rail.Render(W.Rail(), RAIL, room, 0)) end
     if W.entry then drawer.Refresh() end
     local at = W.top and 0 or nil
     if not at and list.scroll:GetVerticalScroll() < 1 then at = 0 end -- at the top, new notices come into view
     W.top = nil
     local space, beside = drawer.AvailableWidth()
     assert(list.Render(shown, math.max(100, space), room, at))
-    text.none:SetShown(#rows == 0 and (beside or not W.entry)); text.none:SetWidth(math.max(1, space - 40))
-    if #rows == 0 then
+    text.none:SetShown(#shown == 0 and (beside or not W.entry)); text.none:SetWidth(math.max(1, space - 40))
+    if #shown == 0 then
         text.none:SetText(S.newer == "account" and ns.NEWER.account or filtered() and L["No notices match. Clear the search and filters to see all."]
-            or hidden > 0 and L["Everything recorded is hidden."] or L["Nothing recorded yet. Notices from your addons will appear here. They are kept for 7 days."])
+            or #all > 0 and L["Nothing in here."] or hidden > 0 and L["Everything recorded is hidden."] or L["Nothing recorded yet. Notices from your addons will appear here. They are kept for 7 days."])
     end
 
     local low = height - 28
@@ -545,12 +706,13 @@ local function drawMain(width, height, sum)
     end
     button(foot.hidden, W.hidden and L["Hide them"] or L["Show hidden"], hidden > 0 or W.hidden)
     button(foot.undo, L["Undo"], W.undo ~= nil)
-    foot.text:SetText(W.undo and W.undo.said or hidden > 0 and L["%d hidden: command replies, muted notices and your rules"]:format(hidden) or L["Nothing is hidden"])
+    foot.text:SetText(W.undo and W.undo.said or hidden > 0 and L["%d hidden: muted notices and your rules"]:format(hidden) or L["Nothing is hidden"])
     place(foot.text, 2, low + 8, right - 6); foot.text:SetMaxLines(1)
     return height
 end
 
 local host = { width = 800, height = 620, minHeight = 340 }
+host.controls = { settings = function() ns.Settings.Open() end, titles = { settings = L["Settings"] } }
 function host.render(body, width, _, height)
     if not main then buildMain(body) end
     return drawMain(width, height, W.sum)
@@ -559,10 +721,12 @@ end
 -- Closing the window means that the player has seen everything.
 function host.closed()
     if W.clock then W.clock:Cancel(); W.clock = nil end
-    W.entry, W.nth, W.undo, W.hidden = nil, nil, nil, nil
+    W.entry, W.nth, W.undo, W.hidden, W.busyOnly, W.at = nil, nil, nil, nil, nil, "alert"
     wipe(W.spread)
+    -- Above 100% LibThatThat can make the frame smaller to fit the screen. That is not a size that the player chose.
+    if math.max((ns.Settings.Look() or {}).scale or 1, view.frame:GetScale()) <= 1 then host.width, host.height = view.frame:GetSize() end
     local at = lib.CapturePosition(view.frame, UIParent, "TOPLEFT")
-    if at then at.width, at.height = view.frame:GetSize(); S.account.window = at end
+    if at then at.width, at.height = host.width, host.height; S.account.window = at end
     S.Look()
     ns.Changed(true)
 end
@@ -570,16 +734,23 @@ end
 local function build()
     local why
     lib, why = ns.LTTProvider(20, "NewWindow", "NewList", "NewDrawer", "NewControl", "NewForm", "NewActionMenu", "NewConfirmation")
-    if not lib then print("MissedThat: " .. L["The window cannot open: %s"]:format(tostring(why))); return end
+    if not lib then ns.Say(L["The window cannot open: %s"]:format(tostring(why))); return end
     host.title = L["MissedThat"]
     local saved = S.account.window
     if type(saved) ~= "table" then saved = nil end
     if saved and type(saved.width) == "number" and type(saved.height) == "number" then host.width, host.height = saved.width, saved.height end
     view = assert(lib.NewWindow(ns.Settings.Dress(host)))
     W.view = view
-    W.gear = control(view.frame, { kind = "icon", icon = "Interface\\Buttons\\UI-OptionsButton", width = 24, tip = L["Settings"],
-        run = function() ns.Settings.Open() end })
-    W.gear.Refresh(24); W.gear.frame:SetPoint("RIGHT", view.close, "LEFT", -4, 0)
+    -- The player pulls the corner: this size counts at every scale.
+    local sizing
+    hooksecurefunc(view.frame, "StartSizing", function() sizing = true end)
+    hooksecurefunc(view.frame, "StopMovingOrSizing", function(f)
+        if sizing then sizing = nil; host.width, host.height = f:GetSize() end
+    end)
+    if not view.controls then -- another addon brought a library that does not know them
+        W.gear = control(view.frame, { kind = "icon", icon = "Interface\\Buttons\\UI-OptionsButton", width = 24, tip = L["Settings"], run = host.controls.settings })
+        W.gear.Refresh(24); W.gear.frame:SetPoint("RIGHT", view.close, "LEFT", -4, 0)
+    end
     local at = saved and lib.FitPosition(view.frame, UIParent, { point = "TOPLEFT", x = saved.x, y = saved.y })
     if at then view.frame:ClearAllPoints(); view.frame:SetPoint(at.point, UIParent, at.point, at.x, at.y) end
     return true
@@ -609,4 +780,4 @@ function W.Toggle()
 end
 
 -- For tests.
-function W.Parts() return { list = list, drawer = drawer, menu = menu, tools = tools, foot = foot, rule = rule, text = text } end
+function W.Parts() return { list = list, drawer = drawer, menu = menu, tools = tools, foot = foot, rule = rule, text = text, rail = rail } end

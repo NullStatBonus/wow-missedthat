@@ -64,11 +64,17 @@ local function isPlayerChat(text)
     for _, link in ipairs(PLAYER) do if text:find(link, 1, true) then return true end end
 end
 
--- For text that arrives up to a frame after its addon sent it, asked one frame later still, so that chat which came
--- after it in the same frame counts too: whether the text is, or came together with, player chat.
-local recent = 0 -- player chat that came in this frame or the two before
-function Capture.IsPrivate(title, detail)
-    return recent > 0 or type(title) == "string" and isPlayerChat(title) or type(detail) == "string" and isPlayerChat(detail)
+function Capture.IsPlayerChat(title, detail)
+    return type(title) == "string" and isPlayerChat(title) or type(detail) == "string" and isPlayerChat(detail)
+end
+
+-- For text that arrives up to a frame after its addon sent it. Call this when it arrives, and call the answer on the next
+-- frame, when all chat of that frame is known: whether player chat came in the frame of the text or the one before.
+local recent = 0            -- player chat that came in this frame or the one before
+local lastChat, chatBefore  -- the last two frames with player chat
+function Capture.ChatNear()
+    local before, at = recent > 0, GetTime()
+    return function() return before or lastChat == at or chatBefore == at end
 end
 
 -- Libraries only add something in front of a message and a closing color code.
@@ -169,7 +175,11 @@ local function flush()
     gameErrors = { [now] = gameErrors[now] }
     for _, e in ipairs(kept) do
         e.name = e.addon and titleOf(e.addon) or e.name
-        guarded(ns.Store.Add, e)
+        guarded(function() e.clues = ns.Clues.At(e) end)
+        guarded(function()
+            local entry = ns.Store.Add(e)
+            if entry then ns.Toasts.Offer(entry) end
+        end)
     end
 end
 local function push(e)
@@ -249,11 +259,13 @@ frame:SetScript("OnEvent", function(_, event, ...)
     if not event:find("^CHAT_MSG_") then return Capture.Scan() end
     if #pending == 0 then chats = {} end
     recent = recent + 1
-    local left = 3
+    local left = 2
     local function pass()
         left = left - 1
         if left == 0 then recent = recent - 1 else C_Timer.After(0, pass) end
     end
     C_Timer.After(0, pass)
-    chats[GetTime()] = true -- the chat message itself is never read
+    local now = GetTime()
+    if lastChat ~= now then lastChat, chatBefore = now, lastChat end
+    chats[now] = true -- the chat message itself is never read
 end)
