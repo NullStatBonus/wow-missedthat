@@ -92,7 +92,7 @@ local HELP = {
 local function appearance(lib)
     local all = themes()
     if not all or not all.SettingsTab then
-        return assert(lib.NewFormPage({ id = "appearance", title = L["Appearance"], group = L["Display"], items = {
+        return assert(lib.NewFormPage({ id = "appearance", title = L["Appearance"], group = L["Display"], help = HELP.appearance, items = {
             { heading = L["Theme"] },
             all and all.Field() or { description = L["Update LibThatThat to choose a theme."] },
         } }))
@@ -106,7 +106,7 @@ local function appearance(lib)
             { actions = { { title = L["Groups and layouts"], run = function() O.Open("screen") end } } },
         } }))
     end
-    local page = assert(lib.NewTabbedPage({ id = "appearance", title = L["Appearance"], group = L["Display"], tabs = tabs,
+    local page = assert(lib.NewTabbedPage({ id = "appearance", title = L["Appearance"], group = L["Display"], help = HELP.appearance, tabs = tabs,
         get = function() return O.tab and tabs[2] and O.tab or "theme" end, set = function(id) O.tab = id; O.window.Refresh() end }))
     -- The page starts with its first tab again, as on the other pages.
     local render = page.render
@@ -117,8 +117,8 @@ end
 
 local function pages(lib)
     local about
-    local list = {
-        assert(lib.NewFormPage({ id = "home", title = L["Home"], group = L["Setup"], items = {
+    return {
+        assert(lib.NewFormPage({ id = "home", title = L["Home"], group = L["Setup"], help = HELP.home, items = {
             { heading = L["History"] },
             live(function()
                 local new = S.Summary().new
@@ -129,15 +129,15 @@ local function pages(lib)
             check("minimap", L["Show the minimap button"], L["Click it to open the history, right-click for settings."],
                 function() return not S.account.noMinimap end, function(on) S.account.noMinimap = not on or nil; ns.Minimap.Refresh() end),
         } })),
-        assert(lib.NewFormPage({ id = "sources", title = L["Sources"], group = L["Setup"], items = sources() })),
-        assert(lib.NewFormPage({ id = "screen", title = L["On screen"], group = L["Setup"], items = ns.OnScreen.Items() })),
+        assert(lib.NewFormPage({ id = "sources", title = L["Sources"], group = L["Setup"], help = HELP.sources, items = sources() })),
+        assert(lib.NewFormPage({ id = "screen", title = L["On screen"], group = L["Setup"], help = HELP.screen, items = ns.OnScreen.Items() })),
         appearance(lib),
-        assert(lib.NewFormPage({ id = "advanced", title = L["Advanced"], group = L["Addon"], items = {
+        assert(lib.NewFormPage({ id = "advanced", title = L["Advanced"], group = L["Addon"], help = HELP.advanced, items = {
             { heading = L["Kept on this computer"] },
             live(function() return L["%d of %d notices. Those older than %d days are removed."]:format(S.Summary().total, S.cap, S.keep / 86400) end),
             { actions = { { title = L["Delete history for this character"], run = O.AskClear } } },
         } })),
-        assert(lib.NewTabbedPage({ id = "about", title = L["About"], group = L["Addon"], tabs = {
+        assert(lib.NewTabbedPage({ id = "about", title = L["About"], group = L["Addon"], help = HELP.about, tabs = {
             { id = "summary", title = L["About"], render = function(body, width)
                 about = about or assert(lib.NewAbout(body, width, ns.LibThatThatPins, {
                     heading = L["MissedThat · Version %s"]:format(tostring(C_AddOns.GetAddOnMetadata(name, "Version"))),
@@ -155,8 +155,6 @@ local function pages(lib)
             } })),
         } })),
     }
-    for _, page in ipairs(list) do page.help = HELP[page.id] end -- NewFormPage does not take it
-    return list
 end
 
 -- Home and Advanced report the current state.

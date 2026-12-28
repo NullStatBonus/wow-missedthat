@@ -267,7 +267,7 @@ local function groups(places, c)
     return alone and "*new" or now or "*all"
 end
 
-local GROUP, SHOWN = 170, 116
+local GROUP, SHOWN = 170, 140
 -- One line for each category: its name opens more, its group and its mute are always there.
 local function categoryRow(parent, c)
     local make = assert(ns.LTTProvider(20, "NewControl")).NewControl
@@ -277,7 +277,7 @@ local function categoryRow(parent, c)
     local row = { frame = frame, name = assert(make(frame, name)),
         group = assert(make(frame, { kind = "dropdown", title = L["Toast group"], choices = places, disabled = locked,
             get = function() return now end, set = function(to) N.Place(c, to) end })),
-        shown = assert(assert(ns.LTTProvider(20, "NewFieldRow")).NewFieldRow(frame, { kind = "check", title = L["On screen"], disabled = locked,
+        shown = assert(assert(ns.LTTProvider(20, "NewFieldRow")).NewFieldRow(frame, { kind = "check", title = L["Show on screen"], disabled = locked,
             get = function() return not (N.Get().categories[c] or {}).muted end, set = function(on) N.Set("category", c, { muted = not on }); refresh() end })) }
     function row.Refresh(width)
         local limit, wide = N.Limit(c), width >= 440

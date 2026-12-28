@@ -2,7 +2,7 @@
 
 ## Included in the addon
 
-- **LibThatThat-1.0** (release candidate for 1.0.21, minor 21, commit `102093382f1b1a2659e2a3e22c52f2cfc0545cc4`, short `1020933`, SHA-256 `c2ce04e08ba256851faba83913bd32465927b7714e69a598289d7577d4c6f764`, unpublished; must be replaced by the published 1.0.21 before release): MIT license. The full license text is in [MissedThat/Libs/LibThatThat-1.0/LICENSE](MissedThat/Libs/LibThatThat-1.0/LICENSE).
+- **LibThatThat-1.0** (release candidate for 1.0.21, minor 21, commit `d529b3eaaad6688cdceae4caf12074b99693a6b1`, short `d529b3e`, SHA-256 `16d59a62e0df88437ce7aff0109683c19ca2115d4e367e112c9c2ff93c09b15e`, unpublished; must be replaced by the published 1.0.21 before release): MIT license. The full license text is in [MissedThat/Libs/LibThatThat-1.0/LICENSE](MissedThat/Libs/LibThatThat-1.0/LICENSE).
 - **LibStub**: Public domain.
 
 ## Not included in the addon

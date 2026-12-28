@@ -45,16 +45,16 @@ local function heard(event, r, off, withChat)
 end
 
 Capture.Source(METHOD, function()
-    if listener or not S.account then return end -- stored notices come during the call, so the store must be ready
+    if listener or not S.account then return end -- the store must be ready
     local lib = Capture.Library(LIB)
     if not lib or not lib.ObserveNotices then return end
     -- Each record is a copy for us. It waits a frame, until all chat of its own frame is known.
-    local waiting, stored = {}, true
+    local waiting = {}
     local function no() return false end
     listener = lib.ObserveNotices("MissedThat", function(event, r)
-        -- Chat that comes while we start says nothing about a notice from before.
-        local at = stored and type(r) == "table" and r.at
-        local old = not ns.Protected(at) and type(at) == "number" and time() - at > 1
+        -- Chat that comes while we start says nothing about a notice from before. News about it can come from that chat.
+        local at = type(r) == "table" and r.at
+        local old = not ns.Protected(event) and event ~= "updated" and not ns.Protected(at) and type(at) == "number" and time() - at > 1
         waiting[#waiting + 1] = { event, r, S.off[METHOD], S.cleared, old and no or Capture.ChatNear() }
         if #waiting > 1 then return end
         C_Timer.After(0, function()
@@ -63,5 +63,4 @@ Capture.Source(METHOD, function()
             for _, one in ipairs(all) do Capture.Guarded(heard, one[1], one[2], one[3] or one[4] ~= S.cleared, one[5]) end
         end)
     end)
-    stored = false
 end)

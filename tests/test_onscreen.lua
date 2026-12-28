@@ -225,7 +225,7 @@ end)
 
 ct.test("on screen: in a narrow window the list and the switch go below the name", strict, function(ctx)
     open(ctx); local row = field(ctx, "world"); local wide = row.Refresh(560); local narrow = row.Refresh(300)
-    ctx.ok(narrow > wide, "a second line"); ctx.ok(row.group.frame:GetWidth() + row.shown.frame:GetWidth() <= 300, "both fit"); ctx.ok(find(row.shown, "On screen"), "the check box says what it does")
+    ctx.ok(narrow > wide, "a second line"); ctx.ok(row.group.frame:GetWidth() + row.shown.frame:GetWidth() <= 300, "both fit"); ctx.ok(find(row.shown, "Show on screen"), "the check box says what it does")
 end)
 
 ct.test("on screen: the test plan hears which category moved, which layout came, and whether a sample shows", strict, function(ctx)

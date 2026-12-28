@@ -45,3 +45,20 @@ ct.test("shared notices: a mute that comes while a notice still waits saves it a
   src.Send({type="kept",title="Kept 4 Runecloth"}); ctx.ns.OnScreen.Set("category","loot",{muted=true}); ctx.advance(0.5)
   local rows=S.View({hidden=true}); ctx.eq(#rows,1,"kept"); ctx.eq(rows[1].entry.result,"muted","as muted"); ctx.eq(#(S.View()),0,"and hidden")
 end)
+
+ct.test("shared notices: what was sent before MissedThat listened is kept once, also after later news",{failOnError=true},function(ctx)
+  local lib=LibStub("LibThatThat-1.0"); local S=ctx.ns.Store; ctx.advance(25); ctx.ns.Capture.Scan()
+  local src=assert(lib.RegisterNotices("KeepThat",{title="Keep That",saved={}}))
+  src.Send({type="stock",title="Low on arrows",key="a"}); src.Send({type="kept",title="Kept 4 Runecloth"}); ctx.advance(0.3)
+  S.Clear() -- from here the first listener keeps nothing of these, so a second one can start late
+  local sources=ctx.ns.Capture.sources; for i=#sources,1,-1 do if sources[i].id=="libthatthat" then table.remove(sources,i) end end
+  local observe,during=lib.ObserveNotices,0
+  lib.ObserveNotices=function(_,f) local inside=true; local h=assert(observe("MissedThatLate",function(...) if inside then during=during+1 end; f(...) end)); inside=false; return h end
+  assert(loadfile(package.path:match("^(.-)/%?%.lua").."/../MissedThat/Sources/LibThatThat.lua"))("MissedThat",ctx.ns)
+  ctx.ns.Capture.Scan(); lib.ObserveNotices=observe
+  local function all() return (S.View({hidden=true})) end
+  ctx.eq(during,0,"not inside the call"); ctx.eq(#all(),0,"nothing yet"); ctx.advance(0.3); ctx.eq(#all(),2,"both, once")
+  ctx.advance(30); ctx.ns.Capture.Scan(); ctx.advance(0.3); ctx.eq(#all(),2,"still once after their end")
+  for _,r in ipairs(all()) do ctx.eq(r.entry.count,1,r.entry.title); ctx.eq(r.entry.result,"shown","result") end
+  ctx.eq(ctx.ns.Capture.errors,0,"no errors")
+end)

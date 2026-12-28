@@ -8,7 +8,7 @@ local function fresh(ctx)
     assert(loadfile(package.path:match("^(.-)/%?%.lua") .. "/../MissedThat/Sources/LibThatThat.lua"))("MissedThat", ctx.ns)
 end
 
--- A bus as the design describes it: stored events come during the call, later ones when they happen.
+-- A bus as the design describes it: stored events come on the next update, later ones when they happen.
 local function start(ctx, stored)
     local ns, bus, clock = ctx.ns, { ids = {} }, { at = 1000000000 }
     fresh(ctx)
@@ -18,7 +18,7 @@ local function start(ctx, stored)
     LibStub("LibThatThat-1.0").ObserveNotices = function(id, callback)
         bus.ids[#bus.ids + 1] = id
         bus.tell = function(event, r) callback(event, r); if not bus.hold then ctx.advance(0.1) end end
-        for _, s in ipairs(stored or {}) do callback(s[1], s[2]) end
+        C_Timer.After(0, function() for _, s in ipairs(stored or {}) do callback(s[1], s[2]) end end)
         return { Release = function() end }
     end
     ctx.advance(1); ns.Capture.Scan(); ctx.advance(0.1)
@@ -150,11 +150,15 @@ end)
 ct.test("libthatthat: chat while we start says nothing about notices from before", function(ctx)
     local real = time
     fresh(ctx)
-    ctx.state({ incomingChat = { distribution = "WHISPER", name = "Scout", guid = "Player-1-2", lineID = 600, text = "private" } })
     ctx.ns.Store.now = function() return real() end; ctx.ns.Interest.login = nil; ctx.ns.Store.Load(); ctx.ns.Store.Clear()
     LibStub("LibThatThat-1.0").ObserveNotices = function(_, callback)
-        callback("shown", record(1, "A minute ago", { at = real() - 60 })); callback("shown", record(2, "Just now", { at = real() })); return { Release = function() end }
+        C_Timer.After(0, function()
+            ctx.state({ incomingChat = { distribution = "WHISPER", name = "Scout", guid = "Player-1-2", lineID = 600, text = "private" } })
+            callback("shown", record(1, "A minute ago", { at = real() - 60 })); callback("shown", record(2, "Just now", { at = real() }))
+            callback("updated", record(1, "Changed with the chat", { at = real() - 60 }))
+        end)
+        return { Release = function() end }
     end
     ctx.ns.Capture.Scan(); ctx.advance(1)
-    ctx.eq(#all(ctx.ns.Store), 1, "one"); ctx.eq(all(ctx.ns.Store)[1].entry.title, "A minute ago", "the old one stays, the new one may belong to the chat")
+    ctx.eq(#all(ctx.ns.Store), 1, "one"); ctx.eq(all(ctx.ns.Store)[1].entry.title, "A minute ago", "the old one stays, what is new may belong to the chat")
 end)
