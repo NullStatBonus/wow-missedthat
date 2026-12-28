@@ -215,30 +215,38 @@ local function fill(list, new)
     return list
 end
 
-local function percent(key, title, low, high, get, set, visible, reset)
-    return { kind = "range", fieldKey = key, title = title, min = low, max = high, step = 5, unit = "%", exact = true, visible = visible, disabled = locked, reset = reset,
-        get = function() return math.floor(get() * 100 + 0.5) end, set = function(v) return set(v / 100) end }
+-- What a group can have for itself. False takes it back: then it looks like the main group.
+local LOOK = { "rows", "grow", "scale", "color", "opacity", "textOpacity", "iconOpacity" }
+local function plain() local out = {}; for _, key in ipairs(LOOK) do out[key] = false end; return out end
+local function free() return { point = false, x = false, y = false } end -- LibThatThat finds a place
+
+-- The standard rows and buttons for the look of one group.
+-- o: mine() = what the group has, write(fields), visible, scope, disabled, sample, move, place, locks = the group can be locked.
+local function lookRow(key, o)
+    local lib = ns.LTTProvider(21, "NewLookSettings")
+    if not lib then return nil end -- another addon can bring a library without it
+    local fields = { unpack(LOOK) }
+    if o.locks then fields[#fields + 1] = "locked" end
+    return { fieldKey = key, visible = o.visible, create = function(parent, reflow)
+        return assert(lib.NewLookSettings(parent, reflow, { strings = L, fields = fields, scope = o.scope, disabled = o.disabled,
+            get = function(name)
+                local mine = o.mine()
+                if name == "locked" then return mine.locked == true end
+                if name == "rows" then return mine.rows or 3 end -- LibThatThat does not take the number of the main group
+                if mine[name] ~= nil then return mine[name] end
+                -- Icons follow the text of their group until they get their own opacity.
+                if name == "iconOpacity" and mine.textOpacity then return mine.textOpacity end
+                return N.Get()[name]
+            end,
+            set = function(name, value) if value == nil then value = false end; return o.write({ [name] = value }) end,
+            sample = o.sample, move = o.move, resetPosition = o.place, defaults = function() o.write(plain()); refresh() end }))
+    end }
 end
 
-local BLACK = { 0, 0, 0 }
--- The rest of the look. own: a group can go back to what counts for all.
-local function tones(prefix, read, write, visible, own)
-    -- Another addon can bring a library that lacks these.
-    local function known() return N.Get().textOpacity ~= nil and (not visible or visible()) end
-    local function item(key, title)
-        return percent(prefix .. key, title, 0, 100, function() return read(key) or 1 end, function(v) return write({ [key] = v }) end, known, own and function() return write({ [key] = false }) end)
-    end
-    return item("textOpacity", L["Text opacity"]), item("iconOpacity", L["Icon opacity"]),
-        { kind = "color", pick = true, fieldKey = prefix .. "color", title = L["Background color"], visible = known, disabled = locked, reset = own and function() return write({ color = false }) end,
-            get = function() return read("color") or BLACK end, set = function(v) return write({ color = { v[1], v[2], v[3] } }) end }
-end
-
+-- The same levels as in the settings of LibThatThat.
 local function limits()
     local out = { { id = "emergency", title = L["No limit"] } }
-    for i = #ns.URGENCY - 1, 1, -1 do
-        local id = ns.URGENCY[i]
-        out[#out + 1] = { id = id, title = id == "very_low" and L["Very low only"] or L["Up to %s"]:format(URGENCY[id]) }
-    end
+    for i = #ns.URGENCY - 1, 1, -1 do out[#out + 1] = { id = ns.URGENCY[i], title = URGENCY[ns.URGENCY[i]] } end
     return out
 end
 
@@ -269,7 +277,7 @@ local function categoryRow(parent, c)
     local row = { frame = frame, name = assert(make(frame, name)),
         group = assert(make(frame, { kind = "dropdown", title = L["Toast group"], choices = places, disabled = locked,
             get = function() return now end, set = function(to) N.Place(c, to) end })),
-        shown = assert(make(frame, { kind = "toggle", title = L["On screen"], disabled = locked,
+        shown = assert(assert(ns.LTTProvider(20, "NewFieldRow")).NewFieldRow(frame, { kind = "check", title = L["On screen"], disabled = locked,
             get = function() return not (N.Get().categories[c] or {}).muted end, set = function(on) N.Set("category", c, { muted = not on }); refresh() end })) }
     function row.Refresh(width)
         local limit, wide = N.Limit(c), width >= 440
@@ -278,7 +286,7 @@ local function categoryRow(parent, c)
         local left = wide and width - GROUP - SHOWN - 12 or width
         local high = row.name.Refresh(left)
         local y = wide and 0 or high + 4
-        local low = math.max(row.group.Refresh(wide and GROUP or width - SHOWN - 6), row.shown.Refresh(SHOWN))
+        local low = math.max(row.group.Refresh(wide and GROUP or width - SHOWN - 6), row.shown.Layout(SHOWN))
         row.name.frame:SetPoint("TOPLEFT")
         row.group.frame:SetPoint("TOPLEFT", wide and left + 6 or 0, -y)
         row.shown.frame:SetPoint("TOPLEFT", width - SHOWN, -y)
@@ -288,31 +296,16 @@ local function categoryRow(parent, c)
 end
 
 local function categoryItems(items, c)
-    local function display() local all = N.Get(); return all.displays[placeOf(all, c)] end
     local function id() return placeOf(N.Get(), c) end
+    local function display() return N.Get().displays[id()] end
     local function opened() return open[c] == true end
-    local function apart() return opened() and display() ~= nil end
-    local function add(item) items[#items + 1] = item end
-    -- A group follows the main size and background until it gets its own.
-    local function look(key, title, low, high)
-        add(percent(c .. "." .. key, title, low, high, function() return (display() or {})[key] or N.Get()[key] end,
-            function(v) return N.Set("display", id(), { [key] = v }) end, apart, function() return N.Set("display", id(), { [key] = false }) end))
-    end
-    add({ fieldKey = c, create = function(parent) return categoryRow(parent, c) end })
-    look("scale", L["Size"], 50, 200)
-    look("opacity", L["Background opacity"], 0, 100)
-    for _, item in ipairs({ tones(c .. ".", function(key)
-        local mine = display() or {}
-        -- Icons follow the text of their group until they get their own opacity.
-        return mine[key] or key == "iconOpacity" and mine.textOpacity or N.Get()[key]
-    end, function(fields) return N.Set("display", id(), fields) end, apart, true) }) do add(item) end
-    -- LibThatThat shows 3 in a group without an own number, whatever the main group has.
-    add({ kind = "range", fieldKey = c .. ".rows", title = L["Most notices at once"], min = 1, max = 20, step = 1, exact = true, visible = apart, disabled = locked,
-        get = function() return (display() or {}).rows or 3 end, set = function(v) return N.Set("display", id(), { rows = v }) end,
-        reset = function() return N.Set("display", id(), { rows = false }) end })
-    add({ kind = "choice", fieldKey = c .. ".maximum", title = L["Urgency limit"], choices = limits(), visible = opened, disabled = locked,
-        get = function() return (N.Get().categories[c] or {}).maximum or "emergency" end, set = function(v) return N.Set("category", c, { maximum = v ~= "emergency" and v or false }) end })
-    add({ actions = { { title = L["Move on screen"], disabled = fighting, run = function() N.Move(id()) end } }, visible = apart })
+    local function write(fields) return N.Set("display", id(), fields) end
+    items[#items + 1] = { fieldKey = c, create = function(parent) return categoryRow(parent, c) end }
+    items[#items + 1] = { kind = "choice", fieldKey = c .. ".maximum", title = L["Highest level"], choices = limits(), visible = opened, disabled = locked,
+        get = function() return (N.Get().categories[c] or {}).maximum or "emergency" end, set = function(v) return N.Set("category", c, { maximum = v ~= "emergency" and v or false }) end }
+    items[#items + 1] = lookRow(c .. ".look", { locks = true, visible = function() return opened() and id() ~= nil end, scope = id, disabled = locked,
+        mine = function() return display() or {} end, write = write,
+        sample = function() N.Sample(c) end, move = function() N.Move(id()) end, place = function() write(free()) end })
 end
 
 local function addonItems(items)
@@ -332,10 +325,12 @@ local function addonItems(items)
     -- A row that was drawn for another addon or profile must not write to this one.
     local function scope() return pick() .. "\n" .. tostring(mine().scope) end
     local function add(item) items[#items + 1] = item end
-    add({ heading = L["By addon"], rule = true, visible = some })
+    add({ heading = L["By addon"], visible = some })
     add({ kind = "choice", fieldKey = "addon", title = L["Addon"], choices = addons, visible = some, get = pick, set = function(id) addon = id; refresh() end })
     add({ kind = "check", fieldKey = "addon.shown", title = L["Show on screen"], visible = some, disabled = locked, scope = scope,
         get = function() return not mine().muted end, set = function(on) return N.Set("addon", addon, { muted = not on }) end })
+    add({ kind = "choice", fieldKey = "addon.maximum", title = L["Highest level"], choices = limits(), visible = some, disabled = locked, scope = scope,
+        get = function() return mine().maximum or "emergency" end, set = function(v) return N.Set("addon", addon, { maximum = v ~= "emergency" and v or false }) end })
     add({ kind = "choice", fieldKey = "addon.category", title = L["Category"], choices = categories, visible = some, disabled = locked, scope = scope,
         get = function()
             local sent = mine().defaultCategory
@@ -347,6 +342,16 @@ local function addonItems(items)
             return now or "*sent"
         end,
         set = function(c) return N.Set("addon", addon, { category = c ~= "*sent" and c or false }) end })
+    -- The own group belongs to the profile of that addon, which a newer version can have saved.
+    local function fixed() return locked() or mine().readOnly and L["These settings cannot be changed now."] or nil end
+    local function write(fields) return N.Set("addon", addon, fields) end
+    add({ kind = "check", fieldKey = "addon.own", title = L["Show in its own group"], help = L["Gives this addon its own place and look."], disabled = fixed, scope = scope,
+        visible = function() return some() and not mine().temporary end, get = function() return mine().detached == true end,
+        set = function(on) return write({ detached = on }) end })
+    local full = type(N.handle.MoveAddon) == "function" -- a library without it cannot move or lock the group from here
+    add(lookRow("addon.look", { locks = full, visible = function() return some() and mine().detached == true end, scope = scope, disabled = fixed, mine = mine, write = write,
+        sample = full and function() N.handle.SampleAddon(addon) end or nil, move = full and function() N.handle.MoveAddon(addon) end or nil,
+        place = full and function() write(free()) end or nil }))
     add({ actions = { { title = L["More choices for each addon"], run = N.OpenShared } }, visible = function() return (some() or N.Get().mutedSamples == true) and N.CanOpen() end })
 end
 
@@ -359,31 +364,45 @@ function N.Chosen()
     return n
 end
 
+-- How many categories have their own group, and how many are muted.
+local function split()
+    local all, apart, muted = N.Get(), 0, 0
+    for _, c in ipairs(ns.CATEGORIES) do
+        if placeOf(all, c) then apart = apart + 1 end
+        if (all.categories[c] or {}).muted then muted = muted + 1 end
+    end
+    return apart, muted
+end
+
+-- Whether the Notices tab can be offered: it changes the main group, also for other addons.
+function N.Tunable()
+    local all, source = N.Get(), N.Source()
+    return all ~= nil and not all.readOnly and source ~= nil and type(source.SettingsTab) == "function"
+end
+
+function N.OpenNotices() ns.Settings.Open("appearance", "notices") end
+
 function N.Items()
     N.Join()
     local about = { description = L["Notices that addons send through LibThatThat show here. Lines from chat show here too, when MissedThat has a clear reason or you turned on their toast."] }
     if not N.Get() then return { about, { description = L["Update LibThatThat to place notices on the screen."] } } end
-    local function get(key) return function() return N.Get()[key] end end
-    local function set(key) return function(v) return N.Set("look", nil, { [key] = v }) end end
     local items = {
         about,
         { description = L["None of your addons sends shared notices yet. What you choose here counts once one does."], visible = function() return next(N.Get().sources) == nil end },
         { description = L["A newer version saved these settings. You can see them here, but not change them. Update MissedThat to change them."],
             visible = function() return N.Get().readOnly end },
-        percent("scale", L["Size"], 50, 200, get("scale"), set("scale")),
-        { actions = { { title = L["Move on screen"], disabled = fighting, run = function() N.Move() end }, { title = L["Show a sample"], run = function() N.Sample() end },
-            { title = L["Reset position"], disabled = locked, run = function() N.Set("look", nil, { point = false, x = false, y = false }) end } } },
+        { actions = { { title = L["Open notice settings"], run = N.OpenNotices } }, visible = N.Tunable },
         { description = L["Samples and toasts from chat are muted. Press More choices for each addon and turn off Mute for MissedThat."], visible = function() return N.Get().mutedSamples == true end },
-        { heading = L["Lines from chat"], rule = true },
+        { heading = L["Lines from chat"] },
         { kind = "check", fieldKey = "toasts", title = L["Show lines from chat as toasts"], disabled = locked,
             get = function() return not S.account.noToasts end, set = function(on) S.account.noToasts = not on or nil; return true end },
-        { kind = "check", fieldKey = "toasts.auto", title = L["Choose toasts for me"], visible = function() return not S.account.noToasts end, disabled = locked,
+        { kind = "check", fieldKey = "toasts.auto", title = L["Choose toasts for me"], help = L["Shows a line that comes with something in the game, such as loot, a quest or your group."], visible = function() return not S.account.noToasts end, disabled = locked,
             get = function() return not S.account.noAutoToasts end, set = function(on) S.account.noAutoToasts = not on or nil; return true end },
-        { description = L["Shows lines that usually come with something in the game, such as loot, a quest or your group, and what an addon says for the first time at login. The same addon and reason show at most once in 5 minutes. Guesses, replies, errors and routine lines stay in the history only."],
+        { description = L["The same addon and reason show at most once in 5 minutes. Guesses, replies, errors and routine lines stay in the history only."],
             visible = function() return not S.account.noToasts and not S.account.noAutoToasts end },
         { description = L["Press Toast beside a line in the history to turn its toast on or off."] },
         { actions = { { title = L["See what I chose"], run = function() ns.Window.Show(); ns.Window.Find({ toast = true }) end } }, visible = function() return N.Chosen() > 0 end },
-        { heading = L["Quick layouts"], rule = true },
+        { heading = L["Quick layouts"] },
         { fieldKey = "layouts", create = function(parent)
             return assert(ns.LTTProvider(20, "NewChoiceCards")).NewChoiceCards(parent, {
                 { id = "one", title = L["One group"], description = L["Everything together"] },
@@ -392,30 +411,11 @@ function N.Items()
             }, function(id) return N.Layout() == id, locked() end, N.Arrange)
         end },
         { actions = { { title = L["Undo the quick layout"], disabled = locked, run = N.Undo } }, visible = N.CanUndo },
-        { fieldKey = "categories", create = function(parent)
-            local row = assert(ns.LTTProvider(20, "NewSectionHeading")).NewSectionHeading(parent)
-            function row.Refresh(width)
-                local all, apart, muted = N.Get(), 0, 0
-                for _, c in ipairs(ns.CATEGORIES) do
-                    if placeOf(all, c) then apart = apart + 1 end
-                    if (all.categories[c] or {}).muted then muted = muted + 1 end
-                end
-                return row.Render(width, apart + muted > 0 and L["By category (%d separate, %d muted)"]:format(apart, muted) or L["By category"], true)
-            end
-            return row
-        end },
+        { heading = L["By category"] },
+        ns.Settings.Live(function() return L["%d separate, %d muted"]:format(split()) end, function() local apart, muted = split(); return apart + muted > 0 end),
         { description = L["Muted notices are still saved. Find them in the history with Show hidden."] },
     }
     for _, c in ipairs(ns.CATEGORIES) do categoryItems(items, c) end
-    for _, item in ipairs({
-        { heading = L["Stack"], rule = true },
-        { kind = "range", fieldKey = "rows", title = L["Most notices at once"], min = 1, max = 20, step = 1, exact = true, disabled = locked, get = get("rows"), set = set("rows") },
-        { kind = "choice", fieldKey = "grow", title = L["Stack direction"], disabled = locked,
-            choices = { { id = "auto", title = L["Automatic"] }, { id = "up", title = L["Up"] }, { id = "down", title = L["Down"] } },
-            get = function() return N.Get().grow or "auto" end, set = function(v) return N.Set("look", nil, { grow = v ~= "auto" and v or false }) end },
-        percent("opacity", L["Background opacity"], 0, 100, get("opacity"), set("opacity")),
-        tones("", function(key) return N.Get()[key] end, function(fields) return N.Set("look", nil, fields) end),
-    }) do items[#items + 1] = item end
     addonItems(items)
     return items
 end

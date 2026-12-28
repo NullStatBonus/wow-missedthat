@@ -166,7 +166,10 @@ local function open(saved)
 end
 
 function Store.Load()
+    local known = type(MissedThatDB) == "table"
     local account, save = open(MissedThatDB)
+    -- A player from before Classic became the first look keeps Black, which was never saved as a choice.
+    if account.theme == nil then account.theme = known and "black" or "classic" end
     if save then MissedThatDB = account end
     Store.readOnly = not save
     Store.newer = not save and "account" or nil -- which saved data came from a newer version

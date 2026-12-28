@@ -32,8 +32,23 @@ local function choose(ctx, key, title) local row = field(ctx, key); pick(ctx, ro
 -- The list and the switch in the row of a category.
 local function group(ctx, c, title) local g = field(ctx, c).group; pick(ctx, g.buttons[1], g.menu, title) end
 local function groupOf(ctx, c) return field(ctx, c).group.buttons[1].title:GetText() end
-local function switch(ctx, c) field(ctx, c).shown.buttons[1]:Click(); ctx.advance(0.3) end
+local function switch(ctx, c) field(ctx, c).shown.control:Click(); ctx.advance(0.3) end
 local function layout(ctx, n) field(ctx, "layouts").buttons[n]:Click(); ctx.advance(0.3) end
+-- What a player reads and clicks in the look of a group: find(row, title) is the smallest frame with that text.
+local function find(row, title)
+    local function look(f)
+        for _, r in ipairs({ f:GetRegions() }) do if r:GetObjectType() == "FontString" and r:IsVisible() and r:GetText() == title then return f end end
+        for _, c in ipairs({ f:GetChildren() }) do local got = c:IsVisible() and look(c); if got then return got end end
+    end
+    return row and look(row.frame) or nil
+end
+local function box(row, title)
+    local function edit(f) for _, c in ipairs({ f:GetChildren() }) do local got = c:GetObjectType() == "EditBox" and c or edit(c); if got then return got end end end
+    local f = assert(find(row, title), title); return edit(f)
+end
+local function value(ctx, key, title) return box(field(ctx, key), title):GetText() end
+local function enter(ctx, key, title, text) local b = box(field(ctx, key), title); b:SetText(text); ctx.advance(0.1); b:GetScript("OnEnterPressed")(b); ctx.advance(0.3) end
+local function press(ctx, key, title) assert(find(field(ctx, key), title), title):Click(); ctx.advance(0.3) end
 -- The samples that were sent since the last call: [category] = detail.
 local function samples(ctx)
     local lib, got = LibStub("LibThatThat-1.0"), {}
@@ -57,7 +72,10 @@ ct.test("on screen: the look of all notices is saved for the account", strict, f
     ctx.eq(all.rows, 5, "rows"); ctx.eq(all.scale, 1.2, "size"); ctx.eq(all.grow, "up", "direction")
     N.Set("look", nil, { grow = false }); ctx.eq(N.Get().grow, nil, "back to automatic"); ctx.eq(N.Get().rows, 5, "the rest stays")
     ctx.eq(MissedThatDB.notices.shared.rows, 5, "saved")
-    choose(ctx, "grow", "Down"); ctx.eq(N.Get().grow, "down", "by click")
+    for _, title in ipairs({ "Size", "Stack direction", "Show at once", "Move" }) do ctx.ok(not shown(ctx, title), title .. " is only on the Notices tab") end
+    N.OpenNotices(); ctx.advance(0.3); local O = ctx.ns.Settings
+    ctx.eq(O.window.id, "appearance", "the button leads there"); ctx.eq(O.tab, "notices", "to that tab"); ctx.ok(find(O.window, "Stack direction"), "with the look of the main group")
+    O.Open("home"); O.Open("appearance"); ctx.eq(O.tab, nil, "later the page starts with its first tab")
 end)
 
 ct.test("on screen: a category gets its own group from the closed row, shares one, and goes back", strict, function(ctx)
@@ -68,28 +86,40 @@ ct.test("on screen: a category gets its own group from the closed row, shares on
     ctx.ok(all.displays[id].point, "a free place"); ctx.eq(groupOf(ctx, "combat"), "Own toast group", "said")
     ctx.eq(samples(ctx).combat, "Combat", "a sample shows where"); ctx.eq(N.Place("combat", "*new"), true, "again"); ctx.eq(N.Get().categories.combat.display, id, "keeps its group")
     group(ctx, "loot", "With Combat")
-    ctx.eq(N.Get().categories.loot.display, id, "shared"); ctx.eq(groupOf(ctx, "loot"), "With Combat", "said"); ctx.ok(shown(ctx, "2 separate, 0 muted"), "counted")
+    ctx.eq(N.Get().categories.loot.display, id, "shared"); ctx.eq(groupOf(ctx, "loot"), "With Combat", "said"); ctx.ok(find(ctx.ns.Settings.window, "2 separate, 0 muted"), "counted")
     group(ctx, "loot", "Own toast group"); ctx.ok(N.Get().categories.loot.display ~= id, "apart again")
     group(ctx, "loot", "With the others"); group(ctx, "combat", "With the others")
     ctx.eq(next(N.Get().displays), nil, "no empty group stays")
 end)
 
 ct.test("on screen: a group has its own size, or follows the main one", strict, function(ctx)
-    local N = open(ctx); N.Toggle("combat"); ctx.eq(field(ctx, "combat.scale"), nil, "no size without a group"); group(ctx, "combat", "Own toast group")
+    local N = open(ctx); N.Toggle("combat"); ctx.eq(field(ctx, "combat.look"), nil, "no look without a group"); group(ctx, "combat", "Own toast group")
     local function display() local all = N.Get(); return all.displays[all.categories.combat.display] end
     local x = display().x
     N.Set("look", nil, { scale = 1.5 })
-    ctx.eq(display().scale, nil, "follows"); ctx.eq(select(2, next(field(ctx, "combat.scale").inputs)):GetText(), "150", "and shows what it follows")
-    N.Set("display", N.Get().categories.combat.display, { scale = 0.8 }); ctx.eq(N.Get().scale, 1.5, "only that group")
-    field(ctx, "combat.scale").reset:Click(); ctx.eq(display().scale, nil, "follows again"); ctx.eq(display().x, x, "same place")
+    ctx.eq(display().scale, nil, "follows"); ctx.eq(value(ctx, "combat.look", "Size"), "150", "and shows what it follows")
+    enter(ctx, "combat.look", "Size", "80"); ctx.eq(display().scale, 0.8, "its own"); ctx.eq(N.Get().scale, 1.5, "only that group")
+    press(ctx, "combat.look", "Default look"); ctx.eq(display().scale, nil, "follows again"); ctx.eq(display().x, x, "same place")
+end)
+
+ct.test("on screen: a category group can be locked, sampled and put back", strict, function(ctx)
+    local N = open(ctx); N.Toggle("combat"); group(ctx, "combat", "Own toast group"); local id = N.Get().categories.combat.display
+    local function display() return N.Get().displays[id] end
+    local x, y = display().x, display().y
+    samples(ctx); press(ctx, "combat.look", "Show sample"); ctx.eq(samples(ctx).combat, "Combat", "a sample")
+    N.Set("display", id, { point = "CENTER", x = 11, y = 12 }); press(ctx, "combat.look", "Reset position")
+    ctx.ok(display().x ~= 11 and display().y ~= 12, "a free place again")
+    N.Set("display", id, { locked = true }); x, y = display().x, display().y; ctx.advance(0.3)
+    press(ctx, "combat.look", "Reset position"); ctx.eq(display().x, x, "locked: stays"); ctx.eq(display().y, y, "locked: stays")
+    ctx.eq(select(2, N.Move(id)), "locked", "and does not move"); press(ctx, "combat.look", "Default look"); ctx.eq(display().locked, true, "the look does not unlock it")
 end)
 
 ct.test("on screen: mute from the closed row, and the urgency limit", strict, function(ctx)
     local N = open(ctx); local src = join("SellThat", "money")
-    N.Toggle("money"); choose(ctx, "money.maximum", "Up to Low"); ctx.eq(N.Get().categories.money.maximum, "low", "limit")
+    N.Toggle("money"); choose(ctx, "money.maximum", "Low"); ctx.eq(N.Get().categories.money.maximum, "low", "limit")
     N.Toggle("money"); ctx.ok(field(ctx, "money").name.buttons[1].title:GetText():find("Sales and money: Up to Low", 1, true), "said in the closed row")
     switch(ctx, "money"); ctx.eq(N.Get().categories.money.muted, true, "muted"); ctx.eq(N.Get().categories.money.maximum, "low", "the limit stays")
-    ctx.eq(select(2, src.Send({ type = "sold", title = "3 sold" })), "muted", "not shown"); ctx.ok(shown(ctx, "0 separate, 1 muted"), "counted")
+    ctx.eq(select(2, src.Send({ type = "sold", title = "3 sold" })), "muted", "not shown"); ctx.ok(find(ctx.ns.Settings.window, "0 separate, 1 muted"), "counted")
     switch(ctx, "money"); ctx.ok(not N.Get().categories.money.muted, "shown again")
     N.Toggle("money"); choose(ctx, "money.maximum", "No limit"); ctx.eq(N.Get().categories.money.maximum, nil, "no limit")
 end)
@@ -195,7 +225,7 @@ end)
 
 ct.test("on screen: in a narrow window the list and the switch go below the name", strict, function(ctx)
     open(ctx); local row = field(ctx, "world"); local wide = row.Refresh(560); local narrow = row.Refresh(300)
-    ctx.ok(narrow > wide, "a second line"); ctx.ok(row.group.frame:GetWidth() + row.shown.frame:GetWidth() <= 300, "both fit")
+    ctx.ok(narrow > wide, "a second line"); ctx.ok(row.group.frame:GetWidth() + row.shown.frame:GetWidth() <= 300, "both fit"); ctx.ok(find(row.shown, "On screen"), "the check box says what it does")
 end)
 
 ct.test("on screen: the test plan hears which category moved, which layout came, and whether a sample shows", strict, function(ctx)
@@ -212,13 +242,12 @@ ct.test("on screen: says why no sample shows when MissedThat is muted in the lib
     ctx.ok(button and button:IsVisible(), "the button it names is there, also when no addon sends")
 end)
 
-ct.test("on screen: text, icons and the background color can change for all and for one group", strict, function(ctx)
-    local N = open(ctx); join("KeepThat", "loot")
-    for _, key in ipairs({ "textOpacity", "iconOpacity", "color" }) do ctx.ok(field(ctx, key), key .. " for all"); ctx.eq(field(ctx, "combat." .. key), nil, key .. " not without an own group") end
-    N.Set("look", nil, { textOpacity = 0.7, color = { 0.1, 0.2, 0.3 } }); ctx.eq(N.Get().textOpacity, 0.7, "text"); ctx.eq(N.Get().iconOpacity, 0.7, "icons follow the text"); ctx.eq(N.Get().color[3], 0.3, "color")
+ct.test("on screen: text, icons and the background color can change for one group", strict, function(ctx)
+    local N = open(ctx)
+    N.Set("look", nil, { textOpacity = 0.7, color = { 0.1, 0.2, 0.3 } }); ctx.eq(N.Get().iconOpacity, 0.7, "icons follow the text")
     group(ctx, "combat", "Own toast group"); N.Toggle("combat"); local id = N.Get().categories.combat.display
-    for _, key in ipairs({ "textOpacity", "iconOpacity", "color" }) do ctx.ok(field(ctx, "combat." .. key), key .. " for the group") end
-    N.Set("display", id, { textOpacity = 0.4, color = { 1, 0, 0 } }); ctx.eq(N.Get().displays[id].textOpacity, 0.4, "its own"); ctx.eq(N.Get().textOpacity, 0.7, "not the others")
+    ctx.eq(value(ctx, "combat.look", "Icon opacity"), "70", "follows"); enter(ctx, "combat.look", "Text opacity", "40"); N.Set("display", id, { color = { 1, 0, 0 } })
+    ctx.eq(N.Get().displays[id].textOpacity, 0.4, "its own"); ctx.eq(N.Get().textOpacity, 0.7, "not the others"); ctx.eq(value(ctx, "combat.look", "Icon opacity"), "40", "icons follow their group")
     layout(ctx, 1); N.Undo(); ctx.eq(N.Get().displays[id].textOpacity, 0.4, "undo brings the text back"); ctx.eq(N.Get().displays[id].color[1], 1, "and the color")
 end)
 
@@ -230,17 +259,41 @@ ct.test("on screen: the own look of an addon stays through a quick layout and it
 end)
 
 ct.test("on screen: an older copy of the library shows no controls that it does not have", strict, function(ctx)
-    ctx.advance(0.3); ctx.ns.OnScreen.Join(); local handle = ctx.ns.OnScreen.handle; local get = handle.Get
-    handle.Get = function() local all = get(); all.textOpacity, all.iconOpacity = nil, nil; return all end
-    open(ctx); for _, key in ipairs({ "textOpacity", "iconOpacity", "color" }) do ctx.eq(field(ctx, key), nil, key) end; ctx.ok(field(ctx, "opacity"), "the rest stays")
+    LibStub("LibThatThat-1.0").NewLookSettings = nil
+    local N = open(ctx); N.Toggle("combat"); group(ctx, "combat", "Own toast group"); ctx.eq(field(ctx, "combat.look"), nil, "no look"); ctx.ok(field(ctx, "combat.maximum"), "the rest stays")
 end)
 
 ct.test("on screen: each group has its own number of notices, 3 until the player chooses", strict, function(ctx)
-    local N = open(ctx); N.Set("look", nil, { rows = 7 }); ctx.eq(field(ctx, "combat.rows"), nil, "not without an own group")
+    local N = open(ctx); N.Set("look", nil, { rows = 7 })
     group(ctx, "combat", "Own toast group"); N.Toggle("combat"); local id = N.Get().categories.combat.display
-    local item = field(ctx, "combat.rows"); ctx.ok(item, "offered"); ctx.eq(item.inputs.value:GetText(), "3", "3, not the main number")
-    item.inputs.value:SetText("5"); ctx.advance(0.1); item.inputs.value:GetScript("OnEnterPressed")(item.inputs.value); ctx.advance(0.3)
-    ctx.eq(N.Get().displays[id].rows, 5, "its own"); ctx.eq(N.Get().rows, 7, "the main number stays"); ctx.eq(field(ctx, "combat.rows").inputs.value:GetText(), "5", "shown")
+    ctx.eq(value(ctx, "combat.look", "Show at once"), "3", "3, not the main number")
+    enter(ctx, "combat.look", "Show at once", "5"); ctx.eq(N.Get().displays[id].rows, 5, "its own"); ctx.eq(N.Get().rows, 7, "the main number stays")
     layout(ctx, 1); N.Undo(); ctx.eq(N.Get().displays[id].rows, 5, "undo brings it back")
-    field(ctx, "combat.rows").reset:Click(); ctx.advance(0.3); ctx.eq(N.Get().displays[id].rows, nil, "reset"); ctx.eq(field(ctx, "combat.rows").inputs.value:GetText(), "3", "3 again")
+    press(ctx, "combat.look", "Default look"); ctx.eq(N.Get().displays[id].rows, nil, "reset"); ctx.eq(value(ctx, "combat.look", "Show at once"), "3", "3 again")
+end)
+
+ct.test("on screen: one addon gets its own group with its own look", strict, function(ctx)
+    local N = open(ctx); join("SellThat", "money"); join("KeepThat", "loot"); ctx.advance(0.3); choose(ctx, "addon", "SellThat")
+    local function mine() return N.Get().sources.SellThat end
+    ctx.eq(field(ctx, "addon.look"), nil, "not yet"); field(ctx, "addon.own").control:Click(); ctx.advance(0.3); ctx.eq(mine().detached, true, "its own group")
+    enter(ctx, "addon.look", "Size", "120"); enter(ctx, "addon.look", "Background opacity", "50"); enter(ctx, "addon.look", "Show at once", "2")
+    ctx.eq(mine().scale, 1.2, "size"); ctx.eq(mine().opacity, 0.5, "background"); ctx.eq(mine().rows, 2, "number"); ctx.eq(N.Get().scale, 1, "only that addon")
+    choose(ctx, "addon.maximum", "Low"); ctx.eq(mine().maximum, "low", "level")
+    choose(ctx, "addon", "KeepThat"); ctx.eq(field(ctx, "addon.look"), nil, "the other one has none"); choose(ctx, "addon", "SellThat"); ctx.eq(value(ctx, "addon.look", "Size"), "120", "and this one keeps its look")
+    press(ctx, "addon.look", "Default look"); ctx.eq(mine().scale, nil, "default"); ctx.eq(mine().maximum, "low", "the level stays"); ctx.eq(mine().detached, true, "still its own group")
+    field(ctx, "addon.own").control:Click(); ctx.advance(0.3); ctx.ok(not mine().detached, "back with the others")
+end)
+
+ct.test("on screen: the group of one addon can be sampled, moved, locked and put back", strict, function(ctx)
+    local N = open(ctx); join("SellThat", "money"); ctx.advance(0.3); field(ctx, "addon.own").control:Click(); ctx.advance(0.3)
+    local function mine() return N.Get().sources.SellThat end
+    local heard; local h = LibStub("LibThatThat-1.0").ObserveNotices("Test", function(event, r) if r.source == "SellThat" or r.sourceTitle == "SellThat" then heard = r.temporary end end)
+    press(ctx, "addon.look", "Show sample"); ctx.eq(heard, true, "a temporary sample of that addon"); h.Release()
+    local moved, reset, real, write = 0, 0, N.handle.MoveAddon, N.handle.SetAddon
+    N.handle.MoveAddon = function(id) moved = moved + 1; ctx.eq(id, "SellThat", "that addon"); return real(id) end
+    N.handle.SetAddon = function(id, fields) if fields.point == false then reset = reset + 1 end; return write(id, fields) end
+    press(ctx, "addon.look", "Reset position"); ctx.eq(reset, 1, "a free place")
+    ctx.ok(find(field(ctx, "addon.look"), "Lock position"), "offered"); ctx.eq(N.Set("addon", "SellThat", { locked = true }), true, "locked"); ctx.advance(0.3); ctx.eq(mine().locked, true, "said")
+    press(ctx, "addon.look", "Move"); press(ctx, "addon.look", "Reset position"); ctx.eq(moved, 0, "locked: does not move"); ctx.eq(reset, 1, "nor go back"); ctx.eq(select(2, real("SellThat")), "locked", "why")
+    N.Set("addon", "SellThat", { locked = false }); ctx.advance(0.3); press(ctx, "addon.look", "Move"); ctx.eq(moved, 1, "moves again")
 end)

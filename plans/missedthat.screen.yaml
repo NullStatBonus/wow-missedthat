@@ -63,15 +63,16 @@ sections:
     action:
       kind: manual
       text:
-      - Press Run to open the On screen page.
-      - Press Move on screen near the top.
+      - Press Run to open the Appearance page.
+      - Click Notices at the top.
+      - Press Move below the settings.
       - Drag the sample notice to another place.
       - Press Cancel next to the sample.
-      commands: [/missedthat settings screen]
+      commands: [/missedthat settings appearance]
     expect: A sample notice appears, follows your mouse and disappears. Press Pass.
     verify: [player, assertions]
     assertions:
-    - { kind: fact, source: facts, addon: MissedThat, key: settings, op: eq, value: screen, label: The On screen page opened }
+    - { kind: fact, source: facts, addon: MissedThat, key: settings, op: eq, value: appearance, label: The Appearance page opened }
     notes: Only the player can see the sample follow the mouse.
   - id: mts.s2.2
     title: Give a category its own toast group and take it back
@@ -81,6 +82,7 @@ sections:
     action:
       kind: manual
       text:
+      - Click On screen at the left.
       - Scroll down to By category.
       - Open the list next to Combat and choose Own toast group.
       - Scroll up and click One group below Quick layouts.

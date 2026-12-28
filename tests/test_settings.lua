@@ -33,10 +33,26 @@ ct.test("settings: the history is deleted only after a question", strict, functi
     ctx.eq(#(S.View()), 1, "still there"); O.ask.confirm:Click(); ctx.advance(0.1); ctx.eq(#(S.View()), 0, "deleted")
 end)
 
-ct.test("settings: a theme is saved, and black is the default", strict, function(ctx)
+ct.test("settings: a theme is saved, and a new player starts with Classic", strict, function(ctx)
     local O = ctx.ns.Settings
-    ctx.ns.Window.Show(); O.Open("appearance"); ctx.eq(O.themes.Selected(), "black", "default")
+    ctx.ns.Window.Show(); O.Open("appearance"); ctx.eq(O.themes.Selected(), "classic", "at first"); ctx.eq(O.Look(), nil, "nothing changed: 100% for the size and each opacity")
+    ctx.reload(); O = ctx.ns.Settings; O.Open("appearance"); ctx.eq(O.themes.Selected(), "classic", "also after a reload"); ctx.ns.Window.Show()
     O.themes.Select("frostguard"); ctx.advance(1); ctx.eq(ctx.ns.Store.account.theme, "frostguard", "saved"); ctx.ok(ctx.ns.Window.IsShown(), "the history stays open")
+end)
+
+ct.test("settings: pages and headings follow the settings standard", strict, function(ctx)
+    local O, lib, seen, order = ctx.ns.Settings, LibStub("LibThatThat-1.0"), {}, {}
+    local make = lib.NewSettingsWindow
+    lib.NewSettingsWindow = function(host)
+        ctx.eq(host.width, nil, "the size of the library"); ctx.eq(host.formLayout.maxWidth, 600, "width of the rows")
+        for _, page in ipairs(host.pages) do
+            order[#order + 1] = page.id; seen[page.id] = page.group
+            ctx.ok(page.help and #page.help <= 100 and select(2, page.help:gsub("%.", "")) == 1, page.id .. ": one short sentence")
+        end
+        return make(host)
+    end
+    O.Open("home"); ctx.eq(table.concat(order, " "), "home sources screen appearance advanced about", "order")
+    ctx.eq(seen.screen, "Setup", "On screen is a feature page"); ctx.eq(seen.appearance, "Display", "Appearance"); ctx.eq(seen.advanced, "Addon", "Advanced")
 end)
 
 -- The tabs of a page, in order: [n] = { id, title }.
@@ -58,7 +74,7 @@ end
 local function same(ctx, theme, when)
     local O, all = ctx.ns.Settings, ctx.ns.OnScreen
     O.Open("appearance"); ctx.advance(0.5)
-    ctx.eq(O.themes.Selected(), theme or "black", when .. ": the theme"); ctx.eq(O.themes.Joined(), false, when .. ": its own"); ctx.eq(ctx.ns.Store.account.theme, theme, when .. ": as it was saved")
+    ctx.eq(O.themes.Selected(), theme or "black", when .. ": the theme"); ctx.eq(O.themes.Joined(), false, when .. ": its own"); ctx.eq(ctx.ns.Store.account.theme, theme or "black", when .. ": saved")
     local style = O.themes.Style()
     if not theme then ctx.eq(table.concat(style["surface.panel.fill"], ","), "0,0,0", when .. ": black") end
     for _, key in ipairs({ "opacity", "textOpacity", "iconOpacity", "scale" }) do ctx.eq((style.look or {})[key], nil, when .. ": no change to windows, " .. key) end
@@ -86,7 +102,7 @@ ct.test("settings: a look that was reset stays reset", strict, function(ctx)
     local O = ctx.ns.Settings
     O.Open("appearance"); O.themes.SetLook({ opacity = 0.5, scale = 0.8 }); ctx.advance(1); ctx.reload(); O = ctx.ns.Settings
     O.Open("appearance"); ctx.eq(O.themes.Look().opacity, 0.5, "kept"); O.themes.SetLook({ opacity = false, scale = false }); ctx.advance(1); ctx.reload(); O = ctx.ns.Settings
-    O.Open("appearance"); ctx.eq(O.themes.Look().opacity, nil, "gone"); ctx.eq(O.themes.Look().scale, nil, "size too"); ctx.eq(O.themes.Selected(), "black", "the theme stays")
+    O.Open("appearance"); ctx.eq(O.themes.Look().opacity, nil, "gone"); ctx.eq(O.themes.Look().scale, nil, "size too"); ctx.eq(O.themes.Selected(), "classic", "the theme stays")
 end)
 
 ct.test("settings: another addon with the shared theme changes nothing here until the player joins", strict, function(ctx)
@@ -94,9 +110,9 @@ ct.test("settings: another addon with the shared theme changes nothing here unti
     local function other(id) local db = { look = {} }; return assert(lib.NewThemes({ id = id, addon = id, saved = db, look = function() return db.look end, get = function() return db.theme end, set = function(v) db.theme = v; return true end })) end
     local first = other("AAA"); local O = ctx.ns.Settings; O.Open("appearance"); ctx.advance(0.3); local last = other("ZZZ")
     first.Join(true); last.Join(true); first.SelectShared("frostguard"); first.SetLook({ opacity = 0.4 }, true); ctx.advance(1)
-    ctx.eq(O.themes.Selected(), "black", "still black"); ctx.eq(O.themes.Look().opacity, nil, "and as solid as before"); ctx.eq(last.Selected(), "frostguard", "the others share")
+    ctx.eq(O.themes.Selected(), "classic", "still its own"); ctx.eq(O.themes.Look().opacity, nil, "and as solid as before"); ctx.eq(last.Selected(), "frostguard", "the others share")
     O.themes.Join(true); ctx.advance(1); ctx.eq(O.themes.Selected(), "frostguard", "joined"); ctx.eq(O.themes.Look().opacity, 0.4, "with its look")
-    O.themes.Join(false); ctx.advance(1); ctx.eq(O.themes.Selected(), "black", "and back"); ctx.eq(ctx.ns.Store.account.theme, nil, "never saved over")
+    O.themes.Join(false); ctx.advance(1); ctx.eq(O.themes.Selected(), "classic", "and back"); ctx.eq(ctx.ns.Store.account.theme, "classic", "never saved over")
 end)
 
 ct.test("settings: an older copy of the library still shows the theme list", strict, function(ctx)
