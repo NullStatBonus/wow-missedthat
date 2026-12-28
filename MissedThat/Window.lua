@@ -727,7 +727,7 @@ end
 local function build()
     local why
     lib, why = ns.LTTProvider(20, "NewWindow", "NewList", "NewDrawer", "NewControl", "NewForm", "NewActionMenu", "NewConfirmation")
-    if not lib then print("MissedThat: " .. L["The window cannot open: %s"]:format(tostring(why))); return end
+    if not lib then ns.Say(L["The window cannot open: %s"]:format(tostring(why))); return end
     host.title = L["MissedThat"]
     local saved = S.account.window
     if type(saved) ~= "table" then saved = nil end

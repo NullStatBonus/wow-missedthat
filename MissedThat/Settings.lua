@@ -24,7 +24,7 @@ end
 -- Adds the window colors to the options of a window.
 function O.Dress(options)
     local all = themes()
-    if all then options.style = all.Style() elseif S.account.theme == "black" then options.rgb, options.popupRgb = { 0, 0, 0 }, { 0, 0, 0 } end
+    if all then options.style = all.Style() end
     return options
 end
 
@@ -45,7 +45,7 @@ local function live(say, visible)
         s:SetPoint("TOPLEFT"); s:SetJustifyH("LEFT"); s:SetWordWrap(true)
         return { frame = f, Refresh = function(width)
             s:SetWidth(width); s:SetText(say())
-            f:SetSize(width, s:GetStringHeight() + 6)
+            f:SetSize(width, s:GetStringHeight())
             return f:GetHeight()
         end }
     end }
@@ -60,10 +60,9 @@ function O.AskClear()
         confirm = function() S.Clear(); ns.Changed(true); O.Refresh() end })
 end
 
+-- The rows of the CLI tab and of /mst help. /missedthat is another spelling and needs no row.
 O.COMMANDS = {
-    { "/mst", L["Open or close the history."] }, { "/mst settings", L["Open settings."] },
-    { "/mst settings <page>", L["Open one page: home, sources, screen, appearance, advanced or about."] },
-    { "/missedthat", L["The same as /mst."] },
+    { "/mst", L["Open or close the history."] }, { "/mst settings <page>", L["Open a settings page."] }, { "/mst help", L["List the commands."] },
 }
 
 local function sources()
@@ -163,18 +162,32 @@ function O.Refresh()
     if O.window and O.window.frame:IsShown() and (O.window.id == "home" or O.window.id == "advanced") then O.window.Refresh() end
 end
 
+local function build()
+    if O.window then return true end
+    local lib, why = ns.LTTProvider(20, "NewSettingsWindow", "NewFormPage", "NewTabbedPage", "NewAbout", "NewCommandList", "NewConfirmation")
+    if not lib then ns.Say(L["The window cannot open: %s"]:format(tostring(why))); return end
+    local all = pages(lib)
+    O.ids = {}
+    for i, page in ipairs(all) do O.ids[i] = page.id end
+    O.window = assert(lib.NewSettingsWindow(O.Dress({ app = name, title = L["MissedThat"], addonTitle = L["Addon"], native = true,
+        icon = "Interface\\AddOns\\MissedThat\\Media\\icon.tga", formLayout = { headings = "rule", actions = "flow", maxWidth = 600 }, pages = all })))
+    return true
+end
+
 -- tab: "notices" opens that tab of the page Appearance.
 function O.Open(page, tab)
-    if not O.window then
-        local lib, why = ns.LTTProvider(20, "NewSettingsWindow", "NewFormPage", "NewTabbedPage", "NewAbout", "NewCommandList", "NewConfirmation")
-        if not lib then print("MissedThat: " .. L["The window cannot open: %s"]:format(tostring(why))); return end
-        O.window = assert(lib.NewSettingsWindow(O.Dress({ app = name, title = L["MissedThat"], addonTitle = L["Addon"], native = true,
-            icon = "Interface\\AddOns\\MissedThat\\Media\\icon.tga", formLayout = { headings = "rule", actions = "flow", maxWidth = 600 }, pages = pages(lib) })))
-    end
+    if not build() then return end
     page = strlower(strtrim(page or ""))
     O.window.Open(O.window.HasPage(page) and page or "home")
     if tab then O.tab = tab; O.window.Refresh() end
     ns.Report("settings", O.window.id)
+end
+
+-- What the player typed after "/mst settings".
+function O.Command(page)
+    if not build() then return end
+    if page ~= "" and not O.window.HasPage(strlower(page)) then return ns.Say(L["Unknown page. Pages: %s"]:format(table.concat(O.ids, ", "))) end
+    O.Open(page)
 end
 
 -- The entry in the game's own settings. It cannot be added in combat.

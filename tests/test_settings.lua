@@ -91,6 +91,38 @@ ct.test("settings: a help text is one sentence, and what shows on the screen is 
     b:Click(); ctx.advance(0.3); ctx.ok(W.Parts().rule.toast.frame:IsVisible(), "the rule is offered"); read(W.Parts().drawer.frame, "details")
 end)
 
+-- What a typed command prints.
+local function typed(ctx, text)
+    local said, real = {}, print
+    print = function(...) said[#said + 1] = table.concat({ ... }, " "):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") end
+    local ok, err = pcall(SlashCmdList.MISSEDTHAT, text); print = real; assert(ok, err); ctx.advance(0.1)
+    return said
+end
+
+ct.test("commands: help lists the rows of the CLI tab, and unknown words and pages get an answer", strict, function(ctx)
+    local O, W = ctx.ns.Settings, ctx.ns.Window
+    local help = typed(ctx, "Help")
+    ctx.eq(table.concat(help, "\n"), "[MissedThat] /mst  Open or close the history.\n[MissedThat] /mst settings <page>  Open a settings page.\n[MissedThat] /mst help  List the commands.", "help")
+    ctx.eq(#O.COMMANDS, #help, "the same rows")
+    ctx.eq(table.concat(typed(ctx, "nosuchcommand"), "\n"), "[MissedThat] Unknown command. Type /mst help.", "unknown command"); ctx.eq(W.IsShown(), false, "opens nothing")
+    ctx.eq(table.concat(typed(ctx, "settings nosuchpage"), "\n"), "[MissedThat] Unknown page. Pages: home, sources, screen, appearance, advanced, about", "unknown page")
+    ctx.ok(not O.window.frame:IsShown(), "no page opens")
+    ctx.eq(#typed(ctx, "settings"), 0, "no answer"); ctx.eq(O.window.id, "home", "Home"); ctx.ok(O.window.frame:IsShown(), "open")
+    ctx.eq(#typed(ctx, "settings About"), 0, "no answer"); ctx.eq(O.window.id, "about", "a page")
+    typed(ctx, " "); ctx.eq(W.IsShown(), true, "no word opens the history")
+end)
+
+ct.test("commands: our own answers do not come into the history, and other lines still do", strict, function(ctx)
+    require("capture_helpers").senders(); ctx.advance(1); local S = ctx.ns.Store; S.Clear()
+    SlashCmdList.MISSEDTHAT("help"); SlashCmdList.MISSEDTHAT("nosuchcommand"); ProbeSender.chat("one"); ctx.advance(1)
+    local rows = S.View({ hidden = true }); ctx.eq(#rows, 1, "one line"); ctx.eq(rows[1].entry.title, "one", "of the other addon")
+end)
+
+ct.test("settings: a sentence about the current state adds no space of its own", strict, function(ctx)
+    local row = ctx.ns.Settings.Live(function() return "one line" end).create(UIParent)
+    ctx.eq(row.Refresh(300), row.frame:GetRegions():GetStringHeight(), "as high as its text")
+end)
+
 -- The tabs of a page, in order: [n] = { id, title }.
 local function tabs(ctx)
     local out = {}
