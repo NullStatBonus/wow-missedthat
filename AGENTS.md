@@ -38,11 +38,20 @@ Never log character names or chat text.
 - Confirm a match on both clients. After a failure, rerun just the failed and affected cases.
 - Stage fresh. Time staging separately from one named test after a test edit and an addon edit before proposing reuse.
 - Save the test exit code before printing log excerpts. Wait on the existing job. Keep missing results pending.
-- Once the change is complete and focused tests pass, run `make check test plan CT="${CT_BIN:?}"` once.
-  Repeat only on request or for a required gate. Keep live evidence separate.
+- When the code is complete, use CT Visual in a browser to test the affected notice or capture view on Era and Forever.
+  Verify the changed state, clipping, overlap and expected interaction. HIGH confidence never waives this.
+  Fix defects and recheck affected cases. Missing, failed or incomplete browser checks block playtesting.
+  `make screens` renders Forever only. Verify the Era flow too. Keep live evidence separate.
+- After direct and visual checks pass, prepare the final build for an authorized install.
+- After owner playtest approval, open the PR and run the full suite once per piece of work alongside CI.
+  Use `make check test plan CT="${CT_BIN:?}"`. Record the tested commit in the PR. Count equivalent required checks where permitted.
+  Do not repeat the full suite for pushes, merges or fixes. Rerun failed and affected cases. Get fresh playtest approval for player-facing fixes.
+  When the full result and required CI are green, ask for separate merge approval.
+- For work with no playable changes, keep the applicable checks and approvals. Skip the game install and playtest.
+- Repeat a full run only by request or for a mandatory gate.
 
 ## Work
 - Track each piece of work in a GitHub issue and link its PR.
 - Pin CheckThat to its newest release by full commit SHA, the same in CI and release.
 - New files go in both TOC files in the same order.
-- Before an authorized install, back up the addon and its saved variables. Then verify the installed files.
+- Before an authorized install, back up only the saved variables. Then verify the installed files.
