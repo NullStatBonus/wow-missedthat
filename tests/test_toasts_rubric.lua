@@ -9,8 +9,11 @@ ct.test("toasts: the rubric shows what usually comes with a game event, not a co
     say(ctx, "no clue"); say(ctx, "no clue"); ctx.eq(#sent, 0, "a guess stays quiet")
     quest(ctx, "Quest 1 done"); ctx.eq(#sent, 1, "the first one can be the only one"); ctx.eq(sent[1].title, "Quest 1 done", "its text")
     quest(ctx, "Quest 2 done"); quest(ctx, "Quest 3 done"); ctx.eq(#sent, 1, "not again at once")
-    ctx.advance(T.PAUSE); quest(ctx, "Quest 4 done"); ctx.eq(#sent, 2, "again later")
-    ctx.eq(#(S.View({ search = "Quest" })), 4, "all of them are in the history")
+    -- The pause counts from the toast that was shown. A line that stayed quiet does not start it again.
+    ctx.advance(sent.first + 298 - GetTime()); quest(ctx, "Quest 4 done"); ctx.eq(#sent, 1, "quiet until the pause is over")
+    ctx.ok(GetTime() < sent.first + 300, "asked before its end")
+    ctx.advance(sent.first + 300.1 - GetTime()); quest(ctx, "Quest 5 done"); ctx.eq(#sent, 2, "again later"); ctx.eq(sent[2].title, "Quest 5 done", "the one after the pause")
+    ctx.eq(#(S.View({ search = "Quest" })), 5, "all of them are in the history")
     ctx.combat(true); ctx.combat(false); say(ctx, "a wolf died"); ctx.eq(#sent, 2, "fights come often, so once can be a coincidence")
     ctx.combat(true); ctx.combat(false); say(ctx, "a wolf died"); ctx.eq(#sent, 3, "twice is a reason")
 end)

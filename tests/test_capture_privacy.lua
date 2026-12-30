@@ -37,10 +37,8 @@ ct.test("protected: no source keeps protected text", { clients = { "forever" } }
         if pcall(ProbeSender[c[1]], secret, c[2]) then shown[#shown + 1] = name end
         ctx.eq(#drain(ctx), 0, name .. " entries")
     end
-    -- CheckThat 1.8.1 refuses protected text in LibSink before any hook. Newer ones show it from level 11, in both outputs. Pop-ups show it from level 10.
     table.sort(shown)
-    local list = table.concat(shown, " "):gsub("popup ", "")
-    ctx.ok(list == "ace chat error raid toast" or list == "ace chat error raid sinkError sinkNone toast", "sources that showed protected text: " .. list)
+    ctx.eq(table.concat(shown, " "), "ace chat error popup raid sinkError sinkNone toast", "sources that showed protected text")
     healthy(ctx)
 end)
 
