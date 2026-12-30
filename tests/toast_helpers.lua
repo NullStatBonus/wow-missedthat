@@ -11,7 +11,7 @@ local function start(ctx, realPause)
     local real = source.Send
     source.Send = function(n)
         local ok, why = real(n)
-        assert(ok and why == nil, "not shown: " .. tostring(why)); sent[#sent + 1] = n
+        assert(ok and why == nil, "not shown: " .. tostring(why)); sent[#sent + 1] = n; sent.first = sent.first or GetTime()
         return ok, why
     end
     return ctx.ns.Store, ctx.ns.Toasts, sent

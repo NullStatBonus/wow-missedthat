@@ -51,9 +51,9 @@ ct.test("sender: toasts, including repeats and queued ones", function(ctx)
         -- the simulator does not finish the toast's fade, so close the oldest toast by its own button
         local oldest = LibStub("LibToast-1.0").active_toasts[1]
         if oldest then oldest.dismiss_button:Click() end
-        ctx.advance(1)
-        for _, e in ipairs(drain(ctx)) do
+        for _, e in ipairs(drain(ctx)) do -- this also waits for the next toast
             local text = e.detail or e.title
+            ctx.eq(e.count, 1, "queued toast recorded once")
             ctx.eq(seen[text], nil, text .. " seen twice"); seen[text] = e.addon or "unknown"
         end
     end

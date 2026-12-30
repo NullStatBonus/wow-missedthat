@@ -42,12 +42,14 @@ end)
 
 ct.test("protected values are refused in every field", function(ctx)
     local S, real = open(ctx), issecretvalue
+    local entry, why
     issecretvalue = function(v) return v == "SECRET" or v == 777 end
-    for _, field in ipairs({ "addon", "name", "method", "sure", "type", "category", "title", "detail", "urgency", "result" }) do
-        local entry, why = S.Add(note("Fine", { [field] = "SECRET" }))
+    for _, field in ipairs({ "addon", "name", "method", "sure", "type", "category", "title", "detail", "urgency", "result", "by", "kind", "id" }) do
+        entry, why = S.Add(note("Fine", { [field] = "SECRET" }))
         ctx.eq(entry, nil, field .. " not saved"); ctx.eq(why, "protected", field .. " reason")
     end
     ctx.eq(select(2, S.Add(note("Fine", { image = 777 }))), "protected", "image")
+    entry, why = S.Add(note("Fine", { sent = 777 })); ctx.eq(entry, nil, "sent not saved"); ctx.eq(why, "protected", "sent reason")
     issecretvalue = real
     ctx.eq(#(S.View({ hidden = true })), 0, "nothing saved")
 end)
@@ -58,9 +60,10 @@ ct.test("protected values never reach rules or search", function(ctx)
     issecretvalue = function(v) return v == "SECRET" end
     S.SetRule(e, "addon", "category", "SECRET")
     ctx.eq(next(MissedThatDB.rules.addon), nil, "no rule saved")
-    for _, field in ipairs({ "search", "addon", "type", "urgency", "category", "hidden", "busy" }) do
+    for _, field in ipairs({ "search", "addon", "type", "urgency", "category", "hidden", "busy", "toast", "new" }) do
         ctx.eq(#(S.View({ [field] = "SECRET" })), 1, field .. " filter is ignored")
     end
+    S.Look(); ctx.eq(#(S.View({ new = "SECRET" })), 1, "new filter is ignored when all is read")
     issecretvalue = real
 end)
 
