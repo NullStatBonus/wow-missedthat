@@ -61,6 +61,6 @@ Never log character names or chat text.
 
 ## Work
 - Track each piece of work in a GitHub issue and link its PR.
-- Pin CheckThat to its newest release by full commit SHA, the same in CI and release.
+- Pin CheckThat to the latest stable commit on its `main` (its checks passed) by full SHA, the same in CI and release.
 - New files go in both TOC files in the same order.
 - Before an authorized install, back up only the saved variables. Then verify the installed files.

@@ -16,11 +16,11 @@ jobs:
         run: sh tools/package.sh release "$GITHUB_REF_NAME"
       - name: Install LuaJIT
         run: sudo apt-get update && sudo apt-get install -y luajit python3-venv
-      # The newest published CheckThat release. Use the same pin in every workflow.
+      # CheckThat main after v1.9.0, not a release. Use the same pin in every workflow.
       - uses: actions/checkout@v5
         with:
           repository: NullStatBonus/wow-checkthat
-          ref: 0463d7ce929e0216084e0ee798d174b4da5d78a6 # v1.9.0
+          ref: 00475281bc9532bc00636caeebf6c06720396df5 # main 2026-12-31, after v1.9.0 (PR 1290)
           path: .checkthat
       - run: .checkthat/tools/ct setup
       # The tests load Blizzard's own UI code. Never upload it or keep it in a cache.
