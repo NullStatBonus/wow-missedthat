@@ -118,3 +118,19 @@ ct.test("needs: keys, expiry, limits and damaged data", strict, function(ctx)
     ctx.ok(S.Keep(add("A", "mine"), "player"), "the player still can")
     table.insert(MissedThatHistory.needs, { title = 5 }); table.insert(MissedThatHistory.needs, "x"); S.Load(); ctx.eq(#S.Needs(), 51, "damaged ones are left out")
 end)
+
+ct.test("moments: after a reload in a fight, notices wait as well", strict, function(ctx)
+    local S, M, said = start(ctx)
+    local real, fighting = UnitAffectingCombat, true
+    UnitAffectingCombat = function() return fighting end
+    S.account.remind = "always"; ctx.fire("PLAYER_ENTERING_WORLD", false, true); ctx.eq(M.Paused(), true, "in a fight")
+    say(ctx, "x"); ctx.advance(3); ctx.eq(#said, 0, "waits"); fighting = false; ctx.fire("PLAYER_REGEN_ENABLED"); ctx.advance(M.SETTLE + 0.5); ctx.eq(said[1] and said[1].count, 1, "then the reminder")
+    UnitAffectingCombat = real
+end)
+
+ct.test("moments: a login tells what runs out soon, also when a fight was not looked at", strict, function(ctx)
+    local S, M, said = start(ctx)
+    ctx.combat(true); ctx.combat(false); ctx.advance(3); ctx.ok(S.Pending(), "an old fight")
+    S.Keep(S.Add({ addon = "A", method = "chat", title = "soon" }), "player", S.now() + 3600); M.Login(); ctx.advance(M.SETTLE + 0.5)
+    ctx.eq(said[1] and said[1].due, 1, "told"); ctx.eq(said[1].first.title, "soon", "which one")
+end)

@@ -29,7 +29,7 @@ local function heard(event, r, off, withChat, moment)
         if OVER[event] then entries[r.id] = false end
         return
     end
-    if r.temporary or r.private or withChat() or Capture.IsPlayerChat(r.title, r.detail) then entries[r.id] = e or false; return end
+    if r.temporary or r.private or withChat() or Capture.IsPlayerChat(r.title, r.detail) or Capture.IsPlayerChat(r.key, r.type) or Capture.IsPlayerChat(r.category, r.image) then entries[r.id] = e or false; return end
     -- Its addon also sent it straight to us. One of them is enough, and this one is on the screen already.
     local twin = not e and type(r.key) == "string" and S.FindKey(r.origin or r.source, r.key)
     if twin and twin.method == "api" and S.now() - twin.at <= 5 then twin.result = "shown"; entries[r.id] = false; return end

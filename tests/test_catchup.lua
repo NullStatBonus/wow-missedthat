@@ -90,3 +90,21 @@ ct.test("game: mail that runs out, without its sender or subject", strict, funct
     box = {}; ctx.fire("MAIL_INBOX_UPDATE"); ctx.eq(#S.Needs(), 0, "taken out")
     GetInboxNumItems, GetInboxHeaderInfo = items, info
 end)
+
+ct.test("catchup: what comes while the panel is open stays new when it closes", strict, function(ctx)
+    local S, U, M = start(ctx)
+    S.account.remind = "always"; fight(ctx, "one"); U.Open(); ctx.advance(0.5)
+    ctx.combat(true); ctx.advance(0.1); U.Open(); ctx.advance(0.5); ctx.ok(U.IsShown(), "opened in the fight")
+    S.Add({ addon = "ProbeSender", method = "chat", title = "late", moment = M.Id() }); U.Close()
+    ctx.eq(#M.Rows(), 1, "one is left"); ctx.eq(M.Rows()[1].entry.title, "late", "the one that was not shown"); ctx.combat(false)
+end)
+
+ct.test("game: a new summon comes after the last one was finished, and one taken back at once is not kept", strict, function(ctx)
+    local S = start(ctx)
+    local real = C_SummonInfo.GetSummonConfirmTimeLeft
+    C_SummonInfo.GetSummonConfirmTimeLeft = function() return 120 end
+    ctx.fire("CONFIRM_SUMMON", 0, false); ctx.advance(0.5); S.Done(S.Needs()[1].nr, "player")
+    ctx.fire("CONFIRM_SUMMON", 0, false); ctx.advance(0.5); ctx.eq(#S.Needs(), 1, "again"); ctx.fire("CANCEL_SUMMON"); ctx.advance(0.5)
+    ctx.fire("CONFIRM_SUMMON", 0, false); ctx.fire("CANCEL_SUMMON"); ctx.advance(0.5); ctx.eq(#S.Needs(), 0, "over before it was saved")
+    C_SummonInfo.GetSummonConfirmTimeLeft = real
+end)

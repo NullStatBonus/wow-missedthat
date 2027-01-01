@@ -50,7 +50,7 @@ local function short(text, most)
 end
 
 local function keyOf(e)
-    return table.concat({ e.addon or e.name or "", e.method, e.later and e.later.type or e.type, e.category or "", e.title, e.detail or "", e.id or "", e.moment or "" }, "\1")
+    return table.concat({ e.addon or e.name or "", e.method, e.later and e.later.type or e.type, e.category or "", e.title, e.detail or "", e.id or "", e.moment or "", e.key or "" }, "\1")
 end
 
 local function cached(e)
@@ -496,7 +496,7 @@ function Store.Done(nr, by)
     local at, n = needAt(function(one) return one.nr == nr end)
     if at then
         table.remove(db.needs, at)
-        if by == "player" and n.key then db.finished[(n.addon or "") .. "\1" .. n.key] = Store.now() end
+        if by == "player" and n.key and n.method == "api" then db.finished[(n.addon or "") .. "\1" .. n.key] = Store.now() end
     end
     return n
 end
@@ -505,7 +505,6 @@ function Store.DoneKey(addon, key)
     local _, n = needAt(function(one) return one.addon == addon and one.key == key end)
     return n and Store.Done(n.nr)
 end
-function Store.HasKey(addon, key) return needAt(function(one) return one.addon == addon and one.key == key end) ~= nil end
 -- The newest saved notice with this key, other than one.
 function Store.FindKey(addon, key, one)
     for i = #list, 1, -1 do local e = list[i]; if e.key == key and e.addon == addon and e ~= one then return e end end

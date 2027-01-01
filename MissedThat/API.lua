@@ -4,11 +4,14 @@ local S, Capture = ns.Store, ns.Capture
 local API = { BURST = 10, EVERY = 1, LONGEST = 30 * 86400 } -- an addon may send BURST at once, and then one in EVERY seconds
 ns.API = API
 
-local senders = {} -- [folder] = { left, at, open }
+local senders = {} -- [folder] = { open, waiting = { [key] = its notice until the next frame } }
+local buckets = {} -- [folder] = { left, at }. A new registration does not fill it again.
 
-local function word(v, most) return v == nil or type(v) == "string" and #v <= most end
-local function allowed(from)
-    local now = GetTime()
+-- Only the title and the detail may hold links, and both are checked when all chat of the frame is known.
+local function word(v, most) return v == nil or type(v) == "string" and #v <= most and not v:find("|", 1, true) end
+local function long(v, most) return v == nil or type(v) == "string" and #v <= most end
+local function allowed(id)
+    local now, from = GetTime(), buckets[id]
     from.left, from.at = math.min(API.BURST, from.left + (now - from.at) / API.EVERY), now
     if from.left < 1 then return end
     from.left = from.left - 1
@@ -26,13 +29,14 @@ local function read(notice)
         n[field] = v
     end
     if type(n.title) ~= "string" or not n.title:find("%S") then return nil, "title" end
-    if not word(n.detail, 4000) or #n.title > 4000 then return nil, "detail" end
+    if not long(n.detail, 4000) or #n.title > 4000 then return nil, "detail" end
     if not word(n.key, 100) or n.key == "" then return nil, "key" end
     if (n.needs or n.open) and not n.key then return nil, "key" end
     if n.private and (n.needs or n.open) then return nil, "private" end -- what is not saved cannot wait
     local left = type(n.expires) == "number" and n.expires - S.now() -- a time as time() gives it
     if n.expires ~= nil and not (left and left > 0 and left <= API.LONGEST) then return nil, "expires" end
     for _, field in ipairs({ "type", "category", "urgency" }) do if not word(n[field], 40) then return nil, field end end
+    if n.image ~= nil and type(n.image) ~= "number" and not word(n.image, 260) then return nil, "image" end
     return n
 end
 
@@ -40,7 +44,7 @@ local function send(id, from, notice)
     if from.released then return nil, "released" end
     local n, why = read(notice)
     if not n then return nil, why end
-    if not allowed(from) then return nil, "flood" end
+    if not allowed(id) then return nil, "flood" end
     if S.off.api then return nil, "off" end
     -- Shown, and never saved. LibThatThat draws it, and keeps the player's mute and highest level for this addon.
     if n.private then
@@ -52,15 +56,18 @@ local function send(id, from, notice)
     local needs, expires = n.needs == true, n.expires and math.floor(n.expires)
     n.kind = n.type
     n.opens, n.open, n.needs, n.expires = n.open == true and from.open ~= nil, nil, nil, nil
+    if n.key then from.waiting[n.key] = n end
     -- The same key again is news about the same thing, so it takes the place of the old.
     n.saved = function(entry)
+        if n.key and from.waiting[n.key] == n then from.waiting[n.key] = nil end
+        entry.opens = n.opens or nil
         local old = entry.key and S.FindKey(id, entry.key, entry)
         if old then
             -- Sent through LibThatThat as well, which has shown it.
             if old.method == "libthatthat" and entry.at - old.at <= 5 then entry.result = "shown" end
             S.Remove(old)
         end
-        if needs then S.Keep(entry, "addon", expires) elseif entry.key then S.DoneKey(id, entry.key) end
+        if needs and not n.over then S.Keep(entry, "addon", expires) elseif entry.key then S.DoneKey(id, entry.key) end
     end
     Capture.Push("api", id, n)
     return true
@@ -69,9 +76,11 @@ end
 local function done(id, from, key)
     if from.released then return nil, "released" end
     if ns.Protected(key) or type(key) ~= "string" then return nil, "key" end
-    local found = S.DoneKey(id, key)
+    -- Sent in this frame, and over before it was saved.
+    local early, found = from.waiting[key], S.DoneKey(id, key)
+    if early then early.over = true; from.waiting[key] = nil end
     if found then ns.Changed() end
-    return found ~= nil
+    return found ~= nil or early ~= nil
 end
 
 -- Our errors never reach the caller.
@@ -104,11 +113,12 @@ local function register(id, options, caller)
     if ns.Protected(id) or type(id) ~= "string" then return nil, "id" end
     if not S.account then return nil, "loading" end
     -- Nobody can speak for another addon.
-    if caller.kind ~= "addon" or caller.addon ~= id then return nil, "caller" end
+    if caller.kind ~= "addon" or caller.addon ~= id or caller.direct ~= id then return nil, "caller" end
     local open = type(options) == "table" and rawget(options, "open") or nil
     if type(open) ~= "function" then open = nil end
-    local from = { left = API.BURST, at = GetTime(), open = open }
-    if senders[id] then from.left, from.at, senders[id].released = senders[id].left, senders[id].at, true end
+    local from = { open = open, waiting = {} }
+    buckets[id] = buckets[id] or { left = API.BURST, at = GetTime() }
+    if senders[id] then senders[id].released = true end
     senders[id] = from
     return {
         Send = function(notice) return counted(id, safe(send, id, from, notice)) end,

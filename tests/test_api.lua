@@ -41,6 +41,7 @@ ct.test("api: nobody speaks for another addon, and bad calls get a reason", stri
     local function why(n) return select(2, ProbeJoin.Tell(n)) end
     ctx.eq(why("x"), "notice", "no table"); ctx.eq(why({ title = " " }), "title", "blank"); ctx.eq(why({ title = "a", needs = true }), "key", "needs a key")
     ctx.eq(why({ title = "a", expires = 5 }), "expires", "past"); ctx.eq(why({ title = "a", key = 5 }), "key", "key"); ctx.eq(why({ title = "a", detail = {} }), "detail", "detail")
+    for _, field in ipairs({ "key", "type", "category", "image" }) do ctx.eq(why({ title = "a", [field] = "|Hplayer:Scout|h[Scout]|h" }), field, "no player link in " .. field) end
     ctx.eq(why(setmetatable({}, { __index = function() error("trap") end })), "title", "no code of the caller runs")
     ProbeJoin.Tell({ title = "|Hplayer:Scout|h[Scout]|h says hi" }); ctx.advance(1); ctx.eq(#(S.View({ hidden = true })), 0, "player chat is not kept")
     ProbeJoin.Leave(); ctx.eq(why({ title = "late" }), "released", "released"); ctx.eq(ctx.ns.Capture.errors, 0, "no errors")
@@ -51,6 +52,7 @@ ct.test("api: a flood is stopped, and comes back with time", strict, function(ct
     local sent, why = 0, nil
     for i = 1, 40 do local ok, reason = ProbeJoin.Tell({ title = "n" .. i }); if ok then sent = sent + 1 else why = reason end end
     ctx.eq(sent, 10, "burst"); ctx.eq(why, "flood", "reason")
+    ProbeJoin.Again(); ctx.eq(select(2, ProbeJoin.Tell({ title = "x" })), "flood", "a new registration does not help")
     ctx.advance(3); ctx.eq(ProbeJoin.Tell({ title = "later" }), true, "later")
     S.off.api = true; ctx.eq(select(2, ProbeJoin.Tell({ title = "x" })), "off", "the player turned it off")
 end)
@@ -83,4 +85,19 @@ ct.test("api: an author can check what came", strict, function(ctx)
     local id, good, bad, joined = ctx.ns.API.Check("probejoin")
     ctx.eq(id, "ProbeJoin", "found"); ctx.eq(good, 1, "good"); ctx.eq(bad, "title 1", "bad"); ctx.eq(joined, true, "registered")
     SlashCmdList.MISSEDTHAT("check ProbeJoin"); SlashCmdList.MISSEDTHAT("check Nobody")
+end)
+
+ct.test("api: two matters with the same words stay two, and one that is over at once is not kept", strict, function(ctx)
+    local S = start(ctx)
+    ProbeJoin.Tell({ title = "You won an item", key = "a", needs = true }); ProbeJoin.Tell({ title = "You won an item", key = "b", needs = true }); ctx.advance(1)
+    ctx.eq(#S.Needs(), 2, "two"); ctx.eq(ProbeJoin.Finish("b"), true, "the second"); ctx.eq(S.Needs()[1].key, "a", "the first stays")
+    ProbeJoin.Tell({ title = "Short", key = "c", needs = true }); ctx.eq(ProbeJoin.Finish("c"), true, "over in the same frame"); ctx.advance(1); ctx.eq(#S.Needs(), 1, "not kept")
+end)
+
+ct.test("api: a library on the way cannot take the name of the addon that called it", strict, function(ctx)
+    start(ctx)
+    local me, join = "[Interface/AddOns/MissedThat/API.lua]:1: in function\n", "[Interface/AddOns/ProbeJoin/ProbeJoin.lua]:5: in function\n"
+    ctx.eq(ctx.ns.FindSender(me .. join).direct, "ProbeJoin", "itself"); ctx.eq(ctx.ns.FindSender(me .. join .. "[Interface/AddOns/Other/Libs/AceAddon-3.0/AceAddon-3.0.lua]:9: in function").direct, "ProbeJoin", "called by a library")
+    local other = ctx.ns.FindSender(me .. "[Interface/AddOns/Other/Libs/Thing/Thing.lua]:2: in function\n" .. join)
+    ctx.eq(other.addon, "ProbeJoin", "the line would be its"); ctx.ok(other.direct ~= "ProbeJoin", "but it did not call")
 end)

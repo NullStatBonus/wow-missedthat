@@ -13,4 +13,5 @@ function ProbeJoin.Tell(notice)
 end
 function ProbeJoin.Finish(key) if missed then return missed.Done(key) end end
 function ProbeJoin.Leave() if missed then missed.Release() end end
+function ProbeJoin.Again() missed = MissedThat.Register(id) end
 function ProbeJoin.Pretend(other) return MissedThat.Register(other) end

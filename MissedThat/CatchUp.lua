@@ -14,6 +14,7 @@ local SAID = { fight = { L["1 notice during the fight."], L["%d notices during t
     login = { L["1 notice since you logged in."], L["%d notices since you logged in."] }, busy = { L["1 notice while you were busy."], L["%d notices while you were busy."] } }
 
 local lib, panel, list, parts, reminder, probe
+local seen = {} -- [entry] = its number when the panel last showed it
 local HEAD, FOOT, EDGE = 42, 46, 12
 
 local function count(n, one, many) return n == 1 and one or many:format(n) end
@@ -142,6 +143,8 @@ end
 function U.Refresh()
     if not U.IsShown() then return end
     local rows, some, kind = U.Rows()
+    wipe(seen)
+    for _, row in ipairs(rows) do if row.row then seen[row.row.entry] = row.row.entry.seq end end
     parts.title:SetText(KIND[kind] or L["Still needs you"])
     local total = 0
     for _, row in ipairs(rows) do total = total + tall(row, U.WIDTH - 30) + 1 end
@@ -172,7 +175,7 @@ local function build()
     if not cross then parts.close:SetScript("OnClick", function() U.Close() end) end
     list = assert(lib.NewList(f, { measure = function(row, w) return tall(row, w or U.WIDTH - 30) end, bind = draw }))
     -- Clear all leaves the history and what was kept.
-    parts.clear = control(f, L["Clear all"], function() M.Look(); ns.Report("panel.clear", true); ns.Changed(true) end, U.WIDTH / 2 - EDGE - 4)
+    parts.clear = control(f, L["Clear all"], function() M.Look(seen); ns.Report("panel.clear", true); ns.Changed(true) end, U.WIDTH / 2 - EDGE - 4)
     parts.all = control(f, L["See all in history"], function()
         local p = S.Pending()
         U.Hide(); ns.Window.Show(); if p then ns.Window.Find({ moment = p.id }) end
@@ -180,7 +183,7 @@ local function build()
     -- Escape closes it, as it closes the windows of the game.
     _G.MissedThatCatchUp = f
     tinsert(UISpecialFrames, "MissedThatCatchUp")
-    f:SetScript("OnHide", function() f:SetScript("OnUpdate", nil); if not U.hiding then M.Look(); ns.Changed() end end)
+    f:SetScript("OnHide", function() f:SetScript("OnUpdate", nil); if not U.hiding then M.Look(seen); ns.Changed() end end)
     return true
 end
 

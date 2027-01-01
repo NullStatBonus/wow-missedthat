@@ -5,7 +5,7 @@ local M = { SETTLE = 2 } -- seconds of peace before the reminder, so that a seco
 ns.Moments = M
 
 local fight, away
-local whispers, unread = 0, false
+local whispers, unread, tellDue = 0, false, nil -- tellDue: at this login something runs out soon
 
 -- One that the player has not looked at goes on, so that nothing is lost between two fights.
 local function begin(kind)
@@ -69,7 +69,7 @@ function M.Summary()
         if S.Kept(r.entry) then sum.needs = sum.needs + 1; sum.first = sum.first or r.entry end
         sum.matters = sum.matters or matters(r.entry)
     end
-    if sum.kind == "login" then
+    if tellDue then
         local n, first = due()
         sum.due, sum.first, sum.matters = n, sum.first or first, sum.matters or n > 0
     end
@@ -77,11 +77,15 @@ function M.Summary()
     return sum
 end
 
--- The player looked: what the panel showed is read, and the next fight starts a new list.
-function M.Look()
-    for _, r in ipairs(M.Rows()) do S.Read(r.entry) end
+-- The player looked. seen: [entry] = its number when the panel last showed it, so what came since then stays new.
+-- Without it, everything is read. The next fight starts a new list.
+function M.Look(seen)
+    for _, r in ipairs(M.Rows()) do
+        if not seen or seen[r.entry] == r.entry.seq then S.Read(r.entry) end
+    end
+    whispers, unread, tellDue = 0, false, nil
+    if M.Rows()[1] then return end
     S.Pending(false)
-    whispers, unread = 0, false
     if M.Paused() then begin(fight and "fight" or "away") end
 end
 
@@ -119,12 +123,12 @@ local function isAway()
     return not ns.Protected(is) and is == true or nil
 end
 function M.Login()
-    if due() > 0 then begin("login") end
+    if due() > 0 then tellDue = true; if not S.Pending() then begin("login") end end
     if not M.Paused() then settle() end
 end
 
 local frame = CreateFrame("Frame")
-for _, event in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_FLAGS_CHANGED", "CHAT_MSG_WHISPER", "CHAT_MSG_BN_WHISPER" }) do
+for _, event in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_FLAGS_CHANGED", "PLAYER_ENTERING_WORLD", "CHAT_MSG_WHISPER", "CHAT_MSG_BN_WHISPER" }) do
     frame:RegisterEvent(event)
 end
 frame:SetScript("OnEvent", function(_, event)
@@ -134,6 +138,11 @@ frame:SetScript("OnEvent", function(_, event)
     if event == "CHAT_MSG_WHISPER" or event == "CHAT_MSG_BN_WHISPER" then if was then whispers = whispers + 1 end; return end
     if event == "PLAYER_REGEN_DISABLED" then fight = true; begin("fight"); if was and M.hide then M.hide() end
     elseif event == "PLAYER_REGEN_ENABLED" then fight = nil
+    elseif event == "PLAYER_ENTERING_WORLD" then
+        -- After a reload in a fight or while away, no event tells how it started.
+        local is = UnitAffectingCombat("player")
+        fight, away = not ns.Protected(is) and is == true or nil, isAway()
+        if M.Paused() and not was then begin(fight and "fight" or "away") end
     else away = isAway(); if away and not was then begin("away") end end
     paused(was)
 end)
