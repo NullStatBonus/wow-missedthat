@@ -184,6 +184,39 @@ sections:
     call: { addon: MissedThat, entry: whispers }
     assertions:
     - { kind: fact, source: facts, addon: MissedThat, key: entry.whispers, op: eq, value: 0, label: The whisper was not saved }
+  - id: mt.s4.5
+    title: Get one reminder after a fight
+    auto: true
+    timeout: 300
+    action:
+      kind: manual
+      text:
+      - Press Run to open the page On screen, and set Remind me to Always.
+      - Close the settings and attack a weak creature.
+      - Whisper your own character any word while you fight.
+      - Finish the fight, and click the reminder at the side of the screen.
+      commands: [/missedthat settings screen]
+    expect: The reminder comes about two seconds after the fight, and a narrow panel opens when you click it.
+    verify: [assertions]
+    assertions:
+    - { kind: fact, source: facts, addon: MissedThat, key: reminder, op: eq, value: opened, label: The reminder was clicked }
+    - { kind: fact, source: facts, addon: MissedThat, key: panel, op: eq, value: open, label: The panel opened }
+  - id: mt.s4.6
+    title: Keep a notice until it is done
+    auto: true
+    timeout: 300
+    action:
+      kind: manual
+      text:
+      - Open the history and click any notice.
+      - Press Keep until it is done, and close the history.
+      - Hold Shift and click the bell button.
+      - Press Done beside the notice in the panel.
+    expect: The notice stands under Still needs you, and goes when you press Done.
+    verify: [assertions]
+    assertions:
+    - { kind: fact, source: facts, addon: MissedThat, key: keep, op: eq, value: true, label: A notice was kept }
+    - { kind: fact, source: facts, addon: MissedThat, key: panel.done, op: eq, value: true, label: It was finished }
   - id: mt.s4.4
     title: Check for errors
     auto: true

@@ -18,7 +18,9 @@ local SOURCES = {
     { "raid", L["Raid warnings"], L["Large text in the middle of the screen."] },
     { "libsink", L["LibSink messages"], L["Messages from addons that let you choose where text appears."] },
     { "libtoast", L["LibToast messages"], L["Small windows that some addons show in a corner."] },
+    { "api", L["Addons that work with MissedThat"], L["Notices that addons send straight to MissedThat."] },
     { "libthatthat", L["LibThatThat notices"], L["Notices that addons send through a shared library, also those that were not shown."] },
+    { "game", L["Moments of the game"], L["A summon, a resurrection, mail that runs out and auctions that ended."] },
 }
 local RESULT = { shown = L["It was shown on screen."], waited = L["It waited to be shown."], skipped = L["It was not shown: there was no room."],
     muted = L["It was not shown: you muted it."], cancelled = L["It was withdrawn before it was shown."] }
@@ -32,7 +34,7 @@ local ABOUT = { alert = L["Something happened, or needs you."], error = L["An ad
     guess = L["No clear clue. Move one, and lines like it follow."] }
 local WHY = {
     you = L["You put it here."], typed = L["You typed a command just before."], click = L["It comes right after a click on a window."],
-    sent = L["The addon says so itself."], notice = L["The addon sent it as a notice, and it shows only in chat."], shown = L["The addon asked, warned or opened a small window."],
+    sent = L["The addon says so itself."], listed = L["It is on the list of lines that players should not miss."], notice = L["The addon sent it as a notice, and it shows only in chat."], shown = L["The addon asked, warned or opened a small window."],
     red = L["It comes in the error color."], area = L["It came as short error text."],
     first = L["This addon has not said this at a login before."], login = L["It comes right after you log in."],
     loot = L["It comes when you loot."], money = L["It comes when you trade, or open your mail."], quests = L["It comes when a quest changes."],
@@ -46,6 +48,7 @@ local function reason(e, where)
     return (where and L["In %s."]:format(DRAWER[drawer]) .. " " or "") .. (guess and L["Guess."] .. " " or "") .. WHY[why]
 end
 
+local LEVEL = { high = L["HIGH"], emergency = L["URGENT"] } -- in words, so that the color is not needed
 local BAR = { very_low = { 0.45, 0.48, 0.53 }, low = { 0.35, 0.66, 0.9 }, normal = { 0.89, 0.9, 0.92 },
     high = { 0.94, 0.63, 0.19 }, emergency = { 1, 0.29, 0.26 } }
 local INK, DIM, GOLD, NEW = { 1, 0.94, 0.81 }, { 0.77, 0.75, 0.7 }, { 0.96, 0.76, 0.39 }, { 1, 0.89, 0.63 }
@@ -148,7 +151,7 @@ local function headline(e)
     return s
 end
 
-W.Headline = headline
+W.Headline, W.Icon = headline, iconOf
 
 -- Only what counts is marked as new.
 local function marked(r)
@@ -204,7 +207,7 @@ local function drawRow(b, row, width)
         return left + w + 5
     end
     local detail = receipt and L["%d lines together"]:format(r.count) or e.detail and ns.Literal(ns.Plain(e.detail)) or ""
-    follow(m.detail, detail, follow(m.at, when(r.at), follow(m.who, nameOf(e), x)))
+    follow(m.detail, detail, follow(m.at, when(r.at), follow(m.who, (LEVEL[urgency] and LEVEL[urgency] .. " · " or "") .. nameOf(e), x)))
     m.why:SetText(r.hidden and (S.Rule(e, "hide") and L["Hidden by your rule"] or L["Muted"]) or reason(e, row.where))
     place(m.why, x, 41, room, 12); m.why:Show()
     if ring > 0 then
@@ -276,7 +279,7 @@ local function data(rows, all)
     end
     local cut
     for i, r in ipairs(rows) do
-        if not cut and not r.new then
+        if not cut and not r.new and not S.ReadAlone(r.entry) then
             cut = true
             out[#out + 1] = { id = "cut", kind = "cut", text = i > 1 and L["You last looked here"] or L["Nothing new since you last looked"] }
         end
@@ -471,6 +474,12 @@ local function buildDrawer(body)
         category = L["Category"], unknown = L["These apply to lines like this one, because the sender is unknown."] }) do text[key]:SetText(title) end
     rule.scope = control(body, { kind = "radio", get = function() return W.scope end, set = function(id) menu.Close(); W.scope = id; W.Refresh() end,
         choices = { { id = "addon", title = L["Everything from this addon"] }, { id = "like", title = L["Only lines like this"] } } })
+    rule.keep = control(body, { kind = "button", title = L["Keep until it is done"], width = 200, minWidth = 60, emphasis = "secondary", run = function()
+        local n = S.Kept(W.entry)
+        if n then S.Done(n.nr, "player") elseif not S.Keep(W.entry, "player") then ns.Say(L["The list is full. Finish something first."]) end
+        ns.Report("keep", S.Kept(W.entry) ~= nil)
+        ns.Changed(true)
+    end })
     rule.hide = control(body, { kind = "button", title = L["Automatic"], width = 120, minWidth = 60, indicator = true, align = "left", emphasis = "secondary",
         run = function() openMove(rule.hide.frame, W.entry, W.scope) end })
     rule.hide.title = function()
@@ -531,6 +540,8 @@ local function drawDrawer(body, width)
         e.count > 1 and L["Seen %d times, last at:"]:format(e.count) .. "\n" .. table.concat(seen, "\n") or L["Seen %s (%s)."]:format(exact(e.at), when(e.at)),
     }, "\n"))
     text.from:SetSpacing(3); line(text.from, 18)
+    rule.keep.SetText(S.Kept(e) and L["Done"] or L["Keep until it is done"])
+    put(rule.keep, 0, y - 8, math.min(width, 200)); y = y + rule.keep.frame:GetHeight() + 10
     line(text.rules, 8)
     if e.addon then
         text.unknown:Hide(); put(rule.scope, 0, y, width); y = y + rule.scope.frame:GetHeight() + 10
@@ -614,12 +625,15 @@ function W.Rail()
     local out = {}
     for i, id in ipairs(ns.DRAWERS) do out[i] = { id = id, name = DRAWER[id], count = W.counts[id] } end
     if W.counts.guess > 0 then out[#out + 1] = { id = "guess", name = L["Guesses"], count = W.counts.guess } end
+    local needs = #S.Needs()
+    if needs > 0 then out[#out + 1] = { id = "needs", name = L["Still needs you"], count = needs } end
     return out
 end
 function W.Find(filter)
     W.Go("alert"); W.filter = filter; W.Refresh()
 end
 function W.Go(id)
+    if id == "needs" then return ns.CatchUp.Open() end
     W.at, W.top, W.filter = id, true, {}
     tools.search.Clear(); W.busy = true; drawer.Close(); W.busy = nil
     W.Refresh()

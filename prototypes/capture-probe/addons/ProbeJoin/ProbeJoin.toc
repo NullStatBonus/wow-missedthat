@@ -1,0 +1,6 @@
+## Interface: 11509, 16001
+## Title: Probe Join
+## Notes: An invented addon that works with MissedThat. It is also the sample for addon authors.
+## OptionalDeps: MissedThat
+## LoadOnDemand: 1
+ProbeJoin.lua

@@ -50,7 +50,9 @@ function Capture.Attach(tbl, method, fn, known)
     if tbl[method] ~= current then ours[tbl[method]] = token end
 end
 
-local titles = {}
+-- What the game itself tells has this in place of an addon folder. No folder can have such a name.
+Capture.GAME = "<game>"
+local titles = { [Capture.GAME] = ns.L["World of Warcraft"] }
 local function titleOf(addon)
     if titles[addon] == nil then
         local ok, _, title = pcall(C_AddOns.GetAddOnInfo, addon)
@@ -176,16 +178,29 @@ local function flush()
     for _, e in ipairs(kept) do
         e.name = e.addon and titleOf(e.addon) or e.name
         guarded(function() e.clues = ns.Clues.At(e) end)
+        if e.method ~= "api" and e.method ~= "game" then guarded(function()
+            local category, urgency = ns.Known.Find(e.addon, e.title)
+            if category then e.category, e.urgency, e.listed = e.category or category, e.urgency or urgency, true end
+        end) end
         guarded(function()
             local entry = ns.Store.Add(e)
-            if entry then ns.Toasts.Offer(entry) end
+            if entry then
+                if e.saved then e.saved(entry) end
+                ns.Moments.Added(entry); ns.Toasts.Offer(entry)
+            end
         end)
     end
 end
 local function push(e)
-    e.at = GetTime()
+    e.at, e.moment = GetTime(), ns.Moments.Id()
     pending[#pending + 1] = e
     if not flushing then flushing = true; C_Timer.After(0, flush) end
+end
+
+-- For a notice whose sender is certain. saved(entry) runs when it is in the history.
+function Capture.Push(method, addon, notice)
+    notice.method, notice.from = method, { kind = "addon", addon = addon, sure = "known" }
+    push(notice)
 end
 
 function Capture.Sender(wrapped)
@@ -212,6 +227,7 @@ function Capture.Check(sender) push({ check = sender }) end
 -- Hooks pass values on as they are. They never call tostring on them, because that can run code of the addon again.
 function Capture.Record(method, replaced, notice, lib)
     if Capture.AnyProtected(notice.title, notice.detail, notice.name) then
+        ns.Moments.Unread()
         if lib then Capture.Refuse(method, lib) end
         return
     end

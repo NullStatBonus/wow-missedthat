@@ -26,6 +26,19 @@ ct.test("privacy: player chat and whispers are not kept", function(ctx)
     healthy(ctx)
 end)
 
+ct.test("privacy: every kind of player link keeps a line out, whatever shows it", function(ctx)
+    senders(); drain(ctx)
+    local links = { player = "|Hplayer:Scout|h[Scout]|h", BNplayer = "|HBNplayer:x:1|h[x]|h", channel = "|Hchannel:channel:2|h[2. Trade]|h",
+        community = "|HplayerCommunity:Scout:1:2|h[Scout]|h", GM = "|HplayerGM:Scout|h[Scout]|h", protectedName = "|Kq1|k" }
+    for name, link in pairs(links) do
+        for _, place in ipairs({ "chat", "error", "raid", "popup" }) do
+            ProbeSender[place](link .. " private"); ctx.eq(#drain(ctx), 0, name .. " in " .. place)
+        end
+    end
+    ProbeSender.chat("|Hitem:1::|h[Cloth]|h arrived"); ctx.eq(#drain(ctx), 1, "another link is kept") -- so the lines above stay out for their link
+    healthy(ctx)
+end)
+
 ct.test("protected: no source keeps protected text", { clients = { "forever" } }, function(ctx)
     senders(); drain(ctx)
     local secret = secretwrap("private")

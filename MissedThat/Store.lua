@@ -18,7 +18,7 @@ for _, id in ipairs(ns.DRAWERS) do isDrawer[id] = true end
 -- Fields a caller can give, and the longest text that is saved.
 -- kind: the sender's own name for this kind of notice. by: who sent it, when that is another addon than the one it is for.
 local LONGEST = { addon = 100, name = 100, by = 100, kind = 200, method = 20, sure = 20, type = 20, category = 40,
-    title = 255, detail = 1000, urgency = 20, result = 20, id = 40 }
+    title = 255, detail = 1000, urgency = 20, result = 20, id = 40, key = 100 }
 local LONGEST_IMAGE = 260 -- half a path shows nothing, so a longer one is left out
 
 -- Which stem() made the keys of the rules for lines alike. When stem() changes, raise this and keep the old one to find older rules.
@@ -50,7 +50,7 @@ local function short(text, most)
 end
 
 local function keyOf(e)
-    return table.concat({ e.addon or e.name or "", e.method, e.later and e.later.type or e.type, e.category or "", e.title, e.detail or "", e.id or "" }, "\1")
+    return table.concat({ e.addon or e.name or "", e.method, e.later and e.later.type or e.type, e.category or "", e.title, e.detail or "", e.id or "", e.moment or "" }, "\1")
 end
 
 local function cached(e)
@@ -150,9 +150,10 @@ local function sound(e)
     if not e.times then e.count = e.id and number(e.count) and math.max(1, e.count) or 1 elseif not number(e.count) or e.count < total then e.count = total end
     if not number(e.fresh) then e.fresh = nil end
     if type(e.image) ~= "string" and not number(e.image) then e.image = nil end
-    for _, field in ipairs({ "session", "known", "often" }) do if not number(e[field]) then e[field] = nil end end
+    for _, field in ipairs({ "session", "known", "often", "moment", "read", "keep" }) do if not number(e[field]) then e[field] = nil end end
     e.login, e.first, e.busy = e.login == true or nil, e.first == true or nil, e.busy == true or nil
     e.front = e.front == true or nil
+    e.opens, e.listed, e.toasted = e.opens == true or nil, e.listed == true or nil, e.toasted == true or nil
     local later = type(e.later) == "table" and e.later or {}
     understand(e, later, "type", isType, "event"); understand(e, later, "urgency", rank, "normal")
     e.later = next(later) and later or nil
@@ -213,6 +214,8 @@ function Store.Load()
     Store.loaded = #list -- how many came back from the last session
     db.seq = math.max(number(db.seq) and db.seq or 0, last)
     db.seen = math.min(number(db.seen) and db.seen or 0, db.seq)
+    if not number(db.moment) then db.moment = 0 end
+    Store.LoadNeeds()
     if not number(db.lookedAt) then db.lookedAt = nil end
     ns.Interest.Load()
     trim()
@@ -231,6 +234,9 @@ function Store.Add(notice)
     if ns.Protected(image) then return nil, "protected" end
     if type(image) == "string" and #image <= LONGEST_IMAGE or number(image) then new.image = image end
     if ns.Protected(notice.sent) then return nil, "protected" end
+    new.listed = notice.listed == true or nil -- one of the lines in Known.lua
+    new.opens = notice.opens == true or nil -- its addon can open something for it
+    new.moment = number(notice.moment) and notice.moment or nil -- the same line in another fight is another entry
     if not new.title or not new.title:find("%S") then return nil, "title" end
     if not new.method then return nil, "method" end
     if not isType[new.type] then new.type = "event" end
@@ -307,10 +313,14 @@ function Store.Hidden(e)
     if hide == nil then return e.result == "muted" end
     return hide
 end
-function Store.IsNew(e) return e.seq > db.seen end
+function Store.IsNew(e) return e.seq > math.max(db.seen, e.read or 0) end
+-- Read on its own, while older ones are still new.
+function Store.ReadAlone(e) return e.seq > db.seen and not Store.IsNew(e) end
+function Store.Read(e) e.read = e.seq end
 
 local function matches(e, filter, words)
     if filter.busy and not e.busy then return end
+    if filter.moment and e.moment ~= filter.moment then return end
     if filter.toast and Store.Rule(e, "toast") ~= true then return end
     if filter.type and e.type ~= filter.type then return end
     if filter.addon and (e.addon or "") ~= filter.addon then return end
@@ -336,10 +346,10 @@ function Store.View(filter)
     local rows, hidden, apart = {}, 0, false
     for i = #list, 1, -1 do
         local e = list[i]
-        if filter.new and not Store.IsNew(e) then break end
+        if filter.new and e.seq <= db.seen then break end
         local hide = Store.Hidden(e)
-        if hide then hidden = hidden + 1 end
-        if (filter.hidden or not hide) and matches(e, filter, words) then
+        if hide and (not filter.new or Store.IsNew(e)) then hidden = hidden + 1 end
+        if (filter.hidden or not hide) and (not filter.new or Store.IsNew(e)) and matches(e, filter, words) then
             if Store.Rule(e, "group") == false and not e.id then
                 local times = e.times or { e.at }
                 apart = apart or #times > 1
@@ -392,5 +402,111 @@ Store.cleared = 0 -- so that a source can drop what it still holds
 function Store.Clear()
     list, index, cache = {}, {}, {}
     db.entries, db.seen = list, db.seq
+    db.needs, db.pending = {}, nil
     Store.cleared = Store.cleared + 1
+end
+
+-- Fights and absences --------------------------------------------------------------------------------------
+
+-- The number of a new one. Saved, so that the entries of an old one are never taken for it.
+function Store.NextMoment() db.moment = db.moment + 1; return db.moment end
+-- pending: { id, kind } of the one that the player has not looked at yet.
+function Store.Pending(new)
+    if new ~= nil then db.pending = new or nil end
+    local p = db.pending
+    return type(p) == "table" and number(p.id) and type(p.kind) == "string" and p or nil
+end
+-- Moves an entry into a fight or absence after it was saved.
+function Store.Join(e, moment)
+    if e.moment or not Store.Has(e) then return end
+    index[keyOf(e)] = nil
+    e.moment = moment
+    index[keyOf(e)] = e
+end
+
+-- What still needs the player ------------------------------------------------------------------------------
+
+-- These live apart from the history, as copies, so that neither its 7 days nor its limit can take them.
+-- who: player or addon. expires: when it runs out. nr: its number, which the entry it came from keeps as keep.
+local NEEDS, EACH = 200, 50 -- in all, and for one addon
+Store.ranOutFor = 86400 -- how long one that ran out stays listed
+local COPY = { "addon", "name", "by", "kind", "method", "sure", "type", "category", "title", "detail", "urgency", "image", "key", "opens" }
+Store.finishedFor = 30 * 86400 -- how long a key that the player finished stays finished
+
+function Store.LoadNeeds()
+    local good = {}
+    for _, n in pairs(type(db.needs) == "table" and db.needs or {}) do
+        local ok = type(n) == "table" and type(n.title) == "string" and type(n.method) == "string" and number(n.at) and number(n.nr)
+            and isType[n.type] and rank[n.urgency] and (n.expires == nil or number(n.expires))
+        for field in pairs(LONGEST) do ok = ok and text(n[field]) end
+        if ok then
+            if type(n.image) ~= "string" and not number(n.image) then n.image = nil end
+            if n.who ~= "addon" then n.who = "player" end
+            good[#good + 1] = n
+        end
+    end
+    db.needs = good
+    if type(db.finished) ~= "table" then db.finished = {} end
+    for key, at in pairs(db.finished) do if not number(at) or at + Store.finishedFor < Store.now() then db.finished[key] = nil end end
+    if not number(db.needId) then db.needId = 0 end
+    for _, n in ipairs(good) do db.needId = math.max(db.needId, n.nr) end
+end
+
+local function needAt(test) for i, n in ipairs(db.needs) do if test(n) then return i, n end end end
+function Store.RanOut(n) return n.expires ~= nil and n.expires <= Store.now() end
+
+-- The list, what runs out first on top, then the newest.
+function Store.Needs()
+    local now, out = Store.now(), {}
+    for i = #db.needs, 1, -1 do
+        local n = db.needs[i]
+        if n.expires and n.expires + Store.ranOutFor <= now then table.remove(db.needs, i) else out[#out + 1] = n end
+    end
+    table.sort(out, function(a, b)
+        local x, y = a.expires or math.huge, b.expires or math.huge
+        if x ~= y then return x < y end
+        return a.nr > b.nr
+    end)
+    return out
+end
+
+-- Keeps a notice until it is done. The same key of the same addon takes the place of the old one.
+-- Returns it, or nil and a reason.
+function Store.Keep(e, who, expires)
+    if who == "addon" and e.key and db.finished[(e.addon or "") .. "\1" .. e.key] then return nil, "finished" end
+    if ns.Protected(expires) or expires ~= nil and not number(expires) then expires = nil end
+    local at, old
+    if e.key then at, old = needAt(function(n) return n.key == e.key and n.addon == e.addon end)
+    elseif e.keep then at, old = needAt(function(n) return n.nr == e.keep end) end
+    if not old then
+        local same = 0
+        for _, n in ipairs(db.needs) do if n.who == "addon" and n.addon == e.addon then same = same + 1 end end
+        if #db.needs >= NEEDS or who == "addon" and same >= EACH then return nil, "full" end
+    end
+    local n = { nr = old and old.nr or db.needId + 1, at = old and old.at or Store.now(), who = old and old.who or who, expires = expires }
+    for _, field in ipairs(COPY) do n[field] = e[field] end
+    db.needId = math.max(db.needId, n.nr)
+    db.needs[at or #db.needs + 1] = n
+    e.keep = n.nr
+    return n
+end
+function Store.Kept(e) return e.keep and select(2, needAt(function(n) return n.nr == e.keep end)) or nil end
+-- by: player when they finished it. Its addon cannot bring that key back.
+function Store.Done(nr, by)
+    local at, n = needAt(function(one) return one.nr == nr end)
+    if at then
+        table.remove(db.needs, at)
+        if by == "player" and n.key then db.finished[(n.addon or "") .. "\1" .. n.key] = Store.now() end
+    end
+    return n
+end
+-- For the addon that sent it. It can only reach its own.
+function Store.DoneKey(addon, key)
+    local _, n = needAt(function(one) return one.addon == addon and one.key == key end)
+    return n and Store.Done(n.nr)
+end
+function Store.HasKey(addon, key) return needAt(function(one) return one.addon == addon and one.key == key end) ~= nil end
+-- The newest saved notice with this key, other than one.
+function Store.FindKey(addon, key, one)
+    for i = #list, 1, -1 do local e = list[i]; if e.key == key and e.addon == addon and e ~= one then return e end end
 end

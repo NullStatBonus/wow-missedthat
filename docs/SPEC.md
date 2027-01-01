@@ -14,7 +14,7 @@ MissedThat is a planned World of Warcraft addon for WoW Forever (interface 16001
 ## Not in scope (decided)
 
 - Retail client at first.
-- Per-addon code in the first version. Broad passive support through common libraries and shared game message areas comes first.
+- Code of its own for each addon. The roadmap allows two exceptions: known lines as data (`Known.lua`) and the public callback of SilverDragon. Broad passive support through common libraries and shared game message areas comes first.
 - LibDataBroker: it carries status, not notices.
 - Replacing or moving boss alerts from DBM and BigWigs. Those stay where they are.
 - LibNotify-1.0, unless an addon in use needs it.
@@ -122,7 +122,7 @@ Each stored entry uses these saved field names (**tested in the simulator**, **n
 | `name` | Display name from the addon list; an addon object's own name is used only when the folder is unknown |
 | `by` | Real sender when a notice is sent for another addon (**tested in the simulator**, **not tested in the game**) |
 | `kind` | Sender's own notice type for a LibThatThat notice (with the real sender in front when it is sent for another addon), used for "Only lines like this" rules (**tested in the simulator**, **not tested in the game**) |
-| `method` | Capture method (`chat`, `popup`, `aceconsole`, `error`, `raid`, `libsink`, `libthatthat`, `libtoast`) |
+| `method` | Capture method (`chat`, `popup`, `aceconsole`, `error`, `raid`, `libsink`, `libthatthat`, `libtoast`, `api`, `game`) |
 | `id` | Notice ID from a source that gives one (for LibThatThat, `<session>.<notice id>`), so each notice keeps its own entry and count |
 | `sure` | Sender confidence (`known`, `likely`, `unknown`) |
 | `type` | `event`, `question`, `error`, `status`, `update`, `reply` (**decided**, list can still change; separate from `category`; defaults to `event`) |
@@ -216,6 +216,40 @@ Settings live in their own window in `MissedThat/Settings.lua`, built with LibTh
 - The rule "Where it goes" replaces "Show this" and has `Automatic`, `Alerts`, `Errors`, `Replies`, `Chatter`, and `Hide`. An old saved "always show" (`hide = false`) means Alerts.
 - Planned, not built: a lookup by addon and exact shape for popular addons (**proposed**, not built).
 - Known limits: how often the clues are right is not measured yet (**not tested in the game**). A private replay of 147 kinds of saved lines on 2026-12-27 (**tested in the simulator**) put 36 in Chatter by the login clue and left 85 as guesses in Alerts, because older recordings do not hold the new clues. With "List each one", all repeats of a line share the place of the newest one.
+
+## Pause, catch up and finish (agreed in ROADMAP.md on 2026-12-31; tested in the simulator on both clients, not tested in the game)
+
+The design is option A of `prototypes/catch-up`, with the changes that its README lists.
+
+**Fights and absences** (`Moments.lua`)
+- A fight, or being away, starts a moment. What is recorded meanwhile carries its number (`moment`), so the same line before and during a fight is two entries. A new fight goes on with a moment that the player has not looked at.
+- Lines from chat and notices of `MissedThat.Send` wait meanwhile. `high` and `emergency` show at once. Notices through LibThatThat follow LibThatThat, which holds only `low` and `very_low` in a fight.
+- Two seconds after the fight or absence one reminder shows, in place of a row of late notices. **Remind me** (`remind`): when something matters (start value), always, or never. With never, the lines show one by one after the fight, as before.
+- Something matters when it still needs the player, is a question, is `high` or `emergency`, has a clear reason (the same as for a notice), or was chosen by the player. A guess does not.
+- What was urgent and already showed in the fight is not told again. After an absence it is.
+- At a login, the reminder tells what is new there or urgent, and what runs out within a day.
+- Whispers are only counted, in memory. Who sent them and what they say is not looked at. When the game protected a text, the panel says that something is missing.
+
+**The reminder and the panel** (`CatchUp.lua`)
+- The reminder gives the number and the notice that matters most. It stays 12 seconds times **Time on screen**, or until a click (`remindStay`). Right-click closes it.
+- The panel is 320 wide, at the right or left side (`panelSide`). It opens only on a click: the reminder, Shift and the minimap button, **Still needs you** in the history, or `/mst missed`.
+- On top is what still needs the player, then what they missed, the most urgent first. `HIGH` and `URGENT` are written, so that the color is not needed.
+- **Keep**, **Dismiss**, **Done**, and **Open** when its addon can. **Clear all** empties the panel, and leaves the history and what was kept. **See all in history** shows that fight there.
+- A new fight closes it and leaves everything new. When the player closes it, or presses Escape, what it listed is read.
+- One sound (`remindSound`) and one flash of the taskbar (`remindFlash`) for everything within 5 seconds. Both are off until the player turns them on.
+
+**Still needs you** (`Store.lua`, `MissedThatHistory.needs`)
+- Copies, apart from the history, so neither 7 days nor 5,000 notices remove them. At most 200, and 50 from one addon. What does not fit is refused, and nothing else is pushed out.
+- What ran out is marked and goes a day later. What the player finished does not come back with the same key for 30 days (`finished`).
+- Deleting the history deletes them too, and the question says so.
+
+**The open door** (`API.lua`): [API.md](API.md) has the whole contract. An addon can only register under its own folder name.
+
+**Moments of the game** (`Sources/Game.lua`): a summon, a resurrection (not on Hardcore), mail with something inside that runs out within 3 days, and auctions. Each has its own switch under **Sources**. Names of players, and the sender and subject of mail, are not read. Nothing answers for the player. **Not known yet**: whether the auction event comes on Classic Era or away from the auction house, and whether `CANCEL_SUMMON` also comes after the player accepts.
+
+**Known lines** (`Known.lua`): 24 lines of 15 addons, found in their source and not yet seen in the game. [KNOWN-LINES.md](KNOWN-LINES.md) explains the format. They go to Alerts (reason `listed`), with a category and an urgency when the line has none. The player's rules win.
+
+**SilverDragon** (`Sources/SilverDragon.lua`): rares through its public callback, without a second notice. When its own LibSink output is on, that one is recorded instead.
 
 ## Organizing LibThatThat notices on screen (Step E, issue #6, `NullStatBonus/wow-libthatthat#135`; tested in the simulator, not tested in the game)
 

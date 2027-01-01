@@ -423,6 +423,9 @@ function N.Items()
         ns.Settings.Live(function() return L["%d separate, %d muted"]:format(split()) end, function() local apart, muted = split(); return apart + muted > 0 end),
         { description = L["Muted notices are still saved. Find them in the history with Show hidden."] },
     }
+    local at = 1
+    while items[at].heading == nil do at = at + 1 end
+    for i, item in ipairs(ns.CatchUp.Items()) do table.insert(items, at + i - 1, item) end
     for _, c in ipairs(ns.CATEGORIES) do categoryItems(items, c) end
     addonItems(items)
     return items

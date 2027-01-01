@@ -107,5 +107,6 @@ ct.test("on screen: the player chooses how long lines from chat stay", strict, f
     H.enter(ctx, "toasts.time", "Time on screen", "25"); ctx.eq(S.account.noticeTime, 25, "the least")
     H.enter(ctx, "toasts.time", "Time on screen", "200"); ctx.eq(S.account.noticeTime, 200, "the most")
     H.enter(ctx, "toasts.time", "Time on screen", "100"); ctx.eq(S.account.noticeTime, nil, "the start value is not saved")
+    field(ctx, "toasts.time").slider:SetValue(152); ctx.eq(S.account.noticeTime, 150, "dragged, in steps of 5"); ctx.advance(0.3)
     field(ctx, "toasts").control:Click(); ctx.eq(field(ctx, "toasts.time"), nil, "not without lines from chat")
 end)

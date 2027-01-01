@@ -24,7 +24,10 @@ local function tip(b)
     GameTooltip:SetOwner(b, "ANCHOR_LEFT")
     GameTooltip:AddLine(L["MissedThat"])
     GameTooltip:AddLine(sum.new > 0 and L["%d new"]:format(sum.new) or L["Nothing new since you last looked"], 1, 1, 1)
+    local needs = #S.Needs()
+    if needs > 0 then GameTooltip:AddLine(L["Still needs you (%d)"]:format(needs), 0.96, 0.76, 0.39) end
     GameTooltip:AddLine(L["Click: open or close the history"], 0.8, 0.8, 0.8)
+    GameTooltip:AddLine(L["Shift-click: what you missed, and what still needs you"], 0.8, 0.8, 0.8)
     GameTooltip:AddLine(L["Right-click: settings"], 0.8, 0.8, 0.8)
     GameTooltip:Show()
 end
@@ -43,7 +46,7 @@ local function build()
     b.count:SetPoint("BOTTOMRIGHT", 2, 0); b.count:SetTextColor(1, 0.55, 0.36)
     b:SetScript("OnClick", function(_, button)
         ns.Report("minimap", button == "RightButton" and "right" or "left")
-        if button == "RightButton" then ns.Settings.Open() else ns.Window.Toggle() end
+        if button == "RightButton" then ns.Settings.Open() elseif IsShiftKeyDown() then ns.CatchUp.Toggle() else ns.Window.Toggle() end
     end)
     b:SetScript("OnEnter", tip)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -53,7 +56,19 @@ local function build()
     return b
 end
 
+-- For bars such as Titan Panel. They bring LibDataBroker, so we do not.
+local function broker(new)
+    if M.broker == nil then
+        local ldb = ns.Capture.Library("LibDataBroker-1.1")
+        M.broker = ldb and ldb:NewDataObject("MissedThat", { type = "data source", label = L["MissedThat"], icon = ns.ICON, text = "0",
+            OnClick = function(_, button) if button == "RightButton" then ns.Settings.Open() else ns.Window.Toggle() end end }) or nil
+    end
+    if M.broker then M.broker.text = tostring(new) end
+end
+
 function M.Refresh(sum)
+    sum = sum or S.Summary()
+    ns.Capture.Guarded(broker, sum.new)
     if S.account.noMinimap then
         if M.button then M.button:Hide() end
         return

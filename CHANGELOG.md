@@ -4,6 +4,12 @@
 
 Not released. Work in progress.
 
+- New: **Pause and catch up** holds notices while you fight or are away. Then one reminder opens a narrow panel with what you missed.
+- New: **Still needs you** keeps what you choose until it is done, with the time left.
+- New: **Moments of the game** remember a summon, a resurrection, mail that runs out, and auctions that ended.
+- New: **Known lines** put 24 important chat lines of 15 popular addons in front. Rares from SilverDragon are listed too.
+- New: **For addon authors**, `MissedThat.Register` sends notices straight to MissedThat. See docs/API.md.
+- New: **Sound and taskbar** can call you once for a reminder or an urgent notice. Both are off until you turn them on.
 - New: **History window** shows missed addon notices, an unread count, and a summary since you last looked, with text and pictures following your text and icon opacity.
 - New: **What matters first** stays in front while login and routine lines fold out of the way.
 - New: **Search and filters** find any notice by text, addon, type, urgency, or category.

@@ -14,7 +14,7 @@ Never log character names or chat text.
 
 ## Design rules
 - A wrong sender is worse than an unknown one. Unknown data is nil, never 0 or false.
-- Decide what matters from how and when a line arrives, not from its words. No per-addon code in version 1.
+- Decide what matters from how and when a line arrives, not from its words. Known lines are data in `Known.lua`, and SilverDragon is heard through its public callback. No other per-addon code in version 1.
 - Nothing is hidden silently: search finds it, and the player can undo it.
 - Choose game API paths by checking that the function exists, not by client name.
 - Protected actions always need a real player click.

@@ -1,0 +1,1210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Option A: Triage Drawer — After the fight</title>
+<style>
+:root{
+  color-scheme:dark;
+  --page:#151f27;
+  --ink:#fff0cf;
+  --dim:#c4bfb3;
+  --muted:#989286;
+  --gold:#f5c263;
+  --gold-edge:#96754a;
+  --gold-dark:#574224;
+  --panel:rgba(10,12,14,.96);
+  --surface:#141a20;
+  --surface-2:#192027;
+  --need-bg:#1c160c;
+  --line:#272f37;
+  --line-soft:#1d242b;
+  --focus:#ffcf6b;
+  --u-emergency:#ff4a42;
+  --u-emergency-bg:#241012;
+  --u-high:#f0a130;
+  --u-high-bg:#21190e;
+  --u-normal:#e3e6eb;
+  --u-low:#59a8e6;
+  --font-display:Georgia,"Palatino Linotype","Times New Roman",serif;
+  --font-ui:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{
+  margin:0;
+  background:var(--page);
+  color:var(--ink);
+  font:15px/1.45 var(--font-ui);
+}
+h1,h2,h3{font-family:var(--font-display);font-weight:400;margin:0;line-height:1.2}
+header,.ask{max-width:1280px;margin:auto;padding:18px 16px 10px}
+header h1{font-size:28px;color:var(--gold)}
+header p{margin:6px 0 0;max-width:78ch;color:var(--dim)}
+.controls{max-width:1280px;margin:auto;padding:0 16px 10px;display:flex;flex-direction:column;gap:8px}
+.try{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.try label{color:var(--dim);display:inline-flex;align-items:center;gap:6px;font-size:14px}
+.try-sep{width:1px;height:22px;background:#3a4754;margin:0 2px}
+button,select{font:500 14px var(--font-ui);color:var(--ink)}
+button{
+  cursor:pointer;
+  min-height:34px;
+  padding:4px 11px;
+  border:1px solid #7f8e9c;
+  border-radius:0;
+  background:#232d37;
+}
+button:hover:enabled{background:#313f4d;border-color:#a5b4c2}
+button:disabled{opacity:.42;cursor:default}
+button.go{background:#c9994f;color:#1e1304;border-color:#f5c263;font-weight:600}
+button.go:hover:enabled{background:#ddb168}
+select{
+  min-height:34px;
+  background:#111c26;
+  border:1px solid #577085;
+  border-radius:0;
+  padding:4px 8px;
+}
+:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+
+/* Demo game stage: 620px high, flat horizon silhouettes */
+.stage{
+  position:relative;
+  width:100%;
+  max-width:1280px;
+  height:620px;
+  margin:0 auto;
+  overflow:hidden;
+  border:1px solid #000;
+  background:#365568;
+}
+.stage-ground{
+  position:absolute;left:0;right:0;top:38%;bottom:0;
+  background:#2e4437;
+  border-top:2px solid #486457;
+  pointer-events:none;
+}
+.stage-hills{
+  position:absolute;left:0;right:0;top:24%;height:14%;
+  background:#42606b;
+  clip-path:polygon(0 100%,0 60%,13% 25%,28% 66%,43% 12%,58% 72%,74% 28%,88% 62%,100% 24%,100% 100%);
+  pointer-events:none;
+}
+.hud-ghost{
+  position:absolute;
+  background:rgba(10,12,14,.55);
+  border:1px solid rgba(255,255,255,.14);
+  color:#c9c4b8;
+  font-size:12px;
+  padding:4px 8px;
+  pointer-events:none;
+  z-index:1;
+}
+.hud-char{left:14px;top:48px;width:136px;height:36px}
+.hud-chat{left:14px;bottom:14px;width:236px;height:86px}
+.hud-bars{left:50%;bottom:14px;width:280px;height:34px;transform:translateX(-50%);text-align:center}
+
+/* Combat vignette: crisp translucent flat frame, no blur */
+.combat-frame{
+  position:absolute;inset:0;pointer-events:none;z-index:4;
+  border:4px solid rgba(186,38,32,0);
+  opacity:0;
+  transition:opacity .18s ease-out;
+}
+.stage.fight .combat-frame{
+  border-color:rgba(204,42,36,.85);
+  outline:10px solid rgba(163,32,26,.28);
+  outline-offset:-14px;
+  opacity:1;
+}
+
+#state{
+  position:absolute;left:14px;top:12px;z-index:5;
+  padding:3px 9px;
+  background:rgba(10,12,14,.82);
+  border:1px solid #485460;
+  color:var(--ink);
+  font-size:13px;
+  font-weight:600;
+  font-variant-numeric:tabular-nums;
+  transition:transform .22s ease-out;
+}
+.stage.fight #state{border-color:var(--u-emergency);background:#2e0f10;color:#ffd2cf}
+.stage.shift-left #state{transform:translateX(324px)}
+
+/* Minimap button (classic WoW minimap icon) */
+#mini{
+  position:absolute;right:18px;top:14px;z-index:11;
+  width:46px;height:46px;
+  border-radius:50%;
+  border:2px solid var(--gold);
+  background:#10161c;
+  padding:0;
+  font:400 20px var(--font-display);
+  color:var(--gold);
+  transition:transform .22s ease-out;
+}
+#mini:hover{background:#1b2530}
+#mini i{
+  position:absolute;right:-6px;top:-6px;
+  min-width:22px;height:20px;
+  padding:0 5px;
+  border:1px solid #1a0602;
+  border-radius:0;
+  background:#ff5d47;
+  color:#170502;
+  font:700 12px/18px var(--font-ui);
+  font-style:normal;
+  font-variant-numeric:tabular-nums;
+  text-align:center;
+}
+.stage.shift-right #mini{transform:translateX(-324px)}
+
+/* OPTION A REMINDER: Slim top-edge horizontal banner ribbon */
+#remind-wrap{
+  position:absolute;
+  top:10px;
+  left:50%;
+  width:min(476px,calc(100% - 170px));
+  transform:translateX(-50%);
+  z-index:9;
+  pointer-events:none;
+}
+.remind-ribbon{
+  pointer-events:auto;
+  position:relative;
+  display:grid;
+  grid-template-columns:10px 36px minmax(0,1fr) auto;
+  gap:0 10px;
+  align-items:center;
+  width:100%;
+  min-height:54px;
+  padding:6px 8px 9px 0;
+  background:var(--panel);
+  border:1px solid var(--gold);
+  text-align:left;
+  color:var(--ink);
+  animation:fadeSlideDown .2s ease-out;
+}
+.remind-ribbon:hover{background:#161b21;border-color:#ffdb8a}
+.remind-ribbon.has-emergency{border-color:var(--u-emergency)}
+.remind-stripe{
+  align-self:stretch;
+  background:var(--gold);
+}
+.remind-ribbon.has-emergency .remind-stripe{
+  background:var(--u-emergency);
+  box-shadow:inset -3px 0 0 #0a0c0e, inset -5px 0 0 var(--u-emergency);
+}
+.remind-count{
+  width:36px;height:36px;
+  display:grid;place-items:center;
+  background:#2a200e;
+  border:1px solid var(--gold-edge);
+  color:var(--gold);
+  font:700 16px/1 var(--font-ui);
+  font-variant-numeric:tabular-nums;
+}
+.remind-ribbon.has-emergency .remind-count{
+  background:#331214;border-color:var(--u-emergency);color:#ffb3af;
+}
+.remind-copy{min-width:0}
+.remind-copy b{
+  display:block;
+  font-size:13.5px;
+  font-weight:600;
+  color:var(--ink);
+  overflow-wrap:anywhere;
+}
+.remind-copy small{
+  display:block;
+  font-size:12.5px;
+  color:var(--dim);
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.remind-cta{
+  padding:5px 10px;
+  border:1px solid var(--gold);
+  background:#2b2111;
+  color:var(--gold);
+  font-size:12.5px;
+  font-weight:600;
+  white-space:nowrap;
+}
+.remind-bar-track{
+  position:absolute;left:0;right:0;bottom:0;height:3px;
+  background:#222830;
+}
+.remind-bar-fill{
+  height:100%;width:100%;
+  background:var(--gold);
+  transform-origin:left center;
+  animation:deplete 12s linear forwards;
+}
+.remind-ribbon.has-emergency .remind-bar-fill{background:var(--u-emergency)}
+@keyframes deplete{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+@keyframes fadeSlideDown{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:none}}
+
+/* Live toasts (stacked cleanly below reminder when reminder is visible) */
+#toasts{
+  position:absolute;
+  top:14px;
+  left:50%;
+  width:min(320px,calc(100% - 160px));
+  transform:translateX(-50%);
+  display:grid;
+  gap:6px;
+  z-index:8;
+  transition:transform .18s ease-out;
+}
+.stage.has-remind #toasts{transform:translate(-50%,64px)}
+.toast{
+  display:grid;
+  grid-template-columns:10px 28px minmax(0,1fr);
+  gap:0 8px;
+  align-items:center;
+  min-height:48px;
+  padding:6px 10px 6px 0;
+  background:var(--panel);
+  border:1px solid #4d5a66;
+}
+.toast.emergency{border-color:var(--u-emergency);background:#1b0c0d}
+.toast.high{border-color:var(--u-high)}
+.toast-copy b{display:block;font-size:13.5px;overflow-wrap:anywhere}
+.toast-copy small{display:block;font-size:12px;color:var(--dim)}
+
+/* Shared WoW-Lua urgency shapes (Option A: left structural bar patterns) */
+.u-shape{
+  position:relative;
+  align-self:stretch;
+  width:10px;
+}
+/* Emergency: twin vertical bars */
+.emergency .u-shape::before,
+.emergency .u-shape::after{
+  content:"";position:absolute;top:0;bottom:0;width:3px;background:var(--u-emergency);
+}
+.emergency .u-shape::before{left:1px}
+.emergency .u-shape::after{left:6px}
+/* High: thick bar with top/bottom bracket caps */
+.high .u-shape::before{
+  content:"";position:absolute;left:1px;top:0;bottom:0;width:5px;background:var(--u-high);
+}
+.high .u-shape::after{
+  content:"";position:absolute;left:1px;top:0;bottom:0;width:9px;
+  border-top:2px solid var(--u-high);border-bottom:2px solid var(--u-high);
+}
+/* Normal: single crisp 3px vertical bar */
+.normal .u-shape::before{
+  content:"";position:absolute;left:2px;top:2px;bottom:2px;width:3px;background:var(--u-normal);
+}
+/* Low: 3 stacked dashed ticks */
+.low .u-shape{
+  display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;padding:4px 0;
+}
+.low .u-shape i{display:block;width:2px;height:6px;background:var(--u-low)}
+
+/* Square WoW icons */
+.ic{
+  width:26px;height:26px;
+  display:grid;place-items:center;
+  border:1px solid rgba(0,0,0,.75);
+  border-radius:0;
+  font:400 15px/1 var(--font-display);
+  color:#fff;
+  flex-shrink:0;
+}
+.toast .ic{width:28px;height:28px;font-size:16px}
+
+/* OPTION A PANEL: 324px Urgency-First Triage Drawer */
+#panel{
+  position:absolute;
+  top:0;bottom:0;right:0;
+  width:324px;
+  background:var(--panel);
+  border-left:1px solid var(--gold-edge);
+  display:flex;flex-direction:column;
+  z-index:10;
+  transform:translateX(102%);
+  visibility:hidden;
+  transition:transform .22s ease-out,visibility 0s .22s;
+}
+#panel.left{
+  right:auto;left:0;
+  border-left:0;
+  border-right:1px solid var(--gold-edge);
+  transform:translateX(-102%);
+}
+#panel.open{
+  transform:none;
+  visibility:visible;
+  transition:transform .22s ease-out;
+}
+
+.p-head{
+  display:flex;align-items:center;gap:8px;
+  padding:9px 10px 9px 12px;
+  background:#11161b;
+  border-bottom:1px solid var(--gold-dark);
+  flex-shrink:0;
+}
+.p-head h2{
+  flex:1;
+  font-size:18px;
+  color:var(--gold);
+  overflow-wrap:anywhere;
+}
+.p-total{
+  padding:2px 7px;
+  border:1px solid var(--gold-dark);
+  background:#1d170c;
+  color:var(--gold);
+  font-size:12.5px;
+  font-weight:700;
+  font-variant-numeric:tabular-nums;
+}
+.p-close{
+  width:30px;min-height:30px;padding:0;
+  font-size:18px;line-height:1;
+  background:#1d242c;border-color:var(--gold-edge);
+}
+.p-close:hover{background:#5d2022;border-color:#ff7b74}
+
+/* Pinned Still-Needs-You Deck */
+.needs-deck{
+  flex-shrink:0;
+  max-height:208px;
+  overflow-y:auto;
+  background:var(--need-bg);
+  border-bottom:2px solid var(--gold-edge);
+  scrollbar-color:#8a7040 #141009;
+}
+.needs-head{
+  position:sticky;top:0;z-index:2;
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:6px 10px 6px 12px;
+  background:#261d0e;
+  border-bottom:1px solid var(--gold-dark);
+  color:var(--gold);
+  font-size:12.5px;
+  font-weight:700;
+  letter-spacing:.02em;
+  text-transform:uppercase;
+}
+.needs-row{
+  display:grid;
+  grid-template-columns:4px 24px minmax(0,1fr);
+  gap:0 8px;
+  padding:8px 10px 8px 0;
+  border-bottom:1px solid #302514;
+}
+.needs-row:last-child{border-bottom:0}
+.needs-accent{background:var(--gold)}
+.needs-row.urgent-timer .needs-accent{background:var(--u-emergency)}
+.needs-row .ic{width:24px;height:24px;font-size:13px;margin-top:1px}
+.needs-body p{margin:0;font-size:13.5px;font-weight:600;color:var(--ink);overflow-wrap:anywhere}
+.needs-meta{
+  display:flex;flex-wrap:wrap;align-items:center;gap:6px;
+  margin-top:4px;
+  font-size:12px;color:var(--dim);
+}
+.time-plate{
+  display:inline-flex;flex-direction:column;gap:2px;
+  padding:2px 6px 3px;
+  background:#0f0c07;
+  border:1px solid var(--gold-edge);
+  color:var(--gold);
+  font-size:11.5px;
+  font-weight:700;
+  font-variant-numeric:tabular-nums;
+}
+.needs-row.urgent-timer .time-plate{
+  border-color:var(--u-emergency);
+  color:#ff9e99;
+  background:#220c0d;
+}
+.time-track{width:100%;min-width:68px;height:3px;background:#2f2618}
+.time-fill{height:100%;background:var(--gold)}
+.needs-row.urgent-timer .time-fill{background:var(--u-emergency)}
+.kept-tag{
+  display:inline-block;
+  padding:1px 5px;
+  border:1px solid #6e5a3b;
+  background:#211a0e;
+  color:#e8c987;
+  font-size:11.5px;
+  font-weight:600;
+}
+
+/* Main Urgency-Tiered Scroll List */
+.p-list{
+  flex:1;
+  min-height:0;
+  overflow-y:auto;
+  scrollbar-color:#7d6844 #111519;
+}
+.tier-btn{
+  display:flex;align-items:center;gap:8px;
+  width:100%;min-height:30px;
+  padding:5px 10px 5px 10px;
+  background:var(--surface);
+  border:0;border-bottom:1px solid var(--line);
+  text-align:left;
+  color:var(--gold);
+  font-size:12.5px;font-weight:700;
+}
+.tier-btn:hover{background:#1b232b}
+.tier-key{display:inline-flex;align-items:center;gap:2px;width:14px;justify-content:center;flex-shrink:0}
+.tier-key.k-urgent span{display:inline-block;width:3px;height:11px;background:var(--u-emergency)}
+.tier-key.k-urgent span+span{background:var(--u-high)}
+.tier-key.k-normal span{display:inline-block;width:3px;height:11px;background:var(--u-normal)}
+.tier-key.k-low{flex-direction:column;gap:2px}
+.tier-key.k-low span{display:block;width:2px;height:3px;background:var(--u-low)}
+.tier-name{flex:1;overflow-wrap:anywhere}
+.tier-cnt{
+  padding:0 5px;
+  border:1px solid var(--line);
+  background:#0d1116;
+  color:var(--dim);
+  font-size:11.5px;
+  font-variant-numeric:tabular-nums;
+}
+.tier-arrow{color:var(--dim);font-size:12px;width:12px;text-align:center}
+
+/* Notice Rows */
+.row{
+  display:grid;
+  grid-template-columns:10px 26px minmax(0,1fr);
+  gap:0 9px;
+  align-items:start;
+  padding:8px 10px 8px 0;
+  border-bottom:1px solid var(--line-soft);
+  background:transparent;
+}
+.row.emergency{
+  background:var(--u-emergency-bg);
+  outline:1px solid var(--u-emergency);
+  outline-offset:-1px;
+}
+.row.high{background:var(--u-high-bg)}
+.row-body p{margin:0;font-size:13.5px;line-height:1.35;color:var(--ink);overflow-wrap:anywhere}
+.u-stamp{
+  display:inline-block;
+  margin-right:5px;
+  padding:0 4px;
+  font-size:11px;
+  font-weight:700;
+  vertical-align:1px;
+}
+.emergency .u-stamp{background:var(--u-emergency);color:#1a0403}
+.high .u-stamp{background:#3a270b;border:1px solid var(--u-high);color:var(--u-high)}
+.repeat-cnt{
+  display:inline-block;
+  margin-left:4px;
+  padding:0 4px;
+  border:1px solid #485460;
+  background:#182028;
+  color:var(--gold);
+  font-size:11.5px;
+  font-weight:700;
+  font-variant-numeric:tabular-nums;
+}
+.row-meta{
+  margin-top:2px;
+  font-size:12px;
+  color:var(--dim);
+  overflow-wrap:anywhere;
+}
+.acts{
+  display:flex;flex-wrap:wrap;gap:5px;
+  margin-top:6px;
+}
+.acts button{
+  min-height:26px;
+  padding:2px 8px;
+  font-size:12.5px;
+  background:#19212a;
+  border:1px solid #596877;
+  color:var(--ink);
+}
+.acts button:hover{background:#283442;border-color:#93a5b7}
+.acts button.act-primary{
+  background:#2d2211;
+  border-color:var(--gold-edge);
+  color:var(--gold);
+}
+.acts button.act-primary:hover{background:#433219;border-color:var(--gold)}
+
+/* Callout notes (Whispers & Hidden Chat) */
+.callout{
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr);
+  gap:8px;
+  align-items:start;
+  margin:8px 10px;
+  padding:7px 8px;
+  background:#121820;
+  border:1px solid #394856;
+  border-left:3px solid #759ec2;
+  font-size:12.5px;
+  color:var(--dim);
+  overflow-wrap:anywhere;
+}
+.callout.warn-note{border-left-color:var(--u-high);background:#1b1710;border-color:#57462a}
+.callout-tag{
+  padding:1px 5px;
+  border:1px solid #4c647a;
+  background:#0d131a;
+  color:#a8cbe8;
+  font-size:10.5px;
+  font-weight:700;
+  letter-spacing:.04em;
+  text-transform:uppercase;
+}
+.callout.warn-note .callout-tag{border-color:#8a6b35;color:var(--u-high);background:#141008}
+
+.none{padding:38px 18px;text-align:center;color:var(--dim);font-size:14px}
+
+/* Panel Footer */
+.p-foot{
+  flex-shrink:0;
+  padding:8px 10px;
+  background:#10151a;
+  border-top:1px solid var(--gold-dark);
+  display:flex;flex-wrap:wrap;gap:6px;
+}
+.p-foot button{
+  flex:1 1 120px;
+  min-height:32px;
+  padding:4px 8px;
+  font-size:13px;
+  background:#1c242d;
+  border-color:#697989;
+  overflow-wrap:anywhere;
+}
+.p-foot button#all{border-color:var(--gold-edge);color:var(--gold);background:#1e1911}
+.p-foot button#all:hover{background:#2f2618;border-color:var(--gold)}
+
+#said{
+  max-width:1280px;margin:auto;
+  padding:10px 16px 0;
+  min-height:2em;
+  color:var(--gold);
+  font-size:14.5px;
+}
+.ask{padding-bottom:32px}
+.ask h2{font-size:20px;color:var(--gold);margin-bottom:8px}
+.ask ul{margin:0;padding-left:20px;color:var(--dim)}
+.ask li{margin:5px 0;max-width:78ch}
+
+@media(max-width:760px){
+  #remind-wrap{left:10px;right:72px;width:auto;transform:none;top:52px}
+  #toasts{left:10px;right:72px;width:auto;transform:none;top:52px}
+  .stage.has-remind #toasts{transform:translateY(68px)}
+  #panel{width:min(324px,100%)}
+  .stage.shift-right #mini{transform:none}
+  .stage.shift-left #state{transform:none}
+}
+@media(prefers-reduced-motion:reduce){
+  #panel,#mini,#state,#toasts,.combat-frame,.remind-ribbon,.remind-bar-fill{
+    transition:none!important;animation:none!important;
+  }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Option A — Urgency Triage Drawer</h1>
+  <p>Top-center ribbon reminder with depletion bar. Narrow 324 px drawer organized by urgency tiers, with a pinned countdown deck for "Still needs you" and left-edge bar shapes encoding urgency. All data is invented.</p>
+</header>
+
+<div class="controls">
+  <div class="try">
+    <button class="go" id="play">Play a whole fight</button>
+    <button id="fight">Start a fight</button>
+    <button id="send">An addon sends a notice</button>
+    <button id="urgent">Something urgent comes</button>
+    <button id="away">Go away</button>
+  </div>
+  <div class="try">
+    <label>Remind me
+      <select id="when">
+        <option value="matter">when something matters</option>
+        <option value="always">always</option>
+        <option value="never">never</option>
+      </select>
+    </label>
+    <label>Panel side
+      <select id="side">
+        <option value="right">right</option>
+        <option value="left">left</option>
+      </select>
+    </label>
+    <label><input type="checkbox" id="hiddenchat"> Forever hides messages in this fight</label>
+    <button id="reset">Start again</button>
+    <span class="try-sep" aria-hidden="true"></span>
+    <button id="burst20">Load 20 notices</button>
+    <label>Text
+      <select id="lang">
+        <option value="en">English</option>
+        <option value="de">Deutsch (long)</option>
+      </select>
+    </label>
+  </div>
+</div>
+
+<section class="stage" id="stage" aria-label="Game screen">
+  <div class="stage-hills" aria-hidden="true"></div>
+  <div class="stage-ground" aria-hidden="true"></div>
+  <div class="hud-ghost hud-char" aria-hidden="true">Character frame</div>
+  <div class="hud-ghost hud-chat" aria-hidden="true">Chat window</div>
+  <div class="hud-ghost hud-bars" aria-hidden="true">Action bars</div>
+  <div class="combat-frame" aria-hidden="true"></div>
+  <div id="state" aria-live="polite"></div>
+  <button id="mini" aria-label="MissedThat">M<i hidden></i></button>
+  <div id="remind-wrap" role="status" aria-live="polite"></div>
+  <div id="toasts" role="status" aria-live="polite"></div>
+  <aside id="panel" aria-label="What you missed"></aside>
+</section>
+
+<div id="said" role="status" aria-live="polite"></div>
+
+<section class="ask">
+  <h2>Option A highlights</h2>
+  <ul>
+    <li><b>Reminder:</b> Single horizontal top-edge ribbon with urgency stripe, count box, one-line preview, explicit Open button, and flat 12-second depletion bar.</li>
+    <li><b>Organization:</b> Pinned "Still needs you" deck at top with proportional remaining-time bars, followed by collapsible Urgent, Standard, and Quiet tiers.</li>
+    <li><b>Urgency by shape:</b> Twin bars + full red frame + [!!] (emergency), bracketed thick bar + [!] (high), single vertical bar (normal), three vertical dashes (low).</li>
+  </ul>
+</section>
+
+<script>
+const STRINGS = {
+  en: {
+    playing: 'Playing',
+    inFight: 'In a fight',
+    away: 'Away',
+    paused: n => '. Paused: ' + n,
+    startFight: 'Start a fight',
+    endFight: 'End the fight',
+    goAway: 'Go away',
+    comeBack: 'Come back',
+    duringFight: 'During the fight',
+    whileAway: 'While you were away',
+    whyFight: 'during the fight',
+    whyAway: 'while you were away',
+    stillNeeds: 'Still needs you',
+    tierUrgent: 'Urgent',
+    tierStandard: 'Standard',
+    tierQuiet: 'Quiet',
+    openCta: 'Open',
+    keep: 'Keep',
+    dismiss: 'Dismiss',
+    done: 'Done',
+    clearAll: 'Clear all',
+    seeHistory: 'See all in history',
+    keptTag: 'Kept',
+    shownInFight: 'shown in the fight',
+    nothingLeft: 'Nothing left here.',
+    chatTag: 'Chat',
+    gameTag: 'Game',
+    whisperNote: n => n + (n === 1 ? ' whisper came in. Read it in your chat.' : ' whispers came in. Read them in your chat.'),
+    hiddenNote: 'The game did not let addons read messages for part of this time. Some may be missing here.',
+    remindHead: (n, why, needCount) =>
+      n + (n === 1 ? ' notice ' : ' notices ') + why + '.' +
+      (needCount ? ' ' + needCount + (needCount === 1 ? ' needs you.' : ' need you.') : ''),
+    remindOpen: 'Open',
+    saidFight: 'Notices pause. Only urgent ones show.',
+    saidAway: 'Away. Notices pause.',
+    saidRemind: 'One reminder, in place of a row of late notices. It waits for 12 seconds.',
+    saidQuiet: 'No reminder. The minimap button still shows the number.',
+    saidNothing: 'Nothing was missed, so nothing shows.',
+    saidOpened: why => 'Only what came ' + why + '.',
+    saidOpenAddon: 'The addon opens its own window for this.',
+    saidKeep: 'Kept. It stays until you press Done.',
+    saidDrop: 'Gone from here. It is still in the history.',
+    saidDone: 'Done.',
+    saidClear: 'Cleared here. All of it is still in the history.',
+    saidHistory: 'The history window opens, filtered to this time.',
+    saidBurst: 'Loaded 20 invented notices across all urgency tiers.',
+    closeLabel: 'Close',
+    urgentTitle: 'Your city is under attack',
+    urgentAddon: 'GuildAlarm',
+  },
+  de: {
+    playing: 'Im Spiel',
+    inFight: 'Im Kampf',
+    away: 'Abwesend',
+    paused: n => '. Pausiert: ' + n,
+    startFight: 'Kampf starten',
+    endFight: 'Kampf beenden',
+    goAway: 'Abwesend gehen',
+    comeBack: 'Zurückkehren',
+    duringFight: 'Während des Kampfes',
+    whileAway: 'Während deiner Abwesenheit',
+    whyFight: 'während des Kampfes',
+    whyAway: 'während deiner Abwesenheit',
+    stillNeeds: 'Braucht noch deine Aufmerksamkeit',
+    tierUrgent: 'Dringend & Wichtig',
+    tierStandard: 'Normaler Verlauf',
+    tierQuiet: 'Ruhige Hinweise',
+    openCta: 'Öffnen',
+    keep: 'Aufbewahren',
+    dismiss: 'Ausblenden',
+    done: 'Erledigt',
+    clearAll: 'Alle leeren',
+    seeHistory: 'Alle im Verlauf ansehen',
+    keptTag: 'Aufbewahrt',
+    shownInFight: 'im Kampf gezeigt',
+    nothingLeft: 'Hier ist nichts mehr offen.',
+    chatTag: 'Chat',
+    gameTag: 'Spiel',
+    whisperNote: n => n + (n === 1 ? ' Flüsternachricht ist eingegangen. Lies sie im Chatfenster.' : ' Flüsternachrichten sind eingegangen. Lies sie im Chatfenster.'),
+    hiddenNote: 'Das Spiel hat Addons zeitweise nicht erlaubt, Meldungen zu lesen. Einige Einträge können hier fehlen.',
+    remindHead: (n, why, needCount) =>
+      n + (n === 1 ? ' Meldung ' : ' Meldungen ') + why + '.' +
+      (needCount ? ' ' + needCount + ' braucht dich.' : ''),
+    remindOpen: 'Öffnen',
+    saidFight: 'Meldungen pausieren. Nur dringende Notfälle erscheinen sofort.',
+    saidAway: 'Abwesend. Meldungen pausieren.',
+    saidRemind: 'Eine gesammelte Erinnerung statt vieler Nachzügler. Sie bleibt 12 Sekunden sichtbar.',
+    saidQuiet: 'Keine Erinnerung. Die Zahl steht weiterhin am Minikarten-Knopf.',
+    saidNothing: 'Nichts verpasst, daher erscheint nichts.',
+    saidOpened: why => 'Nur Meldungen ' + why + '.',
+    saidOpenAddon: 'Das Addon öffnet dafür sein eigenes Fenster.',
+    saidKeep: 'Aufbewahrt. Bleibt sichtbar, bis du Erledigt drückst.',
+    saidDrop: 'Hier ausgeblendet. Im Verlauf bleibt der Eintrag erhalten.',
+    saidDone: 'Erledigt.',
+    saidClear: 'Hier geleert. Alles bleibt im Verlauf erhalten.',
+    saidHistory: 'Das Verlaufsfenster öffnet sich, gefiltert auf diesen Zeitraum.',
+    saidBurst: '20 erfundene Meldungen über alle Dringlichkeitsstufen geladen.',
+    closeLabel: 'Schließen',
+    urgentTitle: 'Hauptstadt wird angegriffen: Verteidigung am Nordtor angefordert',
+    urgentAddon: 'GildenAlarmSystem',
+  }
+};
+
+const CATALOG = [
+  { key:'auct_exp', c:'#7a5a1c', u:'normal',
+    en:{ a:'SellThat', t:'Your Iron Bar auction expired' },
+    de:{ a:'AuktionsWächter', t:'Deine Versteigerung für Hochwertige Eisenbarren ist ohne Gebot abgelaufen' } },
+  { key:'kept_cloth', c:'#2f6b48', u:'low', quiet:1,
+    en:{ a:'KeepThat', t:'Kept 4 Runecloth' },
+    de:{ a:'BeuteVerwaltung', t:'4× Runenstoff automatisch für die spätere Handwerksverarbeitung aufbewahrt' } },
+  { key:'rare_cliff', c:'#6b3a7a', u:'high',
+    en:{ a:'RareFinder', t:'Rare enemy nearby: Old Cliff Jumper' },
+    de:{ a:'SelteneGegnerFinder', t:'Seltener Gegner in unmittelbarer Umgebung entdeckt: Alter Klippenspringer' } },
+  { key:'guide_inn', c:'#2d5b86', u:'low', quiet:1,
+    en:{ a:'GuideHelper', t:'Next: talk to the innkeeper' },
+    de:{ a:'ReiseFührerHelfer', t:'Nächster Reiseschritt: Sprich mit der Gastwirtin in der Hauptstadt' } },
+  { key:'ring_trade', c:'#8a3b2a', u:'normal', open:1, pct:0.86,
+    en:{ a:'LootMaster', t:'You won a ring. Trade it within 2 hours', needs:'1 h 58 min left' },
+    de:{ a:'BeuteVerwaltung', t:'Du hast einen Epischen Ring gewonnen. Handelsfrist innerhalb der Gruppe beachten', needs:'Noch 1 Std. 58 Min.' } },
+  { key:'bags_full', c:'#2f6b48', u:'normal',
+    en:{ a:'KeepThat', t:'Bags are almost full' },
+    de:{ a:'VorratPrüfer', t:'Deine Taschen sind fast vollständig belegt (nur noch 2 freie Plätze)' } },
+  { key:'raid_ready', c:'#854a1e', u:'high',
+    en:{ a:'RaidHelper', t:'Ready check started: 3 players not ready' },
+    de:{ a:'SchlachtzugsHelfer', t:'Schlachtzugsbereitschaftsprüfung gestartet: 3 Mitglieder noch ohne Rückmeldung' } },
+  { key:'roll_plan', c:'#8a3b2a', u:'high', open:1, pct:0.16, urgentTimer:1,
+    en:{ a:'LootMaster', t:'Loot roll closing soon for Enchanted Schematic', needs:'42 sec left' },
+    de:{ a:'BeuteVerwaltung', t:'Gruppenbeute-Abstimmung für verzauberten Handwerksplan läuft bald ab', needs:'Noch 42 Sek.' } },
+  { key:'undercut', c:'#7a5a1c', u:'normal',
+    en:{ a:'SellThat', t:'12 auctions were undercut on the market' },
+    de:{ a:'AuktionsWächter', t:'Auktionshaus-Übersicht: 12 eingestellte Gegenstände wurden unterboten' } },
+  { key:'craft_cd', c:'#4d5e26', u:'normal', open:1, pct:0.32,
+    en:{ a:'CraftWatch', t:'Mooncloth cooldown is ready to weave', needs:'14 min left' },
+    de:{ a:'HandwerksBeobachter', t:'Wöchentliche Handwerksabklingzeit für Mondstoffverarbeitung ist wieder bereit', needs:'Noch 14 Min.' } },
+  { key:'low_water', c:'#2c5d63', u:'normal',
+    en:{ a:'SupplyCheck', t:'Low on mana potions: 3 remaining' },
+    de:{ a:'VorratPrüfer', t:'Verbrauchsgegenstände knapp: Nur noch 3× Große Manatränke im Rucksack' } },
+  { key:'sold_bars', c:'#7a5a1c', u:'normal',
+    en:{ a:'SellThat', t:'4 stacks of Copper Ore sold for 2g 40s' },
+    de:{ a:'AuktionsWächter', t:'4 Stapel Kupfererz erfolgreich für 2 Gold 40 Silber verkauft' } },
+  { key:'rare_scale', c:'#6b3a7a', u:'high',
+    en:{ a:'RareFinder', t:'Rare patrol spotted near the river crossing' },
+    de:{ a:'SelteneGegnerFinder', t:'Seltene Patrouille nahe der nördlichen Flussüberquerung gesichtet' } },
+  { key:'quest_turn', c:'#2d5b86', u:'normal',
+    en:{ a:'GuideHelper', t:'Quest ready to turn in at Lakeshire bridge' },
+    de:{ a:'ReiseFührerHelfer', t:'Quest zur Abgabe an der Seenhain-Brücke bereit' } },
+  { key:'kept_herb', c:'#2f6b48', u:'low', quiet:1,
+    en:{ a:'KeepThat', t:'Kept 6 Silverleaf toward your alchemy goal' },
+    de:{ a:'BeuteVerwaltung', t:'6× Silberblatt für dein Alchemieziel automatisch zurückgelegt' } },
+  { key:'durability', c:'#854a1e', u:'high',
+    en:{ a:'SupplyCheck', t:'Armor durability dropped below 25 percent' },
+    de:{ a:'VorratPrüfer', t:'Haltbarkeit deiner Rüstung ist unter 25 Prozent gefallen' } },
+  { key:'mail_wait', c:'#7a5a1c', u:'normal',
+    en:{ a:'SellThat', t:'Auction payout waiting in your mailbox' },
+    de:{ a:'AuktionsWächter', t:'Auszahlung aus abgeschlossenen Auktionen wartet im Briefkasten' } },
+  { key:'buff_food', c:'#854a1e', u:'low', quiet:1,
+    en:{ a:'RaidHelper', t:'Well Fed bonus ended 2 minutes ago' },
+    de:{ a:'SchlachtzugsHelfer', t:'Satt-Stärkungszauber ist vor 2 Minuten ausgelaufen' } },
+  { key:'recipe_ok', c:'#4d5e26', u:'low', quiet:1,
+    en:{ a:'CraftWatch', t:'All reagents collected for Rough Sharpening Stone' },
+    de:{ a:'HandwerksBeobachter', t:'Alle Reagenzien für Raue Wetzsteine vollständig im Inventar vorhanden' } },
+  { key:'zone_event', c:'#6b3a7a', u:'normal',
+    en:{ a:'RareFinder', t:'World chest timer starts in 5 minutes' },
+    de:{ a:'SelteneGegnerFinder', t:'Welttruhen-Ereignis beginnt in 5 Minuten im angrenzenden Gebiet' } }
+];
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+const L = () => STRINGS[$('#lang').value] || STRINGS.en;
+const loc = m => {
+  const lang = $('#lang').value;
+  if (m.isEmergency) return { a: L().urgentAddon, t: L().urgentTitle, needs: null };
+  const entry = CATALOG.find(c => c.key === m.key);
+  if (!entry) return { a: m.a, t: m.t, needs: m.needs };
+  return entry[lang] || entry.en;
+};
+
+let S, timers = [];
+const later = (f, ms) => timers.push(setTimeout(f, ms));
+
+function reset() {
+  timers.forEach(clearTimeout);
+  timers = [];
+  S = {
+    fight: false, away: false, why: 'fight',
+    n: 0, missed: [], needs: [], toasts: [],
+    remind: false, open: false, whispers: 0, id: 0,
+    collapsed: { urgent: false, standard: false, quiet: false }
+  };
+  $('#said').textContent = '';
+  draw();
+}
+
+const busy = () => S.fight || S.away;
+const total = () => S.missed.reduce((sum, m) => sum + (m.x || 1), 0);
+
+function makeItem(idx) {
+  const tpl = CATALOG[idx % 6];
+  return {
+    key: tpl.key, c: tpl.c, u: tpl.u,
+    quiet: tpl.quiet || 0, open: tpl.open || 0,
+    hasNeeds: !!(tpl.en && tpl.en.needs),
+    pct: tpl.pct || 0, urgentTimer: tpl.urgentTimer || 0
+  };
+}
+
+function toast(n) {
+  const t = { ...n, id: ++S.id };
+  S.toasts.push(t);
+  S.toasts = S.toasts.slice(-3);
+  later(() => {
+    S.toasts = S.toasts.filter(x => x !== t);
+    draw();
+  }, n.u === 'emergency' ? 7500 : 4500);
+}
+
+function send(customItem) {
+  const n = customItem ? { ...customItem } : makeItem(S.n++);
+  if (busy()) {
+    const same = S.missed.find(m => m.key === n.key);
+    if (same) same.x = (same.x || 1) + 1;
+    else S.missed.push({ ...n, id: ++S.id });
+    if (!customItem && S.n % 3 === 0) S.whispers++;
+  } else {
+    toast(n);
+  }
+  draw();
+}
+
+function urgent() {
+  const n = { key: 'emergency_city', isEmergency: true, c: '#9a2222', u: 'emergency' };
+  toast(n);
+  if (busy() && !S.missed.some(m => m.key === n.key)) {
+    S.missed.push({ ...n, id: ++S.id, seen: 1 });
+  }
+  draw();
+}
+
+function startFight() {
+  S.fight = true;
+  S.open = false;
+  S.remind = false;
+  S.why = 'fight';
+  $('#said').textContent = L().saidFight;
+  draw();
+}
+
+function endBusy() {
+  S.fight = false;
+  S.away = false;
+  draw();
+  later(() => {
+    if (busy()) return;
+    const w = $('#when').value;
+    const matter = S.missed.some(m => !m.quiet);
+    if (total() && (w === 'always' || (w === 'matter' && matter))) {
+      S.remind = true;
+      $('#said').textContent = L().saidRemind;
+      later(() => { S.remind = false; draw(); }, 12000);
+    } else {
+      $('#said').textContent = total() ? L().saidQuiet : L().saidNothing;
+    }
+    draw();
+  }, 1500);
+}
+
+function openPanel() {
+  if (S.fight) return;
+  S.remind = false;
+  S.open = true;
+  $('#said').textContent = L().saidOpened(S.why === 'fight' ? L().whyFight : L().whyAway);
+  draw();
+  const closeBtn = $('#panel .p-close');
+  if (closeBtn) closeBtn.focus();
+}
+
+function shut() {
+  S.open = false;
+  draw();
+  $('#mini').focus();
+}
+
+function load20() {
+  reset();
+  S.why = 'fight';
+  S.missed.push({ key: 'emergency_city', isEmergency: true, c: '#9a2222', u: 'emergency', id: ++S.id, seen: 1 });
+  for (let i = 0; i < 19; i++) {
+    const tpl = CATALOG[i % CATALOG.length];
+    S.missed.push({
+      key: tpl.key, c: tpl.c, u: tpl.u,
+      quiet: tpl.quiet || 0, open: tpl.open || 0,
+      hasNeeds: !!(tpl.en && tpl.en.needs),
+      pct: tpl.pct || 0, urgentTimer: tpl.urgentTimer || 0,
+      x: i === 0 ? 3 : i === 8 ? 2 : 1,
+      id: ++S.id
+    });
+  }
+  S.whispers = 3;
+  S.open = true;
+  $('#said').textContent = L().saidBurst;
+  draw();
+}
+
+const uShapeHtml = u => u === 'low'
+  ? '<span class="u-shape" aria-hidden="true"><i></i><i></i><i></i></span>'
+  : '<span class="u-shape" aria-hidden="true"></span>';
+
+function renderNeedsRow(m) {
+  const txt = loc(m);
+  const timerHtml = txt.needs
+    ? '<span class="time-plate"><span>' + esc(txt.needs) + '</span><span class="time-track"><span class="time-fill" style="width:' + Math.round((m.pct || 0.5) * 100) + '%"></span></span></span>'
+    : '<span class="kept-tag">' + esc(L().keptTag) + '</span>';
+  return '<div class="needs-row' + (m.urgentTimer ? ' urgent-timer' : '') + '">'
+    + '<span class="needs-accent" aria-hidden="true"></span>'
+    + '<span class="ic" style="background:' + m.c + '" aria-hidden="true">' + esc(txt.a[0]) + '</span>'
+    + '<div class="needs-body">'
+    + '<p>' + esc(txt.t) + (m.x > 1 ? '<span class="repeat-cnt">×' + m.x + '</span>' : '') + '</p>'
+    + '<div class="needs-meta">' + timerHtml + '<span>' + esc(txt.a) + '</span></div>'
+    + '<div class="acts">'
+    + (m.open ? '<button data-do="open" data-id="' + m.id + '" class="act-primary">' + esc(L().openCta) + '</button>' : '')
+    + '<button data-do="done" data-id="' + m.id + '">' + esc(L().done) + '</button>'
+    + '</div></div></div>';
+}
+
+function renderRow(m) {
+  const txt = loc(m);
+  const stamp = m.u === 'emergency'
+    ? '<span class="u-stamp" aria-label="Emergency">!!</span>'
+    : m.u === 'high'
+      ? '<span class="u-stamp" aria-label="High">!</span>'
+      : '';
+  return '<div class="row ' + m.u + '">'
+    + uShapeHtml(m.u)
+    + '<span class="ic" style="background:' + m.c + '" aria-hidden="true">' + esc(txt.a[0]) + '</span>'
+    + '<div class="row-body">'
+    + '<p>' + stamp + '<b>' + esc(txt.t) + '</b>' + (m.x > 1 ? '<span class="repeat-cnt">×' + m.x + '</span>' : '') + '</p>'
+    + '<div class="row-meta">' + esc(txt.a) + (m.seen ? ' · ' + esc(L().shownInFight) : '') + '</div>'
+    + '<div class="acts">'
+    + (m.open ? '<button data-do="open" data-id="' + m.id + '" class="act-primary">' + esc(L().openCta) + '</button>' : '')
+    + '<button data-do="keep" data-id="' + m.id + '">' + esc(L().keep) + '</button>'
+    + '<button data-do="drop" data-id="' + m.id + '">' + esc(L().dismiss) + '</button>'
+    + '</div></div></div>';
+}
+
+function renderTier(id, label, keyClass, keySpans, items) {
+  if (!items.length) return '';
+  const collapsed = !!S.collapsed[id];
+  const cnt = items.reduce((sum, m) => sum + (m.x || 1), 0);
+  return '<button class="tier-btn" data-tier="' + id + '" aria-expanded="' + (!collapsed) + '">'
+    + '<span class="tier-key ' + keyClass + '" aria-hidden="true">' + keySpans + '</span>'
+    + '<span class="tier-name">' + esc(label) + '</span>'
+    + '<span class="tier-cnt">' + cnt + '</span>'
+    + '<span class="tier-arrow" aria-hidden="true">' + (collapsed ? '▸' : '▾') + '</span>'
+    + '</button>'
+    + (collapsed ? '' : items.map(renderRow).join(''));
+}
+
+const rank = { emergency: 0, high: 1, normal: 2, low: 3 };
+
+function draw() {
+  const t = L();
+  const side = $('#side').value;
+  const needMissed = S.missed.filter(m => m.hasNeeds);
+  const allNeeds = [...S.needs, ...needMissed];
+  const rest = S.missed.filter(m => !m.hasNeeds).sort((a, b) => rank[a.u] - rank[b.u]);
+  const n = total();
+  const grandTotal = n + S.needs.length;
+
+  const stageClasses = ['stage'];
+  if (S.fight) stageClasses.push('fight');
+  if (S.remind) stageClasses.push('has-remind');
+  if (S.open && side === 'right') stageClasses.push('shift-right');
+  if (S.open && side === 'left') stageClasses.push('shift-left');
+  $('#stage').className = stageClasses.join(' ');
+
+  $('#state').textContent = S.fight
+    ? t.inFight + (n ? t.paused(n) : '')
+    : S.away
+      ? t.away + (n ? t.paused(n) : '')
+      : t.playing;
+
+  $('#fight').textContent = S.fight ? t.endFight : t.startFight;
+  $('#fight').disabled = S.away;
+  $('#away').textContent = S.away ? t.comeBack : t.goAway;
+  $('#away').disabled = S.fight;
+
+  const badge = $('#mini i');
+  badge.hidden = !grandTotal || busy();
+  badge.textContent = grandTotal;
+
+  /* Top-edge horizontal reminder ribbon */
+  const rw = $('#remind-wrap');
+  if (S.remind && n > 0) {
+    const first = needMissed[0] || rest[0];
+    const hasEm = S.missed.some(m => m.u === 'emergency');
+    const whyText = S.why === 'fight' ? t.whyFight : t.whyAway;
+    rw.innerHTML = '<button class="remind-ribbon' + (hasEm ? ' has-emergency' : '') + '" id="remind">'
+      + '<span class="remind-stripe" aria-hidden="true"></span>'
+      + '<span class="remind-count" aria-hidden="true">' + n + '</span>'
+      + '<span class="remind-copy"><b>' + esc(t.remindHead(n, whyText, needMissed.length)) + '</b>'
+      + '<small>' + esc(loc(first).t) + '</small></span>'
+      + '<span class="remind-cta">' + esc(t.remindOpen) + ' ▸</span>'
+      + '<span class="remind-bar-track" aria-hidden="true"><span class="remind-bar-fill"></span></span>'
+      + '</button>';
+  } else {
+    rw.innerHTML = '';
+  }
+
+  /* Live toasts */
+  $('#toasts').innerHTML = S.toasts.map(item => {
+    const txt = loc(item);
+    return '<div class="toast ' + item.u + '">'
+      + uShapeHtml(item.u)
+      + '<span class="ic" style="background:' + item.c + '" aria-hidden="true">' + esc(txt.a[0]) + '</span>'
+      + '<div class="toast-copy"><b>' + esc(txt.t) + '</b><small>' + esc(txt.a) + '</small></div>'
+      + '</div>';
+  }).join('');
+
+  /* Urgency tiers */
+  const tUrgent = rest.filter(m => m.u === 'emergency' || m.u === 'high');
+  const tStandard = rest.filter(m => m.u === 'normal');
+  const tQuiet = rest.filter(m => m.u === 'low');
+
+  const p = $('#panel');
+  p.className = (side === 'left' ? 'left ' : '') + (S.open ? 'open' : '');
+  const title = S.why === 'fight' ? t.duringFight : t.whileAway;
+  const hiddenChecked = $('#hiddenchat').checked;
+
+  p.innerHTML =
+    '<div class="p-head">'
+      + '<h2>' + esc(title) + '</h2>'
+      + '<span class="p-total" aria-label="Total count">' + grandTotal + '</span>'
+      + '<button class="p-close" aria-label="' + esc(t.closeLabel) + '">×</button>'
+    + '</div>'
+    + (allNeeds.length
+      ? '<div class="needs-deck" aria-label="' + esc(t.stillNeeds) + '">'
+          + '<div class="needs-head"><span>' + esc(t.stillNeeds) + '</span><span>' + allNeeds.length + '</span></div>'
+          + allNeeds.map(renderNeedsRow).join('')
+        + '</div>'
+      : '')
+    + '<div class="p-list">'
+      + renderTier('urgent', t.tierUrgent, 'k-urgent', '<span></span><span></span>', tUrgent)
+      + renderTier('standard', t.tierStandard, 'k-normal', '<span></span>', tStandard)
+      + renderTier('quiet', t.tierQuiet, 'k-low', '<span></span><span></span><span></span>', tQuiet)
+      + (S.whispers
+        ? '<div class="callout"><span class="callout-tag">' + esc(t.chatTag) + '</span><span>' + esc(t.whisperNote(S.whispers)) + '</span></div>'
+        : '')
+      + (hiddenChecked
+        ? '<div class="callout warn-note"><span class="callout-tag">' + esc(t.gameTag) + '</span><span>' + esc(t.hiddenNote) + '</span></div>'
+        : '')
+      + (!allNeeds.length && !rest.length && !S.whispers
+        ? '<div class="none">' + esc(t.nothingLeft) + '</div>'
+        : '')
+    + '</div>'
+    + '<div class="p-foot">'
+      + '<button id="clear"' + (rest.length || S.whispers ? '' : ' disabled') + '>' + esc(t.clearAll) + '</button>'
+      + '<button id="all">' + esc(t.seeHistory) + '</button>'
+    + '</div>';
+}
+
+function act(d) {
+  const id = +d.id;
+  const i = S.missed.findIndex(m => m.id === id);
+  const j = S.needs.findIndex(m => m.id === id);
+  const m = S.missed[i] || S.needs[j];
+  if (!m) return;
+  if (d.do === 'open') {
+    $('#said').textContent = L().saidOpenAddon;
+    return;
+  }
+  if (i >= 0) S.missed.splice(i, 1);
+  else S.needs.splice(j, 1);
+  if (d.do === 'keep') S.needs.push(m);
+  $('#said').textContent = { keep: L().saidKeep, drop: L().saidDrop, done: L().saidDone }[d.do];
+  draw();
+}
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const d = b.dataset;
+  if (d.do) return act(d);
+  if (d.tier) { S.collapsed[d.tier] = !S.collapsed[d.tier]; draw(); return; }
+  if (b.id === 'remind') return openPanel();
+  if (b.id === 'mini') return S.open ? shut() : openPanel();
+  if (b.classList.contains('p-close')) return shut();
+  if (b.id === 'clear') {
+    S.needs.push(...S.missed.filter(m => m.hasNeeds));
+    S.missed = [];
+    S.whispers = 0;
+    $('#said').textContent = L().saidClear;
+    return draw();
+  }
+  if (b.id === 'all') { $('#said').textContent = L().saidHistory; return; }
+  if (b.id === 'send') return send();
+  if (b.id === 'urgent') return urgent();
+  if (b.id === 'fight') return S.fight ? endBusy() : startFight();
+  if (b.id === 'away') {
+    if (S.away) return endBusy();
+    S.away = true; S.open = false; S.remind = false; S.why = 'away';
+    $('#said').textContent = L().saidAway;
+    return draw();
+  }
+  if (b.id === 'reset') return reset();
+  if (b.id === 'burst20') return load20();
+  if (b.id === 'play') {
+    reset();
+    later(() => send(), 400);
+    later(startFight, 2200);
+    for (let i = 0; i < 5; i++) later(() => send(), 3200 + i * 700);
+    later(urgent, 5000);
+    later(endBusy, 7600);
+  }
+});
+
+document.addEventListener('change', draw);
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && S.open) shut();
+});
+
+reset();
+</script>
+</body>
+</html>
