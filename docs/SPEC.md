@@ -242,6 +242,7 @@ The design is option A of `prototypes/catch-up`, with the changes that its READM
 - Copies, apart from the history, so neither 7 days nor 5,000 notices remove them. At most 200, and 50 from one addon. What does not fit is refused, and nothing else is pushed out.
 - What ran out is marked and goes a day later. What the player finished does not come back with the same key for 30 days (`finished`).
 - Deleting the history deletes them too, and the question says so.
+- **Seen in the game** on WoW Forever, 2027-01-01: the reminder came after a fight and opened the panel, **To do** and **Done** in the history worked, and Escape closed the panel. **Done** in the panel is **tested in the simulator** only. Classic Era is not played yet.
 - Each row of the history has **To do**, or **Done** once it is on the list, when the list is at least 420 wide. A narrower list has it in the details. The line at the bottom names the notice, with one undo. **Notice on** / **Notice off** needs 520.
 
 **The open door** (`API.lua`): [API.md](API.md) has the whole contract. An addon can only register under its own folder name.
