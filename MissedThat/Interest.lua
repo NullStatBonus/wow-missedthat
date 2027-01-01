@@ -154,6 +154,6 @@ local frame = CreateFrame("Frame")
 frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 frame:SetScript("OnEvent", function(self)
     self:UnregisterEvent("PLAYER_ENTERING_WORLD") -- later ones are loading screens
-    C_Timer.After(I.loginFor, function() I.login = nil end)
+    C_Timer.After(I.loginFor, function() I.login = nil; ns.Moments.Login() end)
     C_Timer.After(I.lateFor, function() I.late = nil end)
 end)

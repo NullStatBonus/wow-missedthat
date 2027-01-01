@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>After the fight</title>
+<style>
+:root{color-scheme:dark;--ink:#fff0cf;--dim:#c4bfb3;--gold:#f5c263;--line:#2b3138;--focus:#ffcf6b}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:#17222a;color:var(--ink);font:17px/1.45 "Alegreya Sans",system-ui,sans-serif}
+h1,h2,h3{font-family:Marcellus,Georgia,serif;font-weight:400;margin:0;line-height:1.2}
+header,.ask{max-width:1040px;margin:auto;padding:22px 16px}h1{font-size:32px}header p{margin:8px 0 0;max-width:70ch;color:var(--dim)}
+button,select{font:500 16px "Alegreya Sans",system-ui,sans-serif;color:var(--ink)}
+button{cursor:pointer;min-height:36px;padding:4px 12px;border:1px solid #8f9ca8;border-radius:3px;background:linear-gradient(#47525f,#1c242e)}
+button:hover:enabled{filter:brightness(1.2)}button:disabled{opacity:.45;cursor:default}
+button.go{background:linear-gradient(#ebc982,#c9994f);color:#291a06;border-color:#edcc87}
+select{min-height:36px;background:#111d29;border:1px solid #577085;border-radius:3px;padding:4px 8px}
+:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+.try{max-width:1040px;margin:auto;padding:0 16px 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}.try label{color:var(--dim)}
+.stage{position:relative;max-width:1180px;height:620px;margin:auto;overflow:hidden;border:1px solid #0008;background:linear-gradient(#31556b 0,#6d8d8e 38%,#3f5b46 38.2%,#2a4033 100%)}
+.stage.fight{box-shadow:inset 0 0 90px #a3201a}
+#state{position:absolute;left:16px;top:12px;text-shadow:0 1px 3px #000;font-size:18px}
+#toasts{position:absolute;top:26px;left:50%;width:300px;margin-left:-150px;display:grid;gap:6px}
+.toast,.remind{display:grid;grid-template-columns:5px 32px minmax(0,1fr);gap:10px;align-items:center;min-height:56px;padding:6px 12px 6px 5px;background:#0a0c0ef2;border:1px solid #4d5a66;text-align:left;width:100%;border-radius:0}
+.remind{border-color:var(--gold);cursor:pointer}.remind small:last-child{color:var(--gold)}
+.bar{align-self:stretch;width:3px;background:#e3e6eb}.high .bar{width:5px;background:#f0a130}.emergency .bar{width:5px;background:#ff4a42}.low .bar{background:#59a8e6}
+.ic{width:32px;height:32px;display:grid;place-items:center;border-radius:3px;font:18px Marcellus,serif;color:#fff;border:1px solid #0008}
+b{font-weight:600}small{display:block;color:var(--dim);font-size:15px}
+#panel{position:absolute;top:0;bottom:0;right:0;width:320px;background:#0a0c0ef7;border-left:1px solid #96754a;box-shadow:-12px 0 24px #0008;display:flex;flex-direction:column;transform:translateX(105%);visibility:hidden;transition:transform .22s ease-out,visibility 0s .22s}
+#panel.left{right:auto;left:0;border-left:0;border-right:1px solid #96754a;transform:translateX(-105%)}
+#panel.open{transform:none;visibility:visible;transition:transform .22s ease-out}
+.head{display:flex;align-items:center;gap:8px;padding:10px 10px 10px 14px;border-bottom:1px solid var(--line)}.head h2{flex:1;font-size:20px;color:var(--gold)}.x{width:34px;padding:0;font-size:20px}
+.list{flex:1;overflow-y:auto}.sec{padding:7px 14px;color:var(--gold);background:#141a1f;font-size:15px}
+.r{display:grid;grid-template-columns:5px 32px minmax(0,1fr);gap:0 10px;align-items:start;padding:9px 12px 9px 5px;border-bottom:1px solid #1d2329}.r p{margin:0;overflow-wrap:anywhere}
+.acts{grid-column:3;display:flex;gap:6px;margin-top:6px}.acts button{min-height:28px;padding:1px 9px;font-size:15px}
+.note{padding:9px 14px;color:var(--dim);font-size:15px;border-bottom:1px solid #1d2329}.none{padding:40px 20px;text-align:center;color:var(--dim)}
+.foot{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line)}.foot button{flex:1}
+#mini{position:absolute;right:18px;top:14px;width:46px;height:46px;border-radius:50%;border:2px solid var(--gold);background:#10161c;padding:0;font:20px Marcellus,serif;transition:right .22s}
+#mini i{position:absolute;right:-9px;top:-7px;min-width:23px;height:23px;border-radius:12px;background:#ff6a4d;color:#1a0602;font:600 14px/23px system-ui;padding:0 5px}
+.stage.shift #mini{right:338px}
+#said{max-width:1040px;margin:auto;padding:10px 16px 0;min-height:2.2em;color:var(--gold)}
+.ask li{margin:7px 0;max-width:74ch}.ask h2{font-size:23px;margin-bottom:8px}
+@media(max-width:700px){#toasts{left:8px;margin:0;width:min(300px,calc(100% - 84px));top:52px}#panel{width:min(320px,100%)}}
+@media(prefers-reduced-motion:reduce){#panel,#mini{transition:none!important}}
+</style></head><body>
+<header><h1>After the fight</h1><p>Notices pause while you fight. Then one reminder opens a narrow panel with only what you missed. All data is invented.</p></header>
+<div class="try"><button class="go" id="play">Play a whole fight</button><button id="fight"></button><button id="send">An addon sends a notice</button><button id="urgent">Something urgent comes</button><button id="away"></button></div>
+<div class="try"><label>Remind me <select id="when"><option value="matter">when something matters</option><option value="always">always</option><option value="never">never</option></select></label><label>Panel side <select id="side"><option value="right">right</option><option value="left">left</option></select></label><label><input type="checkbox" id="hiddenchat"> Forever hides messages in this fight</label><button id="reset">Start again</button></div>
+<section class="stage" id="stage" aria-label="Game screen"><div id="state"></div><button id="mini" aria-label="MissedThat">M<i hidden></i></button><div id="toasts" role="status"></div><aside id="panel" aria-label="What you missed"></aside></section>
+<div id="said" role="status"></div>
+<section class="ask"><h2>Please decide</h2><ol>
+<li><b>Words.</b> Is "6 notices during the fight. 1 needs you." right for the reminder?</li>
+<li><b>When to remind.</b> The start value is "when something matters": a fight with only routine lines stays quiet.</li>
+<li><b>A new fight.</b> It closes the panel and adds to the same list, so nothing is lost between two pulls.</li>
+<li><b>Clear all.</b> It removes them from this panel only. They stay in the history, and kept ones stay under Still needs you.</li></ol></section>
+<script>
+const KINDS=[
+ {a:'SellThat',c:'#7a5a1c',t:'Your Iron Bar auction expired',u:'normal'},
+ {a:'KeepThat',c:'#2f6b48',t:'Kept 4 Runecloth',u:'low',quiet:1},
+ {a:'RareFinder',c:'#6b3a7a',t:'Rare enemy nearby: Old Cliff Jumper',u:'normal'},
+ {a:'GuideHelper',c:'#2d5b86',t:'Next: talk to the innkeeper',u:'low',quiet:1},
+ {a:'LootMaster',c:'#8a3b2a',t:'You won a ring. Trade it within 2 hours',u:'normal',needs:'1 h 58 min left',open:1},
+ {a:'KeepThat',c:'#2f6b48',t:'Bags are almost full',u:'normal'}];
+const $=s=>document.querySelector(s);let S,timers=[];
+const later=(f,ms)=>timers.push(setTimeout(f,ms));
+function reset(){timers.forEach(clearTimeout);timers=[];S={fight:false,away:false,why:'during the fight',n:0,missed:[],needs:[],toasts:[],remind:false,open:false,whispers:0,id:0};$('#said').textContent='';draw()}
+const busy=()=>S.fight||S.away;
+function toast(n){const t={...n,id:++S.id};S.toasts.push(t);S.toasts=S.toasts.slice(-3);later(()=>{S.toasts=S.toasts.filter(x=>x!==t);draw()},n.u=='emergency'?7500:4500)}
+function send(k){const n={...(k||KINDS[S.n++%KINDS.length])};
+ if(busy()){const same=S.missed.find(m=>m.a==n.a&&m.t==n.t);if(same)same.x=(same.x||1)+1;else S.missed.push({...n,id:++S.id});if(S.n%3==0)S.whispers++}else toast(n);draw()}
+function urgent(){const n={a:'GuildAlarm',c:'#9a2222',t:'Your city is under attack',u:'emergency'};toast(n);if(busy()&&!S.missed.some(m=>m.t==n.t))S.missed.push({...n,id:++S.id,seen:1});draw()}
+const total=()=>S.missed.reduce((n,m)=>n+(m.x||1),0);
+function start(){S.fight=true;S.open=false;S.remind=false;S.why='during the fight';$('#said').textContent='Notices pause. Only urgent ones show.';draw()}
+function end(){S.fight=S.away=false;draw();later(()=>{if(busy())return;const w=$('#when').value,matter=S.missed.some(m=>!m.quiet);
+ if(total()&&(w=='always'||w=='matter'&&matter)){S.remind=true;$('#said').textContent='One reminder, in place of a row of late notices. It waits for 12 seconds.';later(()=>{S.remind=false;draw()},12000)}
+ else $('#said').textContent=total()?'No reminder. The minimap button still shows the number.':'Nothing was missed, so nothing shows.';draw()},1500)}
+function openPanel(){if(S.fight)return;S.remind=false;S.open=true;$('#said').textContent='Only what came '+S.why+'.';draw();$('#panel .x').focus()}
+function shut(){S.open=false;draw();$('#mini').focus()}
+const row=(m,kept)=>'<div class="r '+m.u+'"><span class="bar"></span><span class="ic" style="background:'+m.c+'">'+m.a[0]+'</span><div><p><b>'+m.t+'</b>'+(m.x>1?' ('+m.x+')':'')+'</p><small>'+m.a+(m.needs?' · '+m.needs:'')+(m.seen?' · shown in the fight':'')+'</small></div><div class="acts">'+(m.open?'<button data-do="open" data-id="'+m.id+'">Open</button>':'')+(kept?'<button data-do="done" data-id="'+m.id+'">Done</button>':'<button data-do="keep" data-id="'+m.id+'">Keep</button><button data-do="drop" data-id="'+m.id+'">Dismiss</button>')+'</div></div>';
+const rank={emergency:0,high:1,normal:2,low:3};
+function draw(){
+ const need=S.missed.filter(m=>m.needs),rest=S.missed.filter(m=>!m.needs).sort((a,b)=>rank[a.u]-rank[b.u]),n=total(),k=need.length+S.needs.length;
+ $('#stage').className='stage'+(S.fight?' fight':'')+(S.open&&$('#side').value=='right'?' shift':'');
+ $('#state').textContent=S.fight?'In a fight'+(n?'. Paused: '+n:''):S.away?'Away'+(n?'. Paused: '+n:''):'Playing';
+ $('#fight').textContent=S.fight?'End the fight':'Start a fight';$('#fight').disabled=S.away;$('#away').textContent=S.away?'Come back':'Go away';$('#away').disabled=S.fight;
+ const badge=$('#mini i');badge.hidden=!(n+S.needs.length)||busy();badge.textContent=n+S.needs.length;
+ $('#toasts').innerHTML=S.toasts.map(t=>'<div class="toast '+t.u+'"><span class="bar"></span><span class="ic" style="background:'+t.c+'">'+t.a[0]+'</span><div><b>'+t.t+'</b><small>'+t.a+'</small></div></div>').join('')+(S.remind?'<button class="remind" id="remind"><span class="bar"></span><span class="ic" style="background:#3a2b10">M</span><span><b>'+n+(n==1?' notice ':' notices ')+S.why+'.'+(need.length?' '+need.length+(need.length==1?' needs':' need')+' you.':'')+'</b><small>'+(need[0]||rest[0]).t+'</small><small>Click to see '+(n==1?'it':'them')+'</small></span></button>':'');
+ const p=$('#panel');p.className=($('#side').value=='left'?'left ':'')+(S.open?'open':'');
+ p.innerHTML='<div class="head"><h2>'+(S.why=='during the fight'?'During the fight':'While you were away')+'</h2><button class="x" aria-label="Close">×</button></div><div class="list">'
+ +(k?'<div class="sec">Still needs you</div>'+S.needs.map(m=>row(m,1)).join('')+need.map(m=>row(m,1)).join(''):'')
+ +(rest.length?'<div class="sec">You missed</div>'+rest.map(m=>row(m)).join(''):'')
+ +(S.whispers?'<div class="note">'+S.whispers+(S.whispers==1?' whisper':' whispers')+' came in. Read them in your chat.</div>':'')
+ +($('#hiddenchat').checked?'<div class="note">The game did not let addons read messages for part of this time. Some may be missing here.</div>':'')
+ +(!k&&!rest.length&&!S.whispers?'<div class="none">Nothing left here.</div>':'')
+ +'</div><div class="foot"><button id="clear"'+(rest.length||S.whispers?'':' disabled')+'>Clear all</button><button id="all">See all in history</button></div>'}
+function act(d){const i=S.missed.findIndex(m=>m.id==d.id),j=S.needs.findIndex(m=>m.id==d.id),m=S.missed[i]||S.needs[j];if(!m)return;
+ if(d.do=='open'){$('#said').textContent='The addon opens its own window for this.';return}
+ if(i>=0)S.missed.splice(i,1);else S.needs.splice(j,1);if(d.do=='keep')S.needs.push(m);
+ $('#said').textContent={keep:'Kept. It stays until you press Done.',drop:'Gone from here. It is still in the history.',done:'Done.'}[d.do];draw()}
+document.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.do)act(d);else if(b.id=='remind')openPanel();else if(b.id=='mini'){S.open?shut():openPanel()}else if(b.className=='x')shut();
+ else if(b.id=='clear'){S.needs.push(...S.missed.filter(m=>m.needs));S.missed=[];S.whispers=0;$('#said').textContent='Cleared here. All of it is still in the history.';draw()}
+ else if(b.id=='all')$('#said').textContent='The history window opens, filtered to this time.';
+ else if(b.id=='send')send();else if(b.id=='urgent')urgent();else if(b.id=='fight')S.fight?end():start();
+ else if(b.id=='away'){if(S.away)end();else{S.away=true;S.open=S.remind=false;S.why='while you were away';$('#said').textContent='Away. Notices pause.';draw()}}
+ else if(b.id=='reset')reset();
+ else if(b.id=='play'){reset();later(()=>send(),400);later(start,2200);for(let i=0;i<5;i++)later(()=>send(),3200+i*700);later(urgent,5000);later(end,7600)}};
+document.onchange=draw;document.onkeydown=e=>{if(e.key=='Escape'&&S.open)shut()};reset();
+</script></body></html>

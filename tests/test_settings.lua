@@ -19,9 +19,9 @@ ct.test("settings: switches change what is recorded and shown", strict, function
     row(ctx, 2).control:Click(); ctx.eq(S.off.chat, true, "chat is off")
     row(ctx, 2).control:Click(); ctx.eq(S.off.chat, nil, "and on")
     local function rows() local n = 0; for _, r in ipairs(O.window.form.rows) do if r.frame:IsShown() then n = n + 1 end end; return n end
-    ctx.eq(rows(), 9, "not offered without shared notices")
+    ctx.eq(rows(), 15, "not offered without shared notices")
     LibStub("LibThatThat-1.0").ObserveNotices = function() end; O.Open("home"); O.Open("sources"); ctx.advance(0.1)
-    ctx.eq(rows(), 10, "offered once a newer library brings them")
+    ctx.eq(rows(), 16, "offered once a newer library brings them")
     O.Open("home"); ctx.advance(0.1)
     row(ctx, 5).control:Click(); ctx.eq(ctx.ns.Minimap.button:IsShown(), false, "no button")
 end)
@@ -102,7 +102,7 @@ end
 ct.test("commands: help lists the rows of the CLI tab, and unknown words and pages get an answer", strict, function(ctx)
     local O, W = ctx.ns.Settings, ctx.ns.Window
     local help = typed(ctx, "Help")
-    ctx.eq(table.concat(help, "\n"), "[MissedThat] /mst  Open or close the history.\n[MissedThat] /mst settings <page>  Open a settings page.\n[MissedThat] /mst help  List the commands.", "help")
+    ctx.eq(table.concat(help, "\n"), "[MissedThat] /mst  Open or close the history.\n[MissedThat] /mst missed  Open or close what you missed.\n[MissedThat] /mst settings <page>  Open a settings page.\n[MissedThat] /mst check <addon>  For addon authors: see what MissedThat received from an addon.\n[MissedThat] /mst help  List the commands.", "help")
     ctx.eq(#O.COMMANDS, #help, "the same rows")
     ctx.eq(table.concat(typed(ctx, "nosuchcommand"), "\n"), "[MissedThat] Unknown command. Type /mst help.", "unknown command"); ctx.eq(W.IsShown(), false, "opens nothing")
     ctx.eq(table.concat(typed(ctx, "settings nosuchpage"), "\n"), "[MissedThat] Unknown page. Pages: home, sources, screen, appearance, advanced, about", "unknown page")

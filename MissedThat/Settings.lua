@@ -56,23 +56,31 @@ O.Live = live
 function O.AskClear()
     O.ask = O.ask or assert(ns.LTTProvider(20, "NewConfirmation").NewConfirmation(UIParent, O.Dress({})))
     O.ask.Open({ title = L["Delete this history?"], label = L["Delete"], confirmTitle = L["Delete"],
-        summary = L["This deletes all recorded notices of this character. Your rules stay."],
+        summary = L["This deletes all recorded notices of this character, and the To do list. Your rules stay."],
         confirm = function() S.Clear(); ns.Changed(true); O.Refresh() end })
 end
 
 -- The rows of the CLI tab and of /mst help. /missedthat is another spelling and needs no row.
 O.COMMANDS = {
-    { "/mst", L["Open or close the history."] }, { "/mst settings <page>", L["Open a settings page."] }, { "/mst help", L["List the commands."] },
+    { "/mst", L["Open or close the history."] }, { "/mst missed", L["Open or close what you missed."] }, { "/mst settings <page>", L["Open a settings page."] }, { "/mst check <addon>", L["For addon authors: see what MissedThat received from an addon."] }, { "/mst help", L["List the commands."] },
 }
 
 local function sources()
     local items = { { heading = L["What to record"] } }
     for _, source in ipairs(ns.Window.SOURCES) do
         local id = source[1]
-        local item = check(id, source[2], source[3], function() return not S.off[id] end, function(on) S.off[id] = not on or nil end)
-        -- Shared notices are listed once the loaded library has them. Another addon can bring a newer one at any time.
-        if id == "libthatthat" then item.visible = function() return ns.LTTProvider(20, "ObserveNotices") ~= nil end end
-        items[#items + 1] = item
+        if id == "game" then
+            items[#items + 1] = { heading = source[2] }
+            for _, kind in ipairs(ns.Game.KINDS) do
+                local key = "game." .. kind[1]
+                items[#items + 1] = check(key, kind[2], kind[3], function() return not S.off[key] end, function(on) S.off[key] = not on or nil end)
+            end
+        else
+            local item = check(id, source[2], source[3], function() return not S.off[id] end, function(on) S.off[id] = not on or nil end)
+            -- Shared notices are listed once the loaded library has them. Another addon can bring a newer one at any time.
+            if id == "libthatthat" then item.visible = function() return ns.LTTProvider(20, "ObserveNotices") ~= nil end end
+            items[#items + 1] = item
+        end
     end
     items[#items + 1] = { description = L["Player chat, whispers and protected text are never saved."] }
     return items

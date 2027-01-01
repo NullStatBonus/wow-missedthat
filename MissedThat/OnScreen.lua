@@ -403,6 +403,9 @@ function N.Items()
             get = function() return not S.account.noToasts end, set = function(on) S.account.noToasts = not on or nil; return true end },
         { kind = "check", fieldKey = "toasts.auto", title = L["Choose notices for me"], help = L["Shows a line that comes with something in the game, such as loot, a quest or your group."], visible = function() return not S.account.noToasts end, disabled = locked,
             get = function() return not S.account.noAutoToasts end, set = function(on) S.account.noAutoToasts = not on or nil; return true end },
+        { kind = "range", fieldKey = "toasts.time", title = L["Time on screen"], help = L["How long a line from chat stays, and urgent ones stay longer."], min = ns.Toasts.LEAST, max = ns.Toasts.LONGEST, step = 5, unit = "%", exact = true,
+            visible = function() return not S.account.noToasts end, disabled = locked,
+            get = ns.Toasts.Percent, set = function(p) S.account.noticeTime = p ~= 100 and p or nil; return true end },
         { description = L["The same addon and reason show at most once in 5 minutes. Guesses, replies, errors and routine lines stay in the history only."],
             visible = function() return not S.account.noToasts and not S.account.noAutoToasts end },
         { description = L["Press Notice on or Notice off beside a line in the history to change it."] },
@@ -420,6 +423,9 @@ function N.Items()
         ns.Settings.Live(function() return L["%d separate, %d muted"]:format(split()) end, function() local apart, muted = split(); return apart + muted > 0 end),
         { description = L["Muted notices are still saved. Find them in the history with Show hidden."] },
     }
+    local at = 1
+    while items[at].heading == nil do at = at + 1 end
+    for i, item in ipairs(ns.CatchUp.Items()) do table.insert(items, at + i - 1, item) end
     for _, c in ipairs(ns.CATEGORIES) do categoryItems(items, c) end
     addonItems(items)
     return items

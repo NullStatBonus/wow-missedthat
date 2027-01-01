@@ -35,6 +35,8 @@ function ns.FindSender(stack, wrapped)
         if line:find("ChatFrameEditBox.lua", 1, true) and line:find("ParseText", 1, true) then found.typed = true end
         local folder, rest = line:match("[/\\]AddOns[/\\]([^/\\]+)[/\\]([^%]:]*)")
         if folder then
+            -- Who called us directly, without anything in between. Only this one may register a name.
+            if folder ~= name and not found.direct then found.direct = isLibrary(folder, rest) and "" or folder end
             if folder:find("^Blizzard_") then
                 game = true
             elseif folder == name then

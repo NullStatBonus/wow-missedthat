@@ -9,7 +9,7 @@ local RESULT = { shown = "shown", expired = "shown", waited = "waited", skipped 
 local OVER = { expired = true, skipped = true, muted = true, cancelled = true } -- nothing comes after these
 local entries, listener, cleared = {}, nil, S.cleared -- [notice ID] = its entry, or false when it may not be kept. IDs start again after a reload.
 
-local function heard(event, r, off, withChat)
+local function heard(event, r, off, withChat, moment)
     if type(r) ~= "table" then return end
     for _, v in pairs(r) do if ns.Protected(v) then return end end
     if ns.Protected(event) or r.id == nil then return end
@@ -29,7 +29,10 @@ local function heard(event, r, off, withChat)
         if OVER[event] then entries[r.id] = false end
         return
     end
-    if r.temporary or r.private or withChat() or Capture.IsPlayerChat(r.title, r.detail) then entries[r.id] = e or false; return end
+    if r.temporary or r.private or withChat() or Capture.IsPlayerChat(r.title, r.detail) or Capture.IsPlayerChat(r.key, r.type) or Capture.IsPlayerChat(r.category, r.image) then entries[r.id] = e or false; return end
+    -- Its addon also sent it straight to us. One of them is enough, and this one is on the screen already.
+    local twin = not e and type(r.key) == "string" and S.FindKey(r.origin or r.source, r.key)
+    if twin and twin.method == "api" and S.now() - twin.at <= 5 then twin.result = "shown"; entries[r.id] = false; return end
     -- News about a notice takes the place of the old. Each notice has its own entry; the list puts alike ones together.
     if e then
         if type(r.title) ~= "string" or not r.title:find("%S") then return end
@@ -39,7 +42,8 @@ local function heard(event, r, off, withChat)
     local kind = r.origin and r.origin ~= r.source and type(r.type) == "string" and tostring(r.source) .. "\n" .. r.type or r.type
     e = S.Add({ method = METHOD, id = S.account.session .. "." .. tostring(r.id), addon = r.origin or r.source, name = r.originTitle or r.sourceTitle,
         by = r.origin and r.origin ~= r.source and (r.sourceTitle or r.source) or nil, kind = kind, sent = event ~= "updated" and r.at or nil,
-        type = r.type, title = r.title, detail = r.detail, image = r.image, urgency = r.urgency or r.requested, category = r.category, result = result })
+        type = r.type, title = r.title, detail = r.detail, image = r.image, urgency = r.urgency or r.requested, category = r.category, result = result,
+        key = type(r.key) == "string" and r.key or nil, moment = e and e.moment or moment })
     if e and type(r.count) == "number" and r.count >= 1 and r.count % 1 == 0 then e.count = r.count end
     entries[r.id] = e and not OVER[event] and e or false
 end
@@ -55,12 +59,12 @@ Capture.Source(METHOD, function()
         -- Chat that comes while we start says nothing about a notice from before. News about it can come from that chat.
         local at = type(r) == "table" and r.at
         local old = not ns.Protected(event) and event ~= "updated" and not ns.Protected(at) and type(at) == "number" and time() - at > 1
-        waiting[#waiting + 1] = { event, r, S.off[METHOD], S.cleared, old and no or Capture.ChatNear() }
+        waiting[#waiting + 1] = { event, r, S.off[METHOD], S.cleared, old and no or Capture.ChatNear(), not old and ns.Moments.Id() or nil }
         if #waiting > 1 then return end
         C_Timer.After(0, function()
             local all = waiting
             waiting = {}
-            for _, one in ipairs(all) do Capture.Guarded(heard, one[1], one[2], one[3] or one[4] ~= S.cleared, one[5]) end
+            for _, one in ipairs(all) do Capture.Guarded(heard, one[1], one[2], one[3] or one[4] ~= S.cleared, one[5], one[6]) end
         end)
     end)
 end)

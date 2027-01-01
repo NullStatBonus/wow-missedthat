@@ -18,7 +18,9 @@ local SOURCES = {
     { "raid", L["Raid warnings"], L["Large text in the middle of the screen."] },
     { "libsink", L["LibSink messages"], L["Messages from addons that let you choose where text appears."] },
     { "libtoast", L["LibToast messages"], L["Small windows that some addons show in a corner."] },
+    { "api", L["Addons that work with MissedThat"], L["Notices that addons send straight to MissedThat."] },
     { "libthatthat", L["LibThatThat notices"], L["Notices that addons send through a shared library, also those that were not shown."] },
+    { "game", L["Moments of the game"], L["A summon, a resurrection, mail that runs out and auctions that ended."] },
 }
 local RESULT = { shown = L["It was shown on screen."], waited = L["It waited to be shown."], skipped = L["It was not shown: there was no room."],
     muted = L["It was not shown: you muted it."], cancelled = L["It was withdrawn before it was shown."] }
@@ -32,7 +34,7 @@ local ABOUT = { alert = L["Something happened, or needs you."], error = L["An ad
     guess = L["No clear clue. Move one, and lines like it follow."] }
 local WHY = {
     you = L["You put it here."], typed = L["You typed a command just before."], click = L["It comes right after a click on a window."],
-    sent = L["The addon says so itself."], notice = L["The addon sent it as a notice, and it shows only in chat."], shown = L["The addon asked, warned or opened a small window."],
+    sent = L["The addon says so itself."], listed = L["It is on the list of lines that players should not miss."], notice = L["The addon sent it as a notice, and it shows only in chat."], shown = L["The addon asked, warned or opened a small window."],
     red = L["It comes in the error color."], area = L["It came as short error text."],
     first = L["This addon has not said this at a login before."], login = L["It comes right after you log in."],
     loot = L["It comes when you loot."], money = L["It comes when you trade, or open your mail."], quests = L["It comes when a quest changes."],
@@ -46,6 +48,7 @@ local function reason(e, where)
     return (where and L["In %s."]:format(DRAWER[drawer]) .. " " or "") .. (guess and L["Guess."] .. " " or "") .. WHY[why]
 end
 
+local LEVEL = { high = L["HIGH"], emergency = L["URGENT"] } -- in words, so that the color is not needed
 local BAR = { very_low = { 0.45, 0.48, 0.53 }, low = { 0.35, 0.66, 0.9 }, normal = { 0.89, 0.9, 0.92 },
     high = { 0.94, 0.63, 0.19 }, emergency = { 1, 0.29, 0.26 } }
 local INK, DIM, GOLD, NEW = { 1, 0.94, 0.81 }, { 0.77, 0.75, 0.7 }, { 0.96, 0.76, 0.39 }, { 1, 0.89, 0.63 }
@@ -132,6 +135,7 @@ local function regions(b)
         run = function() openMove(b.move.frame, b.boundRow.row.entry, "like") end })
     b.toast = control(b, { kind = "button", title = L["Notice off"], width = 80, minWidth = 40, emphasis = "secondary",
         run = function() local e = b.boundRow.row.entry; setToast(e, "like", not ns.Toasts.On(e)) end })
+    b.todo = control(b, { kind = "button", title = L["To do"], width = 60, minWidth = 40, emphasis = "secondary", run = function() W.Todo(b.boundRow.row.entry) end })
     b.missedThat = m
     return m
 end
@@ -148,7 +152,7 @@ local function headline(e)
     return s
 end
 
-W.Headline = headline
+W.Headline, W.Icon = headline, iconOf
 
 -- Only what counts is marked as new.
 local function marked(r)
@@ -156,10 +160,22 @@ local function marked(r)
     return r.new and not r.hidden and W.front[r.entry]
 end
 
+-- Puts a notice on the To do list, or takes it off. The line at the bottom says which one, and can undo it.
+function W.Todo(e)
+    local n = S.Kept(e)
+    if n then S.Done(n.nr, "player") elseif not S.Keep(e, "player") then return ns.Say(L["The list is full. Finish something first."]) end
+    W.undo = { todo = e, said = (n and L["Done: %s"] or L["Added to To do: %s"]):format(ns.Literal(headline(e))), run = function()
+        local now = S.Kept(e)
+        if n and not now then S.Keep(e, "player") elseif now and not n then S.Done(now.nr, "player") end
+    end }
+    ns.Report("keep", not n)
+    ns.Changed(true)
+end
+
 local function drawRow(b, row, width)
     local m = regions(b)
     for _, region in pairs(m) do region:Hide() end
-    b.move.frame:Hide(); b.toast.frame:Hide()
+    b.move.frame:Hide(); b.toast.frame:Hide(); b.todo.frame:Hide()
     ink(m.title, INK)
     if row.kind ~= "notice" then
         m.back:SetColorTexture(0.07, 0.085, 0.1, 1); m.back:Show()
@@ -189,9 +205,10 @@ local function drawRow(b, row, width)
         m.letter:ClearAllPoints(); m.letter:SetPoint("CENTER", m.tile); m.letter:Show()
     end
     local side = wide(L["Move"], 26, 120)
-    -- A narrow list has the toast only in the details.
-    local ring = width >= 420 and ns.Toasts.Can(e) and math.max(wide(L["Notice on"], 26, 120), wide(L["Notice off"], 26, 120)) or 0
-    local x, room = 50, width - 50 - side - 16 - (ring > 0 and ring + 6 or 0)
+    -- A narrow list has these only in the details.
+    local todo = width >= 420 and math.max(wide(L["To do"], 26, 120), wide(L["Done"], 26, 120)) or 0
+    local ring = width >= 520 and ns.Toasts.Can(e) and math.max(wide(L["Notice on"], 26, 120), wide(L["Notice off"], 26, 120)) or 0
+    local x, room = 50, width - 50 - side - 16 - (ring > 0 and ring + 6 or 0) - (todo > 0 and todo + 6 or 0)
     local new, receipt = marked(r) and not row.part, r.stack and r.place == "activity"
     if new then place(m.dot, x, 10); m.dot:Show(); ink(m.title, NEW) end
     inset = new and 13 or 0
@@ -204,12 +221,16 @@ local function drawRow(b, row, width)
         return left + w + 5
     end
     local detail = receipt and L["%d lines together"]:format(r.count) or e.detail and ns.Literal(ns.Plain(e.detail)) or ""
-    follow(m.detail, detail, follow(m.at, when(r.at), follow(m.who, nameOf(e), x)))
+    follow(m.detail, detail, follow(m.at, when(r.at), follow(m.who, (LEVEL[urgency] and LEVEL[urgency] .. " · " or "") .. nameOf(e), x)))
     m.why:SetText(r.hidden and (S.Rule(e, "hide") and L["Hidden by your rule"] or L["Muted"]) or reason(e, row.where))
     place(m.why, x, 41, room, 12); m.why:Show()
     if ring > 0 then
         b.toast.SetText(ns.Toasts.On(e) and L["Notice on"] or L["Notice off"])
         b.toast.Refresh(ring); place(b.toast.frame, width - side - ring - 14, 17); b.toast.frame:Show()
+    end
+    if todo > 0 then
+        b.todo.SetText(S.Kept(e) and L["Done"] or L["To do"])
+        b.todo.Refresh(todo); place(b.todo.frame, width - side - (ring > 0 and ring + 6 or 0) - todo - 14, 17); b.todo.frame:Show()
     end
     b.move.Refresh(side); place(b.move.frame, width - side - 8, 17); b.move.frame:Show()
     m.hover.when = r.at; m.hover:Show()
@@ -276,7 +297,7 @@ local function data(rows, all)
     end
     local cut
     for i, r in ipairs(rows) do
-        if not cut and not r.new then
+        if not cut and not r.new and not S.ReadAlone(r.entry) then
             cut = true
             out[#out + 1] = { id = "cut", kind = "cut", text = i > 1 and L["You last looked here"] or L["Nothing new since you last looked"] }
         end
@@ -471,6 +492,7 @@ local function buildDrawer(body)
         category = L["Category"], unknown = L["These apply to lines like this one, because the sender is unknown."] }) do text[key]:SetText(title) end
     rule.scope = control(body, { kind = "radio", get = function() return W.scope end, set = function(id) menu.Close(); W.scope = id; W.Refresh() end,
         choices = { { id = "addon", title = L["Everything from this addon"] }, { id = "like", title = L["Only lines like this"] } } })
+    rule.keep = control(body, { kind = "button", title = L["Add to To do"], width = 200, minWidth = 60, emphasis = "secondary", run = function() W.Todo(W.entry) end })
     rule.hide = control(body, { kind = "button", title = L["Automatic"], width = 120, minWidth = 60, indicator = true, align = "left", emphasis = "secondary",
         run = function() openMove(rule.hide.frame, W.entry, W.scope) end })
     rule.hide.title = function()
@@ -531,6 +553,8 @@ local function drawDrawer(body, width)
         e.count > 1 and L["Seen %d times, last at:"]:format(e.count) .. "\n" .. table.concat(seen, "\n") or L["Seen %s (%s)."]:format(exact(e.at), when(e.at)),
     }, "\n"))
     text.from:SetSpacing(3); line(text.from, 18)
+    rule.keep.SetText(S.Kept(e) and L["Done"] or L["Add to To do"])
+    put(rule.keep, 0, y - 8, math.min(width, 200)); y = y + rule.keep.frame:GetHeight() + 10
     line(text.rules, 8)
     if e.addon then
         text.unknown:Hide(); put(rule.scope, 0, y, width); y = y + rule.scope.frame:GetHeight() + 10
@@ -614,12 +638,15 @@ function W.Rail()
     local out = {}
     for i, id in ipairs(ns.DRAWERS) do out[i] = { id = id, name = DRAWER[id], count = W.counts[id] } end
     if W.counts.guess > 0 then out[#out + 1] = { id = "guess", name = L["Guesses"], count = W.counts.guess } end
+    local needs = #S.Needs()
+    if needs > 0 then out[#out + 1] = { id = "needs", name = L["To do"], count = needs } end
     return out
 end
 function W.Find(filter)
     W.Go("alert"); W.filter = filter; W.Refresh()
 end
 function W.Go(id)
+    if id == "needs" then return ns.CatchUp.Open() end
     W.at, W.top, W.filter = id, true, {}
     tools.search.Clear(); W.busy = true; drawer.Close(); W.busy = nil
     W.Refresh()

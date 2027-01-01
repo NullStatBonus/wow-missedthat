@@ -13,7 +13,9 @@ Locales.lua
 CheckThatBridge.lua
 Store.lua
 Interest.lua
+Moments.lua
 Clues.lua
+Known.lua
 Sender.lua
 Capture.lua
 Sources/Areas.lua
@@ -21,9 +23,13 @@ Sources/AceConsole.lua
 Sources/LibSink.lua
 Sources/LibToast.lua
 Sources/LibThatThat.lua
+Sources/Game.lua
+Sources/SilverDragon.lua
 Window.lua
 OnScreen.lua
 Toasts.lua
+API.lua
+CatchUp.lua
 Settings.lua
 Minimap.lua
 Main.lua

@@ -14,7 +14,7 @@ Never log character names or chat text.
 
 ## Design rules
 - A wrong sender is worse than an unknown one. Unknown data is nil, never 0 or false.
-- Decide what matters from how and when a line arrives, not from its words. No per-addon code in version 1.
+- Decide what matters from how and when a line arrives, not from its words. Known lines are data in `Known.lua`, and SilverDragon is heard through its public callback. No other per-addon code in version 1.
 - Nothing is hidden silently: search finds it, and the player can undo it.
 - Choose game API paths by checking that the function exists, not by client name.
 - Protected actions always need a real player click.
@@ -42,6 +42,8 @@ Never log character names or chat text.
   Verify the changed state, clipping, overlap and expected interaction. HIGH confidence never waives this.
   Fix defects and recheck affected cases. Missing, failed or incomplete browser checks block playtesting.
   `make screens` renders Forever only. Verify the Era flow too. Keep live evidence separate.
+- Until the first release there is one play test, after all build phases in `ROADMAP.md` are in place (owner, 2026-12-31).
+  Before that, skip the game install and open the PR once direct and visual checks pass. Ask for merge approval each time.
 - After direct and visual checks pass, prepare the final build for an authorized install.
 - After owner playtest approval, open the PR. Account for the full suite once per piece of work.
   PR CI runs `make check test plan` with the pinned CheckThat on Era and Forever.

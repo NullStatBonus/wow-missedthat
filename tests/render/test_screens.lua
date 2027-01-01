@@ -72,3 +72,31 @@ ct.test("screens", {}, function(ctx)
     while scroll and not scroll.SetVerticalScroll do scroll = scroll:GetParent() end
     if scroll then scroll:SetVerticalScroll(400); ctx.advance(0.1); ctx.capture("settings-appearance-notices-end"); scroll:SetVerticalScroll(0) end
 end)
+
+ct.test("screens of the catch-up", {}, function(ctx)
+    local ns = ctx.ns
+    local S, U, M = ns.Store, ns.CatchUp, ns.Moments
+    local clock = 1000000000
+    S.now = function() return clock end
+    ns.Interest.login = nil
+    S.Load(); S.Clear()
+    ctx.combat(true)
+    local function add(title, more)
+        clock = clock + 7
+        local n = { addon = "RareFinder", method = "chat", title = title, moment = M.Id() }
+        for k, v in pairs(more or {}) do n[k] = v end
+        return assert(S.Add(n))
+    end
+    S.Keep(add("You won a ring. Trade it within 2 hours", { addon = "LootMaster", key = "ring", urgency = "normal" }), "addon", clock + 7080)
+    add("Kept 4 Runecloth", { addon = "KeepThat", urgency = "low" }); add("Next: talk to the innkeeper", { addon = "GuideHelper", urgency = "low" })
+    add("Your city is under attack", { addon = "GuildAlarm", urgency = "emergency" })
+    add("Rare enemy nearby: Old Cliff Jumper", { urgency = "high" }); for _ = 1, 3 do add("Bags are almost full", { addon = "KeepThat" }) end
+    add("Diese sehr lange Überschrift passt nicht in eine einzige Zeile des schmalen Fensters und bricht um", { addon = "KeepThat" })
+    ctx.combat(false); ctx.advance(M.SETTLE + 0.5); ctx.capture("reminder")
+    U.Parts().reminder.button:Click(); ctx.advance(0.5); ctx.capture("catchup")
+    M.Look(); U.Refresh(); ctx.advance(0.3); ctx.capture("catchup-needs")
+    for _, n in ipairs(S.Needs()) do S.Done(n.nr, "player") end
+    U.Refresh(); ctx.advance(0.3); ctx.capture("catchup-empty"); U.Close()
+    S.account.panelSide = "left"; add("One more", { urgency = "high" }); U.Open(); ctx.advance(0.5); ctx.capture("catchup-left"); U.Close()
+    ns.Settings.Open("screen"); ctx.advance(0.3); ctx.capture("settings-screen-remind")
+end)

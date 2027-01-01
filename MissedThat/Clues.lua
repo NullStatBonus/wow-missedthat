@@ -81,10 +81,13 @@ local function sort(e)
     if e.type == "reply" then return "reply", "typed" end
     if e.method == "error" then return "error", "area" end
     local urgency = S.Urgency(e)
+    if e.keep then return "alert", "sent" end -- it still needs the player, or did
+    if e.listed then return "alert", "listed" end
     if e.type == "question" or e.method == "raid" or e.method == "libtoast" then return "alert", "shown" end
     if urgency == "high" or urgency == "emergency" then return "alert", "sent" end
     if e.type == "status" or e.type == "update" then return "chat", "sent" end
-    if e.method == "libthatthat" and urgency == "normal" then return "alert", "sent" end
+    if (e.method == "libthatthat" or e.method == "api" or e.method == "game") and urgency == "normal" then return "alert", "sent" end
+    if e.method == "api" then return "chat", "sent" end
     if e.first then return "alert", "first" end
     if e.login and (not seen or most("login")) then return "chat", "login" end
     if most("notice") then return "alert", "notice" end

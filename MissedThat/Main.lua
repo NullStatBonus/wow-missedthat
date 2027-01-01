@@ -15,6 +15,7 @@ local function show()
     local sum = ns.Store.Summary()
     ns.Minimap.Refresh(sum)
     ns.Window.Refresh(sum)
+    ns.CatchUp.Refresh()
     ns.Settings.Refresh()
 end
 function ns.Changed(now)
@@ -56,6 +57,11 @@ SlashCmdList.MISSEDTHAT = function(text)
     local word, page = strtrim(text or ""):match("^(%S*)%s*(.*)$")
     word = strlower(word)
     if word == "" then ns.Window.Toggle()
+    elseif word == "missed" then ns.CatchUp.Toggle()
+    elseif word == "check" and page ~= "" then
+        local id, good, bad, joined = ns.API.Check(page)
+        if not id then ns.Say(ns.L["Nothing came from %s in this session. Is its name the name of its folder?"]:format(page))
+        else ns.Say(ns.L["%s: %d notices received. Refused: %s. Registered now: %s."]:format(id, good, bad ~= "" and bad or ns.L["none"], joined and ns.L["yes"] or ns.L["no"])) end
     elseif word == "settings" then ns.Settings.Command(page)
     elseif word == "help" then for _, row in ipairs(ns.Settings.COMMANDS) do ns.Say(row[1] .. "  " .. row[2]) end
     else ns.Say(ns.L["Unknown command. Type /mst help."]) end

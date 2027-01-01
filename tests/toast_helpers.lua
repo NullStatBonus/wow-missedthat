@@ -5,6 +5,7 @@ local H = require("capture_helpers")
 -- because 5 minutes take the simulator long. realPause keeps the one that players get.
 local function start(ctx, realPause)
     H.senders(); ctx.advance(1); ctx.ns.Interest.login = nil; ctx.ns.Store.Clear()
+    ctx.ns.Store.account.remind = "never" -- then notices come one by one after a fight. test_moments has the reminder.
     if not realPause then ctx.ns.Toasts.PAUSE = 20 end
     local sent, source = {}, ctx.ns.OnScreen.Source()
     assert(source, "no shared notices")
