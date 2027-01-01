@@ -126,3 +126,28 @@ ct.test("toasts: a notice without a picture draws the icon of its sender, or tha
     local e = entry(ctx, "first"); e.sure = "likely"; T.Offer(e); ctx.advance(1)
     ctx.eq(drawn("first"), ctx.ns.ICON, "a sender that is not certain")
 end)
+
+ct.test("toasts: time on the screen grows with the urgency, and the player can change it", strict, function(ctx)
+    local S, T, sent = start(ctx)
+    say(ctx, "first"); local e = entry(ctx, "first"); S.SetRule(e, "addon", "toast", true)
+    local function seconds(urgency, percent)
+        S.SetRule(e, "addon", "urgency", urgency); S.account.noticeTime = percent
+        local n = #sent; say(ctx, "second"); ctx.eq(#sent, n + 1, "one toast"); ctx.advance(16)
+        return sent[n + 1].duration
+    end
+    for urgency, want in pairs({ very_low = 3, low = 3.75, normal = 4.5, high = 6, emergency = 7.5 }) do ctx.eq(seconds(urgency), want, urgency) end
+    ctx.eq(seconds("normal", 25), 1.125, "shortest"); ctx.eq(seconds("normal", 200), 9, "longest")
+    ctx.eq(seconds("emergency", 200), 15, "the most that LibThatThat shows")
+    for _, bad in ipairs({ "200", 0, 24, 201, 0 / 0 }) do ctx.eq(seconds("normal", bad), 4.5, "a damaged choice counts as none: " .. tostring(bad)) end
+end)
+
+ct.test("toasts: a notice stays on the screen for its time", strict, function(ctx)
+    local S, T, sent = start(ctx)
+    local ended
+    LibStub("LibThatThat-1.0").ObserveNotices("TimeTest", function(event, r) if r.type == "line" and event == "expired" then ended = GetTime() end end)
+    say(ctx, "first"); S.SetRule(entry(ctx, "first"), "addon", "toast", true)
+    ProbeSender.chat("second")
+    for _ = 1, 80 do ctx.advance(0.1) end
+    ctx.ok(ended, "gone"); local stayed = ended - sent.first
+    ctx.ok(stayed >= 4.5 and stayed < 5.3, "4.5 seconds and the fade: " .. stayed)
+end)

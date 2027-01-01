@@ -4,6 +4,16 @@ local S, I = ns.Store, ns.Interest
 local T = { WAIT = 0.5, PAUSE = 300 } -- lines that come within WAIT seconds become one toast. PAUSE: see Offer.
 ns.Toasts = T
 
+-- Seconds on the screen. What is urgent stays longer. LibThatThat shows nothing for more than MOST.
+local SECONDS, MOST = { very_low = 3, low = 3.75, normal = 4.5, high = 6, emergency = 7.5 }, 15
+-- The player's choice in percent of these. A damaged one counts as none.
+T.LEAST, T.LONGEST = 25, 200
+function T.Percent()
+    local p = S.account.noticeTime
+    return type(p) == "number" and p >= T.LEAST and p <= T.LONGEST and p or 100
+end
+local function seconds(urgency) return math.min(SECONDS[urgency] * T.Percent() / 100, MOST) end
+
 -- These places are on screen already.
 local SHOWN = { raid = true, libtoast = true, libthatthat = true, popup = true }
 
@@ -54,7 +64,7 @@ local function flush()
             waiting[key] = nil
             if source and S.Has(e) and wanted(e) then -- the player can have changed it meanwhile
                 local who = e.name or e.addon or ns.L["Unknown addon"]
-                local notice = { type = "line", title = ns.Literal(ns.Window.Headline(e)), category = S.Category(e), urgency = S.Urgency(e), image = e.image,
+                local notice = { type = "line", title = ns.Literal(ns.Window.Headline(e)), category = S.Category(e), urgency = S.Urgency(e), duration = seconds(S.Urgency(e)), image = e.image,
                     detail = ns.Literal(one.lines > 1 and ns.L["%s, %d lines"]:format(who, one.lines) or who),
                     -- With this LibThatThat can show the sender's icon, and obeys its mute and highest level. Only for a certain sender.
                     origin = e.addon and e.sure == "known" and { id = e.addon, title = who } or nil }

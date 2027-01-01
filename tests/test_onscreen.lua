@@ -99,3 +99,13 @@ ct.test("on screen: the icon of MissedThat is known to the library, the same one
     local icon = "Interface\\AddOns\\MissedThat\\Media\\icon.tga"
     ctx.eq(N.handle.Get().sources.MissedThat.icon, icon, "notices"); ctx.eq(ctx.ns.Minimap.button.icon:GetTexture(), icon, "minimap button")
 end)
+
+ct.test("on screen: the player chooses how long lines from chat stay", strict, function(ctx)
+    local N = open(ctx); local S = ctx.ns.Store
+    ctx.eq(H.value(ctx, "toasts.time", "Time on screen"), "100", "starts at 100%"); ctx.eq(S.account.noticeTime, nil, "nothing saved yet")
+    H.enter(ctx, "toasts.time", "Time on screen", "150"); ctx.eq(S.account.noticeTime, 150, "longer")
+    H.enter(ctx, "toasts.time", "Time on screen", "25"); ctx.eq(S.account.noticeTime, 25, "the least")
+    H.enter(ctx, "toasts.time", "Time on screen", "200"); ctx.eq(S.account.noticeTime, 200, "the most")
+    H.enter(ctx, "toasts.time", "Time on screen", "100"); ctx.eq(S.account.noticeTime, nil, "the start value is not saved")
+    field(ctx, "toasts").control:Click(); ctx.eq(field(ctx, "toasts.time"), nil, "not without lines from chat")
+end)
