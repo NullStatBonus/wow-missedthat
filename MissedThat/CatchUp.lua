@@ -64,7 +64,12 @@ local function wide(title) probe:SetFontObject("GameFontHighlight"); probe:SetWi
 
 local acts = {
     open = function(row) ns.API.Open(row.need) end,
-    done = function(row) S.Done(row.need.nr, "player"); ns.Report("panel.done", true) end,
+    done = function(row)
+        S.Done(row.need.nr, "player"); ns.Report("panel.done", true)
+        -- The history has nothing left to undo.
+        local undo = ns.Window.undo
+        if undo and undo.todo and not S.Kept(undo.todo) then ns.Window.undo = nil end
+    end,
     keep = function(row) if not S.Keep(row.row.entry, "player") then ns.Say(L["The list is full. Finish something first."]) else S.Read(row.row.entry) end end,
     dismiss = function(row) S.Read(row.row.entry) end,
 }
@@ -81,7 +86,7 @@ local function draw(b, row, width)
         m = { back = b:CreateTexture(nil, "ARTWORK", nil, -8), bar = b:CreateTexture(nil, "ARTWORK"), pic = b:CreateTexture(nil, "ARTWORK"), letter = b:CreateFontString(nil, "OVERLAY", "GameFontNormal"),
             title = text(b, "GameFontHighlight", INK), under = text(b, "GameFontHighlightSmall", DIM), head = text(b, "GameFontNormalSmall", GOLD), buttons = {} }
         m.back:SetAllPoints()
-        for id, title in pairs({ open = L["Open"], done = L["Done"], keep = L["Keep"], dismiss = L["Dismiss"] }) do
+        for id, title in pairs({ open = L["Open"], done = L["Done"], keep = L["To do"], dismiss = L["Dismiss"] }) do
             m.buttons[id] = control(b, title, function() act(b, id) end); m.buttons[id].wide = wide(title)
         end
         b.missedThat = m
@@ -114,10 +119,11 @@ local function draw(b, row, width)
 end
 
 function U.Rows()
+    -- keep: puts it on the To do list.
     local out, needs, sum = {}, S.Needs(), M.Summary()
     local function item(id, t) t.id, t.kind = id, "item"; out[#out + 1] = t end
     if needs[1] then
-        if sum.kind then out[1] = { id = "needs", kind = "head", text = L["Still needs you (%d)"]:format(#needs) } end -- else the title says it
+        if sum.kind then out[1] = { id = "needs", kind = "head", text = L["To do (%d)"]:format(#needs) } end -- else the title says it
         for _, n in ipairs(needs) do item("need" .. n.nr, { need = n }) end
     end
     local head
@@ -130,7 +136,7 @@ function U.Rows()
     local function note(id, said) out[#out + 1] = { id = id, kind = "note", text = said } end
     if sum.whispers > 0 then note("whispers", count(sum.whispers, L["1 whisper came in. Read it in your chat."], L["%d whispers came in. Read them in your chat."])) end
     if sum.unread then note("unread", L["The game did not let addons read some messages. They are missing here."]) end
-    if not out[1] then note("none", L["Nothing left here."]) end
+    if not out[1] then note("none", L["Nothing left here. To add something, open the history and press To do beside a notice."]) end
     return out, head or sum.whispers > 0 or sum.unread, sum.kind
 end
 
@@ -145,7 +151,7 @@ function U.Refresh()
     local rows, some, kind = U.Rows()
     wipe(seen)
     for _, row in ipairs(rows) do if row.row then seen[row.row.entry] = row.row.entry.seq end end
-    parts.title:SetText(KIND[kind] or L["Still needs you"])
+    parts.title:SetText(KIND[kind] or L["To do"])
     local total = 0
     for _, row in ipairs(rows) do total = total + tall(row, U.WIDTH - 30) + 1 end
     local most = math.max(220, UIParent:GetHeight() * 0.66)
@@ -216,7 +222,7 @@ function U.Toggle() if U.IsShown() then U.Close() else U.Open() end end
 function U.Say(sum)
     local said = {}
     if sum.count > 0 then said[1] = count(sum.count, unpack(SAID[sum.kind] or SAID.busy)) end
-    if sum.needs > 0 then said[#said + 1] = count(sum.needs, L["1 needs you."], L["%d need you."]) end
+    if sum.needs > 0 then said[#said + 1] = count(sum.needs, L["1 is on your To do list."], L["%d are on your To do list."]) end
     if (sum.due or 0) > 0 then said[#said + 1] = count(sum.due, L["1 thing runs out within a day."], L["%d things run out within a day."]) end
     if not said[1] then said[1] = count(sum.whispers, L["1 whisper came in."], L["%d whispers came in."]) end
     return table.concat(said, " "), sum.first and ns.Literal(ns.Window.Headline(sum.first)) or ""

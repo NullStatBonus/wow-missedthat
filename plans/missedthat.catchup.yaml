@@ -76,31 +76,45 @@ sections:
     - { kind: fact, source: facts, addon: MissedThat, key: reminder, op: eq, value: opened, label: The reminder was clicked }
     - { kind: fact, source: facts, addon: MissedThat, key: panel, op: eq, value: open, label: The panel opened }
   - id: mtc.s2.2
-    title: Keep a notice until it is done
+    title: Put a notice on your To do list
     auto: true
-    timeout: 300
+    timeout: 180
+    setup: If the history is empty, reload the game so that your addons print their lines again.
     action:
       kind: manual
       text:
-      - Open the history and click any notice.
-      - Press Keep until it is done, and close the history.
-      - Hold Shift and click the bell button.
-      - Press Done beside the notice in the panel.
-    expect: The notice stands under Still needs you, and goes when you press Done.
+      - Press Run to open the history window.
+      - Press the To do button on the first row.
+      commands: [/missedthat]
+    expect: The button now says Done, and the bottom of the window names the notice that was added.
     verify: [assertions]
     assertions:
-    - { kind: fact, source: facts, addon: MissedThat, key: keep, op: eq, value: true, label: A notice was kept }
-    - { kind: fact, source: facts, addon: MissedThat, key: panel.done, op: eq, value: true, label: It was finished }
+    - { kind: fact, source: facts, addon: MissedThat, key: keep, op: eq, value: true, label: A notice is on the To do list }
   - id: mtc.s2.3
+    title: Finish it in the side panel
+    auto: true
+    timeout: 180
+    action:
+      kind: manual
+      text:
+      - Press Run to open the panel at the side of the screen.
+      - Press Done below the notice that you added.
+      commands: [/missedthat missed]
+    expect: The same notice stands under To do, and goes when you press Done.
+    verify: [assertions]
+    assertions:
+    - { kind: fact, source: facts, addon: MissedThat, key: panel.done, op: eq, value: true, label: It was finished }
+  - id: mtc.s2.4
     title: Close the panel with Escape
     action:
       kind: manual
       text:
-      - Hold Shift and click the bell button.
+      - Press Run until the side panel is open.
       - Press the Escape key once.
-    expect: The panel slides in at the side of the screen and covers nothing that you need, and Escape closes it. Press Pass.
+      commands: [/missedthat missed]
+    expect: Escape closes the panel. Press Pass.
     verify: [player]
-    notes: Only the player can judge the place, and the offline client has no Escape key.
+    notes: Only the player can press a real Escape key.
 - id: s3
   title: Errors
   requires: [loaded]

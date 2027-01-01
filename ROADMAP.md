@@ -20,14 +20,14 @@ Every capability must **catch** something the player didn't see, **explain** it,
 2. The fight ends. One reminder: **"6 notices during the fight. 1 needs you."**
 3. The player clicks it. A narrow panel slides in with only those six.
 4. They act on one, keep one for later, and close the rest with one click.
-5. What they kept stays under **Still needs you** until it is done.
+5. What they kept stays under **To do** until it is done.
 
 ## Phases
 
 | | Phase | The player or author can say |
 | --- | --- | --- |
 | 1 | Pause and catch up | "Nothing got in my way, and I lost nothing." |
-| 2 | Still needs you | "I can see what is left to do." |
+| 2 | To do | "I can see what is left to do." |
 | 3 | The open door | "I added my addon in five lines." |
 | 4 | The game's own moments | "It told me the summon ran out." |
 | 5 | It knows my addons | "It works with what I already use." |
@@ -56,7 +56,7 @@ A tick means built, and tested in the simulator on both clients. Nothing is publ
 - [x] A narrow panel at the screen edge where the player's notices are. It shows only the notices from that fight or absence
 - [x] It opens only on a click. It never opens by itself
 - [x] Most urgent first. Repeats share one row. Each row says which addon sent it
-- [x] On each row: **Keep** or **Dismiss**. At the bottom: **Clear all** and **See all in history**
+- [x] On each row: **To do** or **Dismiss**. At the bottom: **Clear all** and **See all in history**
 - [x] It closes with Escape, and by itself when a new fight starts
 - [x] Closing it marks only these notices as read
 - [x] "3 whispers came in": only the number. No name, no text, nothing saved
@@ -70,10 +70,10 @@ A tick means built, and tested in the simulator on both clients. Nothing is publ
 
 **First step:** an interactive mockup of the reminder and the slide-out, for the owner to approve before any Lua.
 
-### Phase 2 · Still needs you
+### Phase 2 · To do
 
 - [x] A short list on top of the slide-out and the history. It stays after everything is read
-- [x] Two ways in: the player presses **Keep**, or an addon asks for it
+- [x] Two ways in: the player presses **To do**, or an addon asks for it
 - [ ] **Open:** a question that closed without an answer. We see a pop-up open, but cannot tell for certain whether it was answered, so this could nag about finished things
 - [x] Three ways out: the player ticks it off, the addon says it is done, or it expires
 - [x] Expiry shows as time left, then as "Ran out"
@@ -92,7 +92,7 @@ This makes MissedThat a place that addons join. Four ways in, from no work to fu
 | **Nothing** | Nothing | Chat lines, pop-ups and errors are caught and named. Works today |
 | **LibThatThat** | Sends shared notices | The same, with exact urgency and category. Works today |
 | **Describe** | Lists its own chat lines | Those lines are sorted exactly, without guessing |
-| **Send** | Five lines, no library | Everything, also "Still needs you", time left and an Open button |
+| **Send** | Five lines, no library | Everything, also "To do", time left and an Open button |
 
 A first sketch. Names are **open**:
 

@@ -56,7 +56,7 @@ O.Live = live
 function O.AskClear()
     O.ask = O.ask or assert(ns.LTTProvider(20, "NewConfirmation").NewConfirmation(UIParent, O.Dress({})))
     O.ask.Open({ title = L["Delete this history?"], label = L["Delete"], confirmTitle = L["Delete"],
-        summary = L["This deletes all recorded notices of this character, and what still needs you. Your rules stay."],
+        summary = L["This deletes all recorded notices of this character, and the To do list. Your rules stay."],
         confirm = function() S.Clear(); ns.Changed(true); O.Refresh() end })
 end
 

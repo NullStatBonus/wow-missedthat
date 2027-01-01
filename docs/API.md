@@ -2,7 +2,7 @@
 
 **Send it once. MissedThat makes sure the player sees it, at the right moment, and can find it again.**
 
-Your notice waits while the player fights, comes back in one reminder, stays in the history for seven days, and can stay under **Still needs you** until it is done. Your addon works the same without MissedThat.
+Your notice waits while the player fights, comes back in one reminder, stays in the history for seven days, and can stay under **To do** until it is done. Your addon works the same without MissedThat.
 
 Version 1. Not released yet, so details can still change.
 
@@ -40,7 +40,7 @@ Returns `true`, or `nil` and a reason.
 | `type` | `event`, `question`, `error`, `status` or `update`, or your own word |
 | `image` | A texture path or file number |
 | `key` | Your own name for this matter. The same key again takes the place of the old notice |
-| `needs` | `true`: it stays under **Still needs you** until it is done. Needs a `key` |
+| `needs` | `true`: it stays under **To do** until it is done. Needs a `key` |
 | `expires` | When it runs out, as `time()` gives it. At most 30 days ahead |
 | `open` | `true`: the player gets an **Open** button, which calls the `open` function of `Register` with the key. Needs a `key` |
 | `private` | `true`: shown, never saved. Cannot have `needs` or `open` |

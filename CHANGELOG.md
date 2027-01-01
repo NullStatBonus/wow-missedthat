@@ -5,7 +5,7 @@
 Not released. Work in progress.
 
 - New: **Pause and catch up** holds notices while you fight or are away. Then one reminder opens a narrow panel with what you missed.
-- New: **Still needs you** keeps what you choose until it is done, with the time left.
+- New: **To do** keeps what you choose until it is done, with the time left.
 - New: **Moments of the game** remember a summon, a resurrection, mail that runs out, and auctions that ended.
 - New: **Known lines** put 24 important chat lines of 15 popular addons in front. Rares from SilverDragon are listed too.
 - New: **For addon authors**, `MissedThat.Register` sends notices straight to MissedThat. See docs/API.md.

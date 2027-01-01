@@ -20,7 +20,7 @@ In progress, not released. Tested in the simulator on both clients.
 
 ## What it does
 
-Notices wait while you fight or are away. Then one reminder tells how many came, and a click opens a narrow panel with only those. Keep what you still have to do: it stays under **Still needs you** until you press Done. MissedThat also remembers a summon, a resurrection, mail that runs out and auctions that ended. (Tested in the simulator on both clients, not tested in the game.)
+Notices wait while you fight or are away. Then one reminder tells how many came, and a click opens a narrow panel with only those. Press **To do** beside a notice, in the panel or in the history, and it stays on your To do list until you press **Done**. MissedThat also remembers a summon, a resurrection, mail that runs out and auctions that ended. (Tested in the simulator on both clients, not tested in the game.)
 
 MissedThat keeps a local history of notices from other addons. In the history window you can:
 

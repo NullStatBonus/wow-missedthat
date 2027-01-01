@@ -40,10 +40,10 @@ ct.test("catchup: reminder, panel, keep, dismiss and done", strict, function(ctx
     ctx.ok(r:IsShown(), "reminder"); ctx.eq(r.title:GetText(), "3 notices during the fight.", "words"); ctx.eq(U.IsShown(), false, "the panel never opens by itself")
     r.button:Click(); ctx.advance(0.5)
     ctx.ok(U.IsShown() and not r:IsShown(), "panel in place of the reminder"); ctx.eq(shown(U), "You missed / three / two / one", "rows")
-    press(ctx, U, "two", "keep"); ctx.eq(shown(U), "Still needs you (1) / two / You missed / three / one", "kept")
-    press(ctx, U, "three", "dismiss"); ctx.eq(shown(U), "Still needs you (1) / two / You missed / one", "dismissed"); ctx.eq(#(S.View()), 3, "the history has all")
+    press(ctx, U, "two", "keep"); ctx.eq(shown(U), "To do (1) / two / You missed / three / one", "kept")
+    press(ctx, U, "three", "dismiss"); ctx.eq(shown(U), "To do (1) / two / You missed / one", "dismissed"); ctx.eq(#(S.View()), 3, "the history has all")
     U.Parts().parts.clear.buttons[1]:Click(); ctx.advance(0.3); ctx.eq(shown(U), "two", "cleared, and the kept one stays")
-    press(ctx, U, "two", "done"); ctx.eq(shown(U), "Nothing left here.", "done")
+    press(ctx, U, "two", "done"); ctx.eq(shown(U), "Nothing left here. To add something, open the history and press To do beside a notice.", "done")
 end)
 
 ct.test("catchup: a new fight closes it, and nothing is lost", strict, function(ctx)
@@ -52,7 +52,7 @@ ct.test("catchup: a new fight closes it, and nothing is lost", strict, function(
     fight(ctx, "one"); U.Open(); ctx.advance(0.3)
     ctx.combat(true); ctx.eq(U.IsShown(), false, "closed by the fight"); ctx.advance(3); say(ctx, "two"); ctx.combat(false); ctx.advance(3)
     ctx.eq(U.Parts().reminder.title:GetText(), "2 notices during the fight.", "both"); U.Open(); ctx.advance(0.3); ctx.eq(shown(U), "You missed / two / one", "rows")
-    CloseSpecialWindows(); ctx.eq(U.IsShown(), false, "Escape closes it"); ctx.advance(0.3); U.Open(); ctx.eq(shown(U), "Nothing left here.", "the player closed it, so it is read")
+    CloseSpecialWindows(); ctx.eq(U.IsShown(), false, "Escape closes it"); ctx.advance(0.3); U.Open(); ctx.eq(shown(U), "Nothing left here. To add something, open the history and press To do beside a notice.", "the player closed it, so it is read")
 end)
 
 ct.test("catchup: it goes by itself, or stays, and sound and taskbar are a choice", strict, function(ctx)
@@ -107,4 +107,18 @@ ct.test("game: a new summon comes after the last one was finished, and one taken
     ctx.fire("CONFIRM_SUMMON", 0, false); ctx.advance(0.5); ctx.eq(#S.Needs(), 1, "again"); ctx.fire("CANCEL_SUMMON"); ctx.advance(0.5)
     ctx.fire("CONFIRM_SUMMON", 0, false); ctx.fire("CANCEL_SUMMON"); ctx.advance(0.5); ctx.eq(#S.Needs(), 0, "over before it was saved")
     C_SummonInfo.GetSummonConfirmTimeLeft = real
+end)
+
+ct.test("catchup: To do stands on every row of the history, says what it added, and undoes it", strict, function(ctx)
+    local S, U = start(ctx)
+    local W = ctx.ns.Window
+    S.Add({ addon = "ProbeSender", method = "chat", title = "Buy arrows", urgency = "high" }); W.Show(); ctx.advance(0.6)
+    local function row() for _, b in ipairs(W.Parts().list.buttons) do if b:IsShown() and b.boundRow and b.boundRow.row then return b end end end
+    local p = W.Parts()
+    ctx.ok(row().todo.frame:IsShown(), "the button is there without opening anything"); ctx.ok(row().todo.GetText():find("To do", 1, true), "its words")
+    row().todo.buttons[1]:Click(); ctx.advance(0.6)
+    ctx.eq(S.Needs()[1].title, "Buy arrows", "on the list"); ctx.ok(p.foot.text:GetText():find("Added to To do: Buy arrows", 1, true), "said which one"); ctx.ok(row().todo.GetText():find("Done", 1, true), "now it says Done")
+    p.foot.undo.buttons[1]:Click(); ctx.advance(0.6); ctx.eq(#S.Needs(), 0, "undone")
+    row().todo.buttons[1]:Click(); ctx.advance(0.6); U.Open(); ctx.advance(0.5); ctx.eq(shown(U), "Buy arrows", "in the panel"); press(ctx, U, "Buy arrows", "done"); ctx.eq(#S.Needs(), 0, "done")
+    ctx.advance(0.6); ctx.eq(p.foot.text:GetText(), "Nothing is hidden", "nothing left to undo")
 end)

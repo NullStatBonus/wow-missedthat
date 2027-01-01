@@ -135,6 +135,7 @@ local function regions(b)
         run = function() openMove(b.move.frame, b.boundRow.row.entry, "like") end })
     b.toast = control(b, { kind = "button", title = L["Notice off"], width = 80, minWidth = 40, emphasis = "secondary",
         run = function() local e = b.boundRow.row.entry; setToast(e, "like", not ns.Toasts.On(e)) end })
+    b.todo = control(b, { kind = "button", title = L["To do"], width = 60, minWidth = 40, emphasis = "secondary", run = function() W.Todo(b.boundRow.row.entry) end })
     b.missedThat = m
     return m
 end
@@ -159,10 +160,22 @@ local function marked(r)
     return r.new and not r.hidden and W.front[r.entry]
 end
 
+-- Puts a notice on the To do list, or takes it off. The line at the bottom says which one, and can undo it.
+function W.Todo(e)
+    local n = S.Kept(e)
+    if n then S.Done(n.nr, "player") elseif not S.Keep(e, "player") then return ns.Say(L["The list is full. Finish something first."]) end
+    W.undo = { todo = e, said = (n and L["Done: %s"] or L["Added to To do: %s"]):format(ns.Literal(headline(e))), run = function()
+        local now = S.Kept(e)
+        if n and not now then S.Keep(e, "player") elseif now and not n then S.Done(now.nr, "player") end
+    end }
+    ns.Report("keep", not n)
+    ns.Changed(true)
+end
+
 local function drawRow(b, row, width)
     local m = regions(b)
     for _, region in pairs(m) do region:Hide() end
-    b.move.frame:Hide(); b.toast.frame:Hide()
+    b.move.frame:Hide(); b.toast.frame:Hide(); b.todo.frame:Hide()
     ink(m.title, INK)
     if row.kind ~= "notice" then
         m.back:SetColorTexture(0.07, 0.085, 0.1, 1); m.back:Show()
@@ -192,9 +205,10 @@ local function drawRow(b, row, width)
         m.letter:ClearAllPoints(); m.letter:SetPoint("CENTER", m.tile); m.letter:Show()
     end
     local side = wide(L["Move"], 26, 120)
-    -- A narrow list has the toast only in the details.
-    local ring = width >= 420 and ns.Toasts.Can(e) and math.max(wide(L["Notice on"], 26, 120), wide(L["Notice off"], 26, 120)) or 0
-    local x, room = 50, width - 50 - side - 16 - (ring > 0 and ring + 6 or 0)
+    -- A narrow list has these only in the details.
+    local todo = width >= 420 and math.max(wide(L["To do"], 26, 120), wide(L["Done"], 26, 120)) or 0
+    local ring = width >= 520 and ns.Toasts.Can(e) and math.max(wide(L["Notice on"], 26, 120), wide(L["Notice off"], 26, 120)) or 0
+    local x, room = 50, width - 50 - side - 16 - (ring > 0 and ring + 6 or 0) - (todo > 0 and todo + 6 or 0)
     local new, receipt = marked(r) and not row.part, r.stack and r.place == "activity"
     if new then place(m.dot, x, 10); m.dot:Show(); ink(m.title, NEW) end
     inset = new and 13 or 0
@@ -213,6 +227,10 @@ local function drawRow(b, row, width)
     if ring > 0 then
         b.toast.SetText(ns.Toasts.On(e) and L["Notice on"] or L["Notice off"])
         b.toast.Refresh(ring); place(b.toast.frame, width - side - ring - 14, 17); b.toast.frame:Show()
+    end
+    if todo > 0 then
+        b.todo.SetText(S.Kept(e) and L["Done"] or L["To do"])
+        b.todo.Refresh(todo); place(b.todo.frame, width - side - (ring > 0 and ring + 6 or 0) - todo - 14, 17); b.todo.frame:Show()
     end
     b.move.Refresh(side); place(b.move.frame, width - side - 8, 17); b.move.frame:Show()
     m.hover.when = r.at; m.hover:Show()
@@ -474,12 +492,7 @@ local function buildDrawer(body)
         category = L["Category"], unknown = L["These apply to lines like this one, because the sender is unknown."] }) do text[key]:SetText(title) end
     rule.scope = control(body, { kind = "radio", get = function() return W.scope end, set = function(id) menu.Close(); W.scope = id; W.Refresh() end,
         choices = { { id = "addon", title = L["Everything from this addon"] }, { id = "like", title = L["Only lines like this"] } } })
-    rule.keep = control(body, { kind = "button", title = L["Keep until it is done"], width = 200, minWidth = 60, emphasis = "secondary", run = function()
-        local n = S.Kept(W.entry)
-        if n then S.Done(n.nr, "player") elseif not S.Keep(W.entry, "player") then ns.Say(L["The list is full. Finish something first."]) end
-        ns.Report("keep", S.Kept(W.entry) ~= nil)
-        ns.Changed(true)
-    end })
+    rule.keep = control(body, { kind = "button", title = L["Add to To do"], width = 200, minWidth = 60, emphasis = "secondary", run = function() W.Todo(W.entry) end })
     rule.hide = control(body, { kind = "button", title = L["Automatic"], width = 120, minWidth = 60, indicator = true, align = "left", emphasis = "secondary",
         run = function() openMove(rule.hide.frame, W.entry, W.scope) end })
     rule.hide.title = function()
@@ -540,7 +553,7 @@ local function drawDrawer(body, width)
         e.count > 1 and L["Seen %d times, last at:"]:format(e.count) .. "\n" .. table.concat(seen, "\n") or L["Seen %s (%s)."]:format(exact(e.at), when(e.at)),
     }, "\n"))
     text.from:SetSpacing(3); line(text.from, 18)
-    rule.keep.SetText(S.Kept(e) and L["Done"] or L["Keep until it is done"])
+    rule.keep.SetText(S.Kept(e) and L["Done"] or L["Add to To do"])
     put(rule.keep, 0, y - 8, math.min(width, 200)); y = y + rule.keep.frame:GetHeight() + 10
     line(text.rules, 8)
     if e.addon then
@@ -626,7 +639,7 @@ function W.Rail()
     for i, id in ipairs(ns.DRAWERS) do out[i] = { id = id, name = DRAWER[id], count = W.counts[id] } end
     if W.counts.guess > 0 then out[#out + 1] = { id = "guess", name = L["Guesses"], count = W.counts.guess } end
     local needs = #S.Needs()
-    if needs > 0 then out[#out + 1] = { id = "needs", name = L["Still needs you"], count = needs } end
+    if needs > 0 then out[#out + 1] = { id = "needs", name = L["To do"], count = needs } end
     return out
 end
 function W.Find(filter)

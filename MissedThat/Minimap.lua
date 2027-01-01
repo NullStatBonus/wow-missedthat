@@ -25,9 +25,9 @@ local function tip(b)
     GameTooltip:AddLine(L["MissedThat"])
     GameTooltip:AddLine(sum.new > 0 and L["%d new"]:format(sum.new) or L["Nothing new since you last looked"], 1, 1, 1)
     local needs = #S.Needs()
-    if needs > 0 then GameTooltip:AddLine(L["Still needs you (%d)"]:format(needs), 0.96, 0.76, 0.39) end
+    if needs > 0 then GameTooltip:AddLine(L["To do (%d)"]:format(needs), 0.96, 0.76, 0.39) end
     GameTooltip:AddLine(L["Click: open or close the history"], 0.8, 0.8, 0.8)
-    GameTooltip:AddLine(L["Shift-click: what you missed, and what still needs you"], 0.8, 0.8, 0.8)
+    GameTooltip:AddLine(L["Shift-click: what you missed, and your To do list"], 0.8, 0.8, 0.8)
     GameTooltip:AddLine(L["Right-click: settings"], 0.8, 0.8, 0.8)
     GameTooltip:Show()
 end
