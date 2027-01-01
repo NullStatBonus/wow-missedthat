@@ -64,14 +64,14 @@ local function wide(title) probe:SetFontObject("GameFontHighlight"); probe:SetWi
 
 local acts = {
     open = function(row) ns.API.Open(row.need) end,
-    done = function(row) S.Done(row.need.nr, "player") end,
+    done = function(row) S.Done(row.need.nr, "player"); ns.Report("panel.done", true) end,
     keep = function(row) if not S.Keep(row.row.entry, "player") then ns.Say(L["The list is full. Finish something first."]) else S.Read(row.row.entry) end end,
     dismiss = function(row) S.Read(row.row.entry) end,
 }
 local function act(b, id)
     local row = b.boundRow
     if not row then return end
-    acts[id](row); ns.Report("panel." .. id, true)
+    acts[id](row)
     ns.Changed(true)
 end
 

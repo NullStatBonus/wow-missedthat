@@ -1,0 +1,117 @@
+ct: 1
+kind: plan
+purpose: feature
+addon: MissedThat
+title: MissedThat after a fight
+preamble: Play any character of any level, near weak creatures. It needs no money.
+handoff: "Type |cff99ccff/reload|r so the game saves the run."
+commands: [/missedthat]
+logs:
+  facts:
+    global: CheckThatDB
+    path: global.facts
+    format: strings
+    cap: 300
+  errors:
+    global: CheckThatDB
+    path: global.errors
+    format: strings
+    quiet: true
+    cap: 100
+  blocked:
+    global: CheckThatDB
+    path: global.blocked
+    format: strings
+    quiet: true
+    cap: 50
+requirements:
+  loaded:
+    text: MissedThat is loaded
+    probe: addon-loaded
+    name: MissedThat
+offline:
+  level: 9
+  toc: MissedThat/MissedThat_Vanilla.toc
+  tocs:
+    era: MissedThat/MissedThat_Vanilla.toc
+    forever: MissedThat/MissedThat_Camelot.toc
+  steps:
+  - label: The version can be compared
+    call: { addon: MissedThat, entry: version }
+    returns: [100]
+sections:
+- id: s1
+  title: Setup
+  requires: [loaded]
+  steps:
+  - id: mtc.s1.1
+    title: Check the MissedThat version
+    auto: true
+    action: { kind: manual, text: Check the installed version. }
+    expect: MissedThat is 0.1.0 or newer.
+    verify: [assertions]
+    call: { addon: MissedThat, entry: version }
+    timeout: 30
+    assertions:
+    - { kind: fact, source: facts, addon: MissedThat, key: entry.version, op: ge, value: 100, label: MissedThat is 0.1.0 or newer }
+- id: s2
+  title: After a fight
+  requires: [loaded]
+  steps:
+  - id: mtc.s2.1
+    title: Get one reminder after a fight
+    auto: true
+    timeout: 300
+    action:
+      kind: manual
+      text:
+      - Press Run to open the page On screen, and set Remind me to Always.
+      - Close the settings and attack a weak creature.
+      - Whisper your own character any word while you fight.
+      - Finish the fight, and click the reminder at the side of the screen.
+      commands: [/missedthat settings screen]
+    expect: The reminder comes about two seconds after the fight, and a narrow panel opens when you click it.
+    verify: [assertions]
+    assertions:
+    - { kind: fact, source: facts, addon: MissedThat, key: reminder, op: eq, value: opened, label: The reminder was clicked }
+    - { kind: fact, source: facts, addon: MissedThat, key: panel, op: eq, value: open, label: The panel opened }
+  - id: mtc.s2.2
+    title: Keep a notice until it is done
+    auto: true
+    timeout: 300
+    action:
+      kind: manual
+      text:
+      - Open the history and click any notice.
+      - Press Keep until it is done, and close the history.
+      - Hold Shift and click the bell button.
+      - Press Done beside the notice in the panel.
+    expect: The notice stands under Still needs you, and goes when you press Done.
+    verify: [assertions]
+    assertions:
+    - { kind: fact, source: facts, addon: MissedThat, key: keep, op: eq, value: true, label: A notice was kept }
+    - { kind: fact, source: facts, addon: MissedThat, key: panel.done, op: eq, value: true, label: It was finished }
+  - id: mtc.s2.3
+    title: Close the panel with Escape
+    action:
+      kind: manual
+      text:
+      - Hold Shift and click the bell button.
+      - Press the Escape key once.
+    expect: The panel slides in at the side of the screen and covers nothing that you need, and Escape closes it. Press Pass.
+    verify: [player]
+    notes: Only the player can judge the place, and the offline client has no Escape key.
+- id: s3
+  title: Errors
+  requires: [loaded]
+  steps:
+  - id: mtc.s3.1
+    title: Check for errors
+    auto: true
+    timeout: 15
+    action: { kind: manual, text: Wait a few seconds for the last check. }
+    expect: MissedThat raised no Lua error and blocked no action.
+    verify: [assertions]
+    assertions:
+    - { kind: log, source: errors, contains: "[MissedThat]", absent: true, scope: run, label: No Lua error }
+    - { kind: log, source: blocked, contains: "MissedThat", absent: true, scope: session, label: No blocked action }
